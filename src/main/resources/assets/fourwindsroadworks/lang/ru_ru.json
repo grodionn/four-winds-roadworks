@@ -1,0 +1,19 @@
+{
+  "sign.fourwindsroadworks.crossing":"Перекрёсток",
+  "sign.fourwindsroadworks.west_east":"З ←     → В",
+  "sign.fourwindsroadworks.east_west":"В ←     → З",
+  "sign.fourwindsroadworks.north":"Север",
+  "sign.fourwindsroadworks.south":"Юг",
+  "sign.fourwindsroadworks.east":"Восток",
+  "sign.fourwindsroadworks.west":"Запад",
+  "sign.fourwindsroadworks.village":"Деревня",
+  "sign.fourwindsroadworks.pixies":"Деревня пикси",
+  "sign.fourwindsroadworks.pillager_outpost":"Аванпост",
+  "sign.fourwindsroadworks.desert_pyramid":"Пустынный храм",
+  "sign.fourwindsroadworks.jungle_pyramid":"Храм в джунглях",
+  "sign.fourwindsroadworks.swamp_hut":"Хижина ведьмы",
+  "sign.fourwindsroadworks.igloo":"Иглу",
+  "sign.fourwindsroadworks.mansion":"Особняк",
+  "sign.fourwindsroadworks.landmark":"Руины",
+  "sign.fourwindsroadworks.distance":"≈ %s блок."
+}
