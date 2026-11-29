@@ -1,0 +1,59 @@
+"""Read blocks from saved Minecraft 1.18.2+ worlds. Requires nbtlib."""
+import io
+import struct
+import zlib
+from functools import lru_cache
+
+import nbtlib
+
+
+class World:
+    def __init__(self, path, seed=None):
+        self.path = path
+        level = nbtlib.load(path / 'level.dat')['Data']
+        self.version = str(level['Version']['Name'])
+        generation = level['WorldGenSettings']
+        self.seed = int(generation['seed'])
+        self.generator = generation['dimensions']['minecraft:overworld']['generator'].unpack(json=True)
+        if seed is not None and self.seed != seed:
+            raise ValueError(f'{path}: expected seed {seed}, found {self.seed}')
+
+    @lru_cache(maxsize=32)
+    def chunk(self, cx, cz):
+        region = self.path / 'region' / f'r.{cx // 32}.{cz // 32}.mca'
+        with region.open('rb') as file:
+            file.seek(4 * (cx % 32 + 32 * (cz % 32)))
+            offset = int.from_bytes(file.read(4), 'big') >> 8
+            if not offset:
+                raise ValueError(f'Missing chunk {cx}, {cz} in {region}')
+            file.seek(4096 * offset)
+            length, compression = struct.unpack('>IB', file.read(5))
+            if compression != 2:
+                raise ValueError(f'Unsupported region compression {compression} in {region}')
+            data = nbtlib.File.parse(io.BytesIO(zlib.decompress(file.read(length - 1))))
+        if str(data.get('Status')) not in ('minecraft:full', 'full'):
+            raise ValueError(f'Generate and save chunk {cx}, {cz} first')
+        return data
+
+    @lru_cache(maxsize=128)
+    def section(self, cx, sy, cz):
+        return next((s['block_states'] for s in self.chunk(cx, cz)['sections']
+                     if int(s['Y']) == sy and 'block_states' in s), None)
+
+    def block(self, x, y, z):
+        section = self.section(x // 16, y // 16, z // 16)
+        if section is None:
+            return 'minecraft:air', {}
+        palette = section['palette']
+        index = 0
+        if len(palette) > 1:
+            bits = max(4, (len(palette) - 1).bit_length())
+            packed, slot = divmod((y % 16) * 256 + (z % 16) * 16 + x % 16, 64 // bits)
+            index = (int(section['data'][packed]) >> (slot * bits)) & ((1 << bits) - 1)
+        entry = palette[index]
+        return str(entry['Name']), entry.get('Properties', {})
+
+    def expect(self, x, y, z, name, **properties):
+        block, state = self.block(x, y, z)
+        if block != name or any(str(state.get(k)) != v for k, v in properties.items()):
+            raise ValueError(f'{x}, {y}, {z}: expected {name} {properties}, found {block} {state}')
