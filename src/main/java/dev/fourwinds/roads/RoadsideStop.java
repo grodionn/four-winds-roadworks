@@ -28,7 +28,7 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
                 if ((mid>>4)!=(candidate>>4) || !road.contains(candidate)) continue;
                 if (candidate==t && road.fromStop(t)<=40) continue;
                 var site=survey(terrain,road,candidate,Math.floorDiv(candidate,2*SPACING));
-                if (site!=null && (site.front.x()>>4)==chunk.x && (site.front.z()>>4)==chunk.z && site.suitable(terrain,paths)) return site;
+                if (site!=null && (site.front.x()>>4)==RoadGame.chunkX(chunk) && (site.front.z()>>4)==RoadGame.chunkZ(chunk) && site.suitable(terrain,paths)) return site;
             }
         }
         return null;
@@ -68,7 +68,7 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
                 int ground=ShoreTerrain.surface(terrain.level,front);
                 if (ground==Integer.MIN_VALUE || (ground&1)!=0 || Math.abs((ground>>1)-roadY)>1) continue;
                 int y=ground>>1;
-                if (y+7>=terrain.level.getMaxBuildHeight()) continue;
+                if (y+7>=RoadGame.maxY(terrain.level)) continue;
                 var site=new RoadsideStop(front,y,road.eastWest(),side,shelter,ShoreTerrain.quarry(terrain.level,front));
                 Point a=site.point(-site.half(),0),b=site.point(site.half(),site.back());
                 if ((a.x()>>4)!=(b.x()>>4) || (a.z()>>4)!=(b.z()>>4)) continue;
@@ -112,18 +112,18 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
         return tag;
     }
     static RoadsideStop load(CompoundTag tag) {
-        return new RoadsideStop(new Point(tag.getInt("x"),tag.getInt("z")),tag.getInt("y"),tag.getBoolean("ew"),
-                tag.getInt("side"),tag.getBoolean("shelter"),tag.getString("quarry"));
+        return new RoadsideStop(new Point(RoadGame.intOf(tag,"x"),RoadGame.intOf(tag,"z")),RoadGame.intOf(tag,"y"),RoadGame.boolOf(tag,"ew"),
+                RoadGame.intOf(tag,"side"),RoadGame.boolOf(tag,"shelter"),RoadGame.stringOf(tag,"quarry"));
     }
     private static boolean softCover(BlockState state) {
         if (state.hasBlockEntity() || !state.getFluidState().isEmpty() || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) return false;
         var id=RoadApi.blockId(state.getBlock());
-        return state.isAir() || RoadApi.replaceable(state) || state.getBlock() instanceof BushBlock
+        return state.isAir() || RoadApi.replaceable(state) || RoadApi.plant(state)
                 || id.getNamespace().equals("tfc") && (id.getPath().startsWith("groundcover/") || id.getPath().startsWith("plant/")
                 || id.getPath().startsWith("rock/loose/") || id.getPath().startsWith("rock/mossy_loose/") || id.getPath().startsWith("wood/twig/"));
     }
     private int ground(ServerLevel level,ChunkAccess chunk,Point p,int headroom) {
-        if ((p.x()>>4)!=chunk.getPos().x || (p.z()>>4)!=chunk.getPos().z || CoastalPier.reserved(chunk,p.x(),p.z())) return Integer.MIN_VALUE;
+        if ((p.x()>>4)!=RoadGame.chunkX(chunk.getPos()) || (p.z()>>4)!=RoadGame.chunkZ(chunk.getPos()) || CoastalPier.reserved(chunk,p.x(),p.z())) return Integer.MIN_VALUE;
         var pos=new BlockPos.MutableBlockPos(p.x(),y,p.z());
         int top=y+headroom;
         for (int h=top;h>=y-1;h--) {
@@ -151,13 +151,13 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
             Point p=point(u,v);
             for (int i=y+1;i<=y+WaysidePlan.headroom(shelter,v);i++) {
                 var pos=new BlockPos(p.x(),i,p.z());
-                if (!chunk.getBlockState(pos).isAir()) chunk.setBlockState(pos,Blocks.AIR.defaultBlockState(),false);
+                if (!chunk.getBlockState(pos).isAir()) RoadGame.setBlock(chunk,pos,Blocks.AIR.defaultBlockState());
             }
             boolean base=WaysidePlan.footing(shelter,u,v) || !shelter && v==1;
             var soil=new BlockPos(p.x(),y,p.z());
             String local=RoadMaterials.soil(chunk.getBlockState(soil.below()));
             var surface=stone.state((base?Blocks.COBBLESTONE:Blocks.DIRT_PATH).defaultBlockState());
-            chunk.setBlockState(soil,RoadMaterials.withSoil(surface,local),false);
+            RoadGame.setBlock(chunk,soil,RoadMaterials.withSoil(surface,local));
         }
         Direction away=eastWest?(side>0?Direction.SOUTH:Direction.NORTH):(side>0?Direction.EAST:Direction.WEST);
         WaysidePlan.draw(shelter,(u,v,h,piece)->{
@@ -177,6 +177,6 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
     }
     private void put(ChunkAccess chunk,RoadMaterials stone,int u,int v,int h,BlockState state) {
         Point p=point(u,v);
-        chunk.setBlockState(new BlockPos(p.x(),y+h,p.z()),stone.state(state),false);
+        RoadGame.setBlock(chunk,new BlockPos(p.x(),y+h,p.z()),stone.state(state));
     }
 }

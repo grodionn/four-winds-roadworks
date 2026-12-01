@@ -42,4 +42,11 @@ public final class RoadApi {
             tag.putString("Text" + (i + 1), Component.Serializer.toJson(line));
         }
     }
+    static Block block(net.minecraft.resources.ResourceLocation id) { return BLOCKS.get(id); }
+    static <T> Registry<T> registry(net.minecraft.core.RegistryAccess access, ResourceKey<Registry<T>> key) { return access.registryOrThrow(key); }
+    static net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates(ServerLevel level) { return level.getStructureManager(); }
+    static <T> java.util.Optional<net.minecraft.core.HolderSet.Named<T>> tag(Registry<T> registry, net.minecraft.tags.TagKey<T> key) { return registry.getTag(key); }
+    static <T> net.minecraft.core.Holder<T> holder(Registry<T> registry, ResourceKey<T> key) { return registry.getHolderOrThrow(key); }
+    /** A small plant: a flower, sapling, grass or bush that stands on the ground. */
+    static boolean plant(BlockState state) { return state.getBlock() instanceof net.minecraft.world.level.block.BushBlock; }
 }

@@ -1,0 +1,43 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            // Development runs do not read the jar manifest, so the mixin configs are named here.
+            args '--mixin.config', 'fourwindsroadworks.mixins.json', '--mixin.config', 'fourwindsroadworks.nbt.mixins.json',
+                    '--mixin.config', 'fourwindsroadworks.forge.mixins.json'
+        }
+        register('client') {
+            // Opens the world prepared for checking wayposts, when there is one.
+            if (file('run/saves/wayposts').isDirectory()) args '--quickPlaySingleplayer', 'wayposts'
+        }
+        register('server') { args '--nogui' }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.9')
+}
+
+apply from: '../modern26.gradle'
+sourceSets.main.java.srcDir('../forge26-common/src/main/java')
+sourceSets.main.resources.srcDir('../forge26-common/src/main/resources')
+sourceSets.main.java.srcDir('../chunk-nbt/src/main/java')
+sourceSets.main.resources.srcDir('../chunk-nbt/src/main/resources')
+
+processResources {
+    exclude 'META-INF/neoforge.mods.toml', 'data/fourwindsroadworks/neoforge/**'
+    filesMatching('META-INF/mods.toml') { expand(modVersion: project.version) }
+}
+jar.manifest.attributes('MixinConfigs': 'fourwindsroadworks.mixins.json,fourwindsroadworks.nbt.mixins.json,fourwindsroadworks.forge.mixins.json')

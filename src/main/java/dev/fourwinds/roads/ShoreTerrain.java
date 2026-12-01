@@ -33,7 +33,7 @@ public final class ShoreTerrain {
     static int column(RoadTerrain terrain,Point p) {
         var chunk=terrain.level.getChunk(p.x()>>4,p.z()>>4);
         if (RoadData.COLUMNS.has(chunk)) {
-            byte[] columns=RoadData.COLUMNS.get(chunk).getByteArray("columns");
+            byte[] columns=RoadGame.bytesOf(RoadData.COLUMNS.get(chunk),"columns");
             if (columns.length==256) return columns[(p.x()&15)|((p.z()&15)<<4)];
         }
         // Older partial chunks can already be past CARVERS when the mod is installed.

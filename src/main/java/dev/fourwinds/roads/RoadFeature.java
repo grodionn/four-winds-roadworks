@@ -11,12 +11,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import static dev.fourwinds.roads.RoadLayout.*;
 
-final class RoadFeature extends Feature<NoneFeatureConfiguration> {
+/** Builds the roads of the chunk being decorated. The feature registered with the game calls {@link #place}. */
+final class RoadFeature {
     private record Cell(Point p, Path path, int t, int offset, int width, boolean edgeTile, int y, int rise,
                         RoadTerrain.RoadColumn ground, boolean bridge, boolean junction, boolean arcade, boolean streetVerge, BridgeSurvey.Span span,
                         TunnelWorks.Row bore) {
@@ -34,14 +32,14 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
     private record RoadsideWall(Point p,int bottom,int top,boolean retaining) {}
     private static final int VERGE_WIDTH = 6, EMBANKMENT = 8;
 
-    RoadFeature() { super(NoneFeatureConfiguration.CODEC); }
+    private RoadFeature() {}
 
-    @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-        if (!(context.level() instanceof WorldGenRegion level) || level.getLevel().dimension() != Level.OVERWORLD) return false;
+    static boolean place(net.minecraft.world.level.WorldGenLevel world) {
+        if (!(world instanceof WorldGenRegion level) || level.getLevel().dimension() != Level.OVERWORLD) return false;
         var chunk = level.getCenter();
-        var owner=level.getChunk(chunk.x,chunk.z);
+        var owner=level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk));
         var survey=RoadData.SURFACE.get(owner);
-        if (survey.getBoolean("roadsPlaced")) return false;
+        if (RoadGame.boolOf(survey,"roadsPlaced")) return false;
         long seed = level.getSeed();
         Point middle = new Point(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ());
         var network=RoadNetwork.of(level.getLevel());
@@ -63,7 +61,7 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
             var sign=signSite(terrain,route,first,paths);
             if (sign!=null) markers.add(sign);
         }
-        var ownedSigns=markers.stream().filter(m->(m.p.x()>>4)==chunk.x && (m.p.z()>>4)==chunk.z).toList();
+        var ownedSigns=markers.stream().filter(m->(m.p.x()>>4)==RoadGame.chunkX(chunk) && (m.p.z()>>4)==RoadGame.chunkZ(chunk)).toList();
         var villageTrails=routes.stream().filter(r->pixieEnd(r,middle)!=null).toList();
         var clearance=terrain.clearance;
         var roadside=new RoadsideFurniture(terrain,paths);
@@ -107,7 +105,7 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
         }
         holdBackLava(terrain,cells);
         for (Marker marker:markers) for (int x=marker.p.x()-1;x<=marker.p.x()+1;x++) for (int z=marker.p.z()-1;z<=marker.p.z()+1;z++) {
-            if ((x>>4)!=chunk.x || (z>>4)!=chunk.z) continue;
+            if ((x>>4)!=RoadGame.chunkX(chunk) || (z>>4)!=RoadGame.chunkZ(chunk)) continue;
             Point p=new Point(x,z);
             clearance.signSpace(level,new BlockPos(x,marker.y+2,z));
             if (p.equals(marker.p) || paths.stream().anyMatch(path->inside(terrain,path,p))) continue;
@@ -258,7 +256,7 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
         if (span==null && spine.sea() || CoastalPier.reserved(terrain.level.getChunk(center.x()>>4,center.z()>>4),center.x(),center.z())) return null;
         int y = surface(terrain,selected,p);
         boolean bridge=span!=null;
-        if (y < terrain.level.getMinBuildHeight() + 1 || y + 6 >= terrain.level.getMaxBuildHeight()) return null;
+        if (y < RoadGame.minY(terrain.level) + 1 || y + 6 >= RoadGame.maxY(terrain.level)) return null;
         boolean riverbed=bridge && (selected.width()!=5 || terrain.survey(selected).span(t)!=null);
         var bore=riverbed || arcade ? null : terrain.tunnels.at(selected,t);
         if (bore!=null && !bore.covered()) bore=null;
@@ -535,7 +533,7 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
             if (terrain.survey(path).deckDepth(t,offset)!=-1) continue;
             var bed=terrain.column(p);
             if (!bed.water() || bed.sea() || span.y()-bed.y()<4) continue;
-            for (int y=span.y()-3;y>=terrain.level.getMinBuildHeight();y--) {
+            for (int y=span.y()-3;y>=RoadGame.minY(terrain.level);y--) {
                 var pos=new BlockPos(p.x(),y,p.z());
                 var old=terrain.level.getBlockState(pos);
                 if (old.hasBlockEntity() || !(old.isAir() || old.getFluidState().is(RoadTerrain.WATER) || RoadTerrain.canClear(old))
@@ -567,8 +565,8 @@ final class RoadFeature extends Feature<NoneFeatureConfiguration> {
             Block cap=timber?Blocks.SPRUCE_SLAB:bearing?Blocks.CHISELED_STONE_BRICKS:Blocks.STONE_BRICK_SLAB;
             terrain.put(c.p,c.y+1,cap.defaultBlockState(),palette);
         }
-        int depth=timber?(bent && c.edgeTile()?c.y-terrain.level.getMinBuildHeight():bent || c.edgeTile()?1:0)
-                :bent?c.y-terrain.level.getMinBuildHeight():bay.soffit(c.t);
+        int depth=timber?(bent && c.edgeTile()?c.y-RoadGame.minY(terrain.level):bent || c.edgeTile()?1:0)
+                :bent?c.y-RoadGame.minY(terrain.level):bay.soffit(c.t);
         if (terrain.crossesAboveStreet(c.p,c.ground.y(),c.y)) depth=Math.min(depth,1);
         for (int d=1;d<=depth;d++) {
             var pos=new BlockPos(c.p.x(),c.y-d,c.p.z());

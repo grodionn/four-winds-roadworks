@@ -16,7 +16,7 @@ final class RoadMaterials {
     private final Map<Block,Block> blocks = new IdentityHashMap<>();
 
     static boolean isTfc(net.minecraft.server.level.ServerLevel level) {
-        return level.getChunkSource().getGenerator().getTypeNameForDataFixer().map(k -> k.location().getNamespace().equals("tfc")).orElse(false);
+        return "tfc".equals(RoadGame.generatorNamespace(level.getChunkSource().getGenerator()));
     }
 
     static String quarry(BlockState state) {
@@ -40,7 +40,7 @@ final class RoadMaterials {
         int top = region.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
         String rock = "granite", soil = RoadVersion.DEFAULT_SOIL, sand = "yellow";
         var p = new BlockPos.MutableBlockPos(x,top,z);
-        for (int y=top; y>=Math.max(region.getMinBuildHeight(),top-95); y--) {
+        for (int y=top; y>=Math.max(RoadGame.minY(region),top-95); y--) {
             var id = RoadApi.blockId(region.getBlockState(p.setY(y)).getBlock());
             if (!id.getNamespace().equals("tfc")) continue;
             String path = id.getPath(), last = path.substring(path.lastIndexOf('/')+1);
@@ -132,10 +132,10 @@ final class RoadMaterials {
         if (this==VANILLA || !signal.is(blocks.get(Blocks.CAMPFIRE))) return;
         // TFC consumes this log through its normal fuel data on the first ticking load.
         var data=entityTag(pos,signal,world);
-        var oak=RoadApi.BLOCKS.get(RoadGame.id("tfc","wood/log/oak"));
-        var inventory=data.getCompound("inventory");
-        var items=inventory.getList("Items",net.minecraft.nbt.Tag.TAG_COMPOUND);
-        items.removeIf(entry -> ((CompoundTag)entry).getInt("Slot")==0);
+        var oak=RoadApi.block(RoadGame.id("tfc","wood/log/oak"));
+        var inventory=RoadGame.compoundOf(data,"inventory");
+        var items=RoadGame.compoundsOf(inventory,"Items");
+        items.removeIf(entry -> RoadGame.intOf((CompoundTag)entry,"Slot")==0);
         var log=RoadVersion.saveStack(new net.minecraft.world.item.ItemStack(oak),world);
         log.putInt("Slot",0);
         items.add(log);

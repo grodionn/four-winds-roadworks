@@ -1,3 +1,5 @@
+**Developed with AI assistance. Screenshots are in-game captures, colour-graded; the title card was drawn by script.**
+
 [![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](https://github.com/grodionn/four-winds-roadworks/raw/main/art/four-winds-header.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 Four Winds Roadworks generates a road network across the Overworld. Roads run between villages, crossroads and landmarks, so each one ends somewhere you can actually go.
@@ -19,6 +21,7 @@ Roads go round lakes and steep slopes and cross a ridge at its lowest point. A t
 
 Pick the file for your Minecraft version and loader and put it on both the client and the server. Roads only appear in chunks generated after you install it.
 
+- **26.3**: NeoForge, Forge, Fabric
 - **1.21.1**: NeoForge, Forge, Fabric
 - **1.20.1, 1.19.2, 1.18.2, 1.16.5**: Forge, Fabric
 - **1.12.2**: Forge, Legacy Fabric (generation 1)

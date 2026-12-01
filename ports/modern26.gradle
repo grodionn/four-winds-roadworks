@@ -1,0 +1,42 @@
+// Minecraft 26.x: unobfuscated, Java 25. Built with the Gradle 9 wrapper in ports/gradle9.
+//
+// The shared sources in src/main serve every version from 1.18.2 on. Where 26.x changed the game's API too far
+// for a shim in RoadGame or RoadVersion, src/mc<version> holds the 26.x file under the same path, and that file
+// replaces the shared one in this build. Paths listed in src/mc<version>/dropped.txt are left out altogether.
+apply from: '../../gradle/release.gradle'
+
+def commonRoot = file('../..')
+def minecraftVersion = roadworksMinecraft
+def versionRoot = new File(commonRoot, "src/mc${minecraftVersion}")
+ext.roadworksVersionRoot = versionRoot
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def replaced = [] as Set
+['java', 'resources'].each { kind ->
+    def dir = new File(versionRoot, kind)
+    if (dir.isDirectory()) dir.eachFileRecurse(groovy.io.FileType.FILES) { replaced << dir.toPath().relativize(it.toPath()).toString().replace(File.separator, '/') }
+}
+def dropped = new File(versionRoot, 'dropped.txt')
+if (dropped.isFile()) dropped.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.each { replaced << it }
+def keepVersionFiles = { element ->
+    !element.file.toPath().startsWith(versionRoot.toPath()) && replaced.contains(element.relativePath.pathString)
+}
+
+sourceSets.main.java.srcDir(new File(commonRoot, 'src/main/java'))
+sourceSets.main.java.srcDir(new File(versionRoot, 'java'))
+sourceSets.main.java.exclude(keepVersionFiles)
+sourceSets.main.resources.srcDir(new File(commonRoot, 'src/main/resources'))
+sourceSets.main.resources.srcDir(new File(versionRoot, 'resources'))
+sourceSets.main.resources.exclude(keepVersionFiles)
+sourceSets.test.java.srcDir(new File(commonRoot, 'src/test/java'))
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs << '-Xmaxerrs' << '2000' }
+tasks.named('processResources') { inputs.property('modVersion', project.version) }
+tasks.register('checkRoads', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.fourwinds.roads.RoadLayoutCheck'
+    enableAssertions = true
+}
+check.dependsOn checkRoads
+// The world checks run through checkRoads; Gradle 9 otherwise fails a test task that finds no JUnit tests.
+tasks.named('test') { failOnNoDiscoveredTests = false }

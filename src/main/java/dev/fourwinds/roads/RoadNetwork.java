@@ -31,7 +31,7 @@ final class RoadNetwork {
     }
     record Layout(List<Point> doors,List<RoadSection.Parcel> parcels) {}
 
-    static final net.minecraft.resources.ResourceLocation PIXIES=RoadGame.id("iceandfire","pixie_village");
+    static final Object PIXIES=RoadGame.id("iceandfire","pixie_village");
     // A crossroads stands in every MACRO square of open country, so the trunk roads reach right across the land.
     static final int CELL=512, MACRO=640, MAX_LINK=900, TRACK_LINK=560, TILE=256;
     private static final int WAYPOINT_CLEARANCE=300, SPAWN_CLEARANCE=200;
@@ -80,7 +80,7 @@ final class RoadNetwork {
         int land=0;
         for (int i=-2;i<=2;i++) for (int j=-2;j<=2;j++)
             if (RoadGame.baseHeight(level,i*CELL,j*CELL,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG)
-                    >level.getMinBuildHeight()+8) land++;
+                    >RoadGame.minY(level)+8) land++;
         return land>=8;
     }
 
@@ -148,11 +148,30 @@ final class RoadNetwork {
     List<Route> near(ChunkPos chunk) {
         if (!open) return List.of();
         dump();
-        long key=ChunkPos.asLong(Math.floorDiv(chunk.x*16,TILE),Math.floorDiv(chunk.z*16,TILE));
-        var tile=once(tiles,key,()->routesFor(Math.floorDiv(chunk.x*16,TILE),Math.floorDiv(chunk.z*16,TILE)));
+        long key=RoadGame.chunkKey(Math.floorDiv(RoadGame.chunkX(chunk)*16,TILE),Math.floorDiv(RoadGame.chunkZ(chunk)*16,TILE));
+        var tile=once(tiles,key,()->routesFor(Math.floorDiv(RoadGame.chunkX(chunk)*16,TILE),Math.floorDiv(RoadGame.chunkZ(chunk)*16,TILE)));
         var result=new ArrayList<Route>();
-        for (Route route:tile) if (route.touchesChunk(chunk.x,chunk.z,24)) result.add(route);
+        for (Route route:tile) if (route.touchesChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk),24)) result.add(route);
         return result;
+    }
+
+    // A lake from the next chunk can be placed before or after the road beside it is built, and a lake refuses
+    // ground the road has already cut. The road would then come out differently with the order the chunks were
+    // decorated in. A lake that would reach a planned road is left out, whichever comes first.
+    private static final int LAKE_REACH=8, LAKE_CLEARANCE=12;
+
+    /** True when a lake of the generator's lake feature placed at this origin would reach a planned road. */
+    static boolean keepsLakeOff(net.minecraft.world.level.WorldGenLevel region,BlockPos origin) {
+        var level=region.getLevel();
+        if (level.dimension()!=net.minecraft.world.level.Level.OVERWORLD) return false;
+        int minX=origin.getX()-LAKE_REACH,maxX=origin.getX()+LAKE_REACH-1,minZ=origin.getZ()-LAKE_REACH,maxZ=origin.getZ()+LAKE_REACH-1;
+        for (Route route:of(level).near(RoadGame.chunkAt(origin))) {
+            int from=route.eastWest()?minX:minZ,to=route.eastWest()?maxX:maxZ;
+            int lo=(route.eastWest()?minZ:minX)-LAKE_CLEARANCE-route.width(),hi=(route.eastWest()?maxZ:maxX)+LAKE_CLEARANCE+route.width();
+            for (int t=from-LAKE_CLEARANCE;t<=to+LAKE_CLEARANCE;t++)
+                if (route.contains(t) && route.center(t)>=lo && route.center(t)<=hi) return true;
+        }
+        return false;
     }
 
     static <K,V> V once(Cache<K,V> cache,K key,java.util.concurrent.Callable<V> make) {
@@ -190,19 +209,63 @@ final class RoadNetwork {
         // Each worker takes the links in its own order. Chunks round a new spawn all need the same links, so they plan
         // different ones side by side instead of queueing behind the first. Each link comes out the same either way.
         java.util.Collections.shuffle(pairs,java.util.concurrent.ThreadLocalRandom.current());
-        var found=new java.util.HashSet<Route>();
-        for (Hub[] pair:pairs) {
+        var jobs=new ArrayList<Job>();
+        for (Hub[] pair:pairs) jobs.add(new Job(()->{
             Hub a=pair[0],b=pair[1];
             // A link outside the natural neighbours exists only to rescue a place cut off from all of them. That is only
             // ever one of the few nearest places, so the rest are skipped without planning anything.
             if (pair.length==2 && !linked(a,b) && !(fallbacks(a).contains(b) && rescue(a).filter(h->h.key()==b.key()).isPresent())
-                    && !(fallbacks(b).contains(a) && rescue(b).filter(h->h.key()==a.key()).isPresent())) continue;
-            found.addAll(link(a,b));
-        }
+                    && !(fallbacks(b).contains(a) && rescue(b).filter(h->h.key()==a.key()).isPresent())) return List.<Route>of();
+            return link(a,b);
+        }));
+        // The planner threads take links off this list while this thread works through it too, so a tile never waits
+        // for a free planner.
+        if (jobs.size()>1) for (Job job:jobs) PLANNERS.execute(job::run);
+        for (Job job:jobs) job.run();
+        var found=new java.util.HashSet<Route>();
+        for (Job job:jobs) found.addAll(job.join());
         var result=new ArrayList<Route>();
         for (Route r:found) if (r.near((minX+maxX)/2,(minZ+maxZ)/2,TILE/2+32)) result.add(r);
         result.sort(Comparator.comparingInt(Route::id).thenComparingInt(Route::start).thenComparing(Route::eastWest));
         return List.copyOf(result);
+    }
+
+    // Planning a tile's links one after another holds up every chunk waiting for that tile, while the other
+    // generation threads often stand idle. A few low-priority threads plan the links of a tile side by side. Each
+    // link comes out the same whichever thread plans it.
+    private static final java.util.concurrent.ExecutorService PLANNERS=java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()/2)),new java.util.concurrent.ThreadFactory() {
+                private final java.util.concurrent.atomic.AtomicInteger count=new java.util.concurrent.atomic.AtomicInteger();
+                @Override public Thread newThread(Runnable task) {
+                    var thread=new Thread(task,"Four Winds road planner "+count.incrementAndGet());
+                    thread.setDaemon(true);
+                    thread.setPriority(Thread.MIN_PRIORITY);
+                    return thread;
+                }
+            });
+
+    /** One link of a tile, planned by whichever thread claims it first. */
+    private static final class Job {
+        private final java.util.function.Supplier<List<Route>> work;
+        private final java.util.concurrent.atomic.AtomicBoolean claimed=new java.util.concurrent.atomic.AtomicBoolean();
+        private final java.util.concurrent.CompletableFuture<List<Route>> result=new java.util.concurrent.CompletableFuture<>();
+
+        Job(java.util.function.Supplier<List<Route>> work) { this.work=work; }
+
+        void run() {
+            if (!claimed.compareAndSet(false,true)) return;
+            try { result.complete(work.get()); }
+            catch (Throwable e) { result.completeExceptionally(e); }
+        }
+
+        List<Route> join() {
+            try { return result.join(); }
+            catch (java.util.concurrent.CompletionException e) {
+                if (e.getCause() instanceof RuntimeException r) throw r;
+                if (e.getCause() instanceof Error r) throw r;
+                throw e;
+            }
+        }
     }
 
     // A route may wander off the straight line between its ends, as far as its search was allowed to go.
@@ -293,36 +356,36 @@ final class RoadNetwork {
     }
 
     private List<Hub> sites(int cx,int cz) {
-        return once(sites,ChunkPos.asLong(cx,cz),()->predict(cx,cz));
+        return once(sites,RoadGame.chunkKey(cx,cz),()->predict(cx,cz));
     }
 
     private List<Hub> predict(int cx,int cz) {
         if (!VillageAccess.enabled(level)) return List.of();
-        var registry=level.registryAccess().registryOrThrow(RoadApi.STRUCTURE);
+        var registry=RoadApi.registry(level.registryAccess(),RoadApi.STRUCTURE);
         var result=new ArrayList<Hub>();
         int minChunk=cx*CELL/16,minChunkZ=cz*CELL/16,size=CELL/16;
         var claimed=new java.util.HashSet<Long>();
         for (boolean landmark:new boolean[]{false,true}) {
-            var tag=registry.getTag(landmark?VillageAccess.LANDMARKS:VillageAccess.DESTINATIONS);
+            var tag=RoadApi.tag(registry,landmark?VillageAccess.LANDMARKS:VillageAccess.DESTINATIONS);
             if (tag.isEmpty()) continue;
             for (var target:tag.get()) {
-                var id=target.unwrapKey().map(k->k.location()).orElse(null);
+                var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
                 for (var placement:VillageAccess.placementsOf(level,target)) {
                     if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
                     int step=spread.spacing();
                     for (int x=Math.floorDiv(minChunk,step)*step;x<minChunk+size;x+=step)
                         for (int z=Math.floorDiv(minChunkZ,step)*step;z<minChunkZ+size;z+=step) {
                             ChunkPos pos=VillageAccess.potential(spread,seed,x,z);
-                            if (pos.x<minChunk || pos.x>=minChunk+size || pos.z<minChunkZ || pos.z>=minChunkZ+size) continue;
-                            if (claimed.contains(pos.toLong()) || !VillageAccess.isStart(level,placement,pos)) continue;
+                            if (RoadGame.chunkX(pos)<minChunk || RoadGame.chunkX(pos)>=minChunk+size || RoadGame.chunkZ(pos)<minChunkZ || RoadGame.chunkZ(pos)>=minChunkZ+size) continue;
+                            if (claimed.contains(RoadGame.chunkKey(pos)) || !VillageAccess.isStart(level,placement,pos)) continue;
                             int y=ground.estimate(pos.getMiddleBlockX(),pos.getMiddleBlockZ())>>1;
                             BlockPos at;
                             // Only a structure whose biome fits is located, and none of its pieces are assembled yet.
-                            try { at=VillageAccess.locate(level,target,pos,y); }
+                            try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
                             catch (RuntimeException e) { continue; }
                             if (at==null) continue;
-                            claimed.add(pos.toLong());
-                            long key=mix(mix(seed^pos.toLong())^(id==null?0:id.hashCode()));
+                            claimed.add(RoadGame.chunkKey(pos));
+                            long key=mix(mix(seed^RoadGame.chunkKey(pos))^(id==null?0:id.hashCode()));
                             boolean pixies=PIXIES.equals(id);
                             // Ice and Fire grows this piece after placement. Its street always starts at (7,7) of the start chunk.
                             var center=pixies?new Point(pos.getBlockX(7),pos.getBlockZ(7)):new Point(at.getX(),at.getZ());
@@ -346,7 +409,8 @@ final class RoadNetwork {
             if (hub.kind()==Kind.PIXIES) return new Layout(List.of(center),List.of(new RoadSection.Parcel(chunk.getMinBlockX()-16,
                     chunk.getMinBlockZ()-16,chunk.getMaxBlockX()+16,chunk.getMaxBlockZ()+16,Integer.MIN_VALUE/2,Integer.MAX_VALUE/2,false)));
             net.minecraft.world.level.levelgen.structure.StructureStart start=null;
-            try { start=VillageAccess.predictAny(level,hub.structure(),chunk,ground.estimate(chunk.getMiddleBlockX(),chunk.getMiddleBlockZ())>>1); }
+            int y=ground.estimate(chunk.getMiddleBlockX(),chunk.getMiddleBlockZ())>>1;
+            try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
             catch (RuntimeException e) { start=null; }
             if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
             return hub.kind()==Kind.VILLAGE?village(start,center):landmark(start);
@@ -383,7 +447,7 @@ final class RoadNetwork {
 
     // Open country gets a crossroads roughly every nine hundred blocks, unless a village is already close by.
     private Optional<Hub> waypoint(int mx,int mz) {
-        return once(waypoints,ChunkPos.asLong(mx,mz),()->{
+        return once(waypoints,RoadGame.chunkKey(mx,mz),()->{
             long salt=seed^0x51f15e1a2b3c4d5eL;
             int x=mx*MACRO+MACRO/4+roll(salt,mx,mz,MACRO/2),z=mz*MACRO+MACRO/4+roll(salt+1,mx,mz,MACRO/2);
             // The square holding the world spawn has its crossroads close to the spawn, so a new player starts near a road.
@@ -467,7 +531,7 @@ final class RoadNetwork {
         var legs=RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,new RoutePlanner.Ground() {
             // The line is chosen from the generator's quick estimate of the surface; the survey of each crossing
             // and cutting later reads the exact terrain.
-            @Override public int height(int x,int z) { return Math.max(ground.estimate(x,z)>>1,level.getMinBuildHeight()+1); }
+            @Override public int height(int x,int z) { return Math.max(ground.estimate(x,z)>>1,RoadGame.minY(level)+1); }
             @Override public boolean wet(int x,int z) { return (ground.estimate(x,z)&1)!=0; }
             @Override public boolean sea(int x,int z) { return wet(x,z) && ocean(x,sea,z); }
             @Override public int occupied(int x,int z,int y) {

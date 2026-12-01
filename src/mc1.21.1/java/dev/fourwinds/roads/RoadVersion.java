@@ -36,6 +36,12 @@ final class RoadVersion {
         return SignText.DIRECT_CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), text).getOrThrow();
     }
 
+    /** The height of the generator's noise cells, or 0 when the generator is not noise based. */
+    static int noiseCellHeight(net.minecraft.server.level.ServerLevel level) {
+        return level.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise
+                ? noise.generatorSettings().value().noiseSettings().getCellHeight() : 0;
+    }
+
     /** Fills a scratch chunk with the generator's noise terrain. False for a generator that is not noise based. */
     static boolean fillNoise(net.minecraft.server.level.ServerLevel level, ChunkAccess chunk) {
         var source = level.getChunkSource();
@@ -66,7 +72,7 @@ final class RoadVersion {
         var source = level.getChunkSource();
         if (!(source.getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise)) return Integer.MIN_VALUE;
         var settings = noise.generatorSettings().value().noiseSettings();
-        var density = source.randomState().router().finalDensity();
+        var density = ColumnDensity.of(source.randomState().router().finalDensity());
         int bottom = settings.minY(), top = bottom + settings.height() - 1;
         // Drop through the open air above the land 64 blocks at a time, then halve the gap to the surface.
         int hi = top;

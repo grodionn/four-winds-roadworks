@@ -12,7 +12,14 @@ class World:
         self.path = path
         level = nbtlib.load(path / 'level.dat')['Data']
         self.version = str(level['Version']['Name'])
-        generation = level['WorldGenSettings']
+        # Minecraft 26.x keeps each dimension under dimensions/ and the generator settings in their own file.
+        self.regions = path / 'region'
+        if (path / 'dimensions/minecraft/overworld/region').is_dir():
+            self.regions = path / 'dimensions/minecraft/overworld/region'
+        if 'WorldGenSettings' in level:
+            generation = level['WorldGenSettings']
+        else:
+            generation = nbtlib.load(path / 'data/minecraft/world_gen_settings.dat')['data']
         self.seed = int(generation['seed'])
         self.generator = generation['dimensions']['minecraft:overworld']['generator'].unpack(json=True)
         if seed is not None and self.seed != seed:
@@ -20,7 +27,7 @@ class World:
 
     @lru_cache(maxsize=32)
     def chunk(self, cx, cz):
-        region = self.path / 'region' / f'r.{cx // 32}.{cz // 32}.mca'
+        region = self.regions / f'r.{cx // 32}.{cz // 32}.mca'
         with region.open('rb') as file:
             file.seek(4 * (cx % 32 + 32 * (cz % 32)))
             offset = int.from_bytes(file.read(4), 'big') >> 8
@@ -50,10 +57,21 @@ class World:
             bits = max(4, (len(palette) - 1).bit_length())
             packed, slot = divmod((y % 16) * 256 + (z % 16) * 16 + x % 16, 64 // bits)
             index = (int(section['data'][packed]) >> (slot * bits)) & ((1 << bits) - 1)
-        entry = palette[index]
-        return str(entry['Name']), entry.get('Properties', {})
+        return palette_entry(palette[index])
 
     def expect(self, x, y, z, name, **properties):
         block, state = self.block(x, y, z)
         if block != name or any(str(state.get(k)) != v for k, v in properties.items()):
             raise ValueError(f'{x}, {y}, {z}: expected {name} {properties}, found {block} {state}')
+
+
+def palette_entry(entry):
+    """A block-state palette entry as (name, properties). Minecraft 26.x writes a bare id for a block with no
+    properties, which nbtlib reads as a compound with an empty key, and spells the keys id and properties."""
+    if isinstance(entry, str):
+        return str(entry), {}
+    if '' in entry:
+        return str(entry['']), {}
+    if 'id' in entry:
+        return str(entry['id']), entry.get('properties', {})
+    return str(entry['Name']), entry.get('Properties', {})

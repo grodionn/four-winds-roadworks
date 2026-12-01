@@ -219,11 +219,11 @@ final class RoadsideFurniture {
 
     boolean build() {
         var chunk=terrain.level.getCenter();
-        var owner=terrain.level.getChunk(chunk.x,chunk.z);
+        var owner=terrain.level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk));
         boolean placed=false;
         for (var entry:boundaries.entrySet()) {
             Point p=entry.getKey();
-            if ((p.x()>>4)!=chunk.x || (p.z()>>4)!=chunk.z || CoastalPier.reserved(owner,p.x(),p.z())) continue;
+            if ((p.x()>>4)!=RoadGame.chunkX(chunk) || (p.z()>>4)!=RoadGame.chunkZ(chunk) || CoastalPier.reserved(owner,p.x(),p.z())) continue;
             var piece=entry.getValue();
             if (!standing(p,piece.ground())) continue;
             BlockState state=switch (piece.kind()) {
@@ -239,7 +239,7 @@ final class RoadsideFurniture {
         }
         for (var fixture:fixtures) {
             Point p=fixture.p();
-            if ((p.x()>>4)!=chunk.x || (p.z()>>4)!=chunk.z || CoastalPier.reserved(owner,p.x(),p.z())) continue;
+            if ((p.x()>>4)!=RoadGame.chunkX(chunk) || (p.z()>>4)!=RoadGame.chunkZ(chunk) || CoastalPier.reserved(owner,p.x(),p.z())) continue;
             var pos=new BlockPos(p.x(),fixture.y(),p.z());
             var old=terrain.level.getBlockState(pos);
             if (old.hasBlockEntity() || !(old.isAir() || RoadTerrain.canClear(old) || RoadTerrain.naturalGround(old))) continue;
@@ -290,7 +290,7 @@ final class RoadsideFurniture {
         boolean straight=n && s && !e && !w || e && w && !n && !s;
         var block=roll(seed+31,p.x(),p.z(),100)<35?Blocks.MOSSY_COBBLESTONE_WALL:Blocks.COBBLESTONE_WALL;
         return block.defaultBlockState().setValue(WallBlock.UP,!straight)
-                .setValue(WallBlock.NORTH_WALL,n?WallSide.LOW:WallSide.NONE).setValue(WallBlock.SOUTH_WALL,s?WallSide.LOW:WallSide.NONE)
-                .setValue(WallBlock.EAST_WALL,e?WallSide.LOW:WallSide.NONE).setValue(WallBlock.WEST_WALL,w?WallSide.LOW:WallSide.NONE);
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH_WALL,n?WallSide.LOW:WallSide.NONE).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH_WALL,s?WallSide.LOW:WallSide.NONE)
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST_WALL,e?WallSide.LOW:WallSide.NONE).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST_WALL,w?WallSide.LOW:WallSide.NONE);
     }
 }
