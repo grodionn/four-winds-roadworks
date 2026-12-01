@@ -1,5 +1,7 @@
 <h1><img src="src/main/resources/four-winds.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
 
+**Мод сделан с помощью ИИ. Скриншоты сняты в игре и прошли цветокоррекцию, табличка с названием нарисована скриптом.**
+
 [Установка](#как-играть) · [Галерея](docs/gallery/README.ru.md) · [Сообщить о проблеме](https://github.com/grodionn/four-winds-roadworks/issues/new/choose) · [Работа над модом](CONTRIBUTING.md) · [English](README.md)
 
 Four Winds Roadworks прокладывает по Верхнему миру дороги, которые ведут из одного места в другое: между деревнями, перекрёстками и ориентирами. На пустых землях каждые несколько сотен блоков стоит перекрёсток с указателем, и тракты связывают их между собой. Если у точки появления нет деревни, а земля там сухая и ровная, перекрёсток будет рядом со спавном.
@@ -23,7 +25,7 @@ Four Winds Roadworks прокладывает по Верхнему миру д�
 
 ### Как играть
 
-Для **1.21.1, 1.20.1, 1.19.2, 1.18.2 и 1.16.5** есть сборки под Forge и Fabric. На **1.12.2** подойдут Forge или Legacy Fabric. На **1.21.1** также доступен NeoForge. Для Fabric на 1.16.5 и новее нужен Fabric API. Его версию и проверенные сочетания с TFC можно найти в [таблице совместимости](ports/README.md).
+Для **26.3, 1.21.1, 1.20.1, 1.19.2, 1.18.2 и 1.16.5** есть сборки под Forge и Fabric. На **1.12.2** подойдут Forge или Legacy Fabric. На **26.3** и **1.21.1** также доступен NeoForge. Для Fabric на 1.16.5 и новее нужен Fabric API. Его версию и проверенные сочетания с TFC можно найти в [таблице совместимости](ports/README.md).
 
 Опубликованные версии можно скачать в разделе [Releases](https://github.com/grodionn/four-winds-roadworks/releases). Чтобы попробовать сборку из `main`, войдите в GitHub, откройте [сборку с зелёной галочкой](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) и в разделе **Artifacts** скачайте архив для своей версии Minecraft и загрузчика. Распакуйте JAR и положите его в папку `mods` на клиенте и сервере. В существующем мире дороги появятся в новых чанках Верхнего мира.
 
@@ -33,7 +35,7 @@ Four Winds Roadworks прокладывает по Верхнему миру д�
 
 ### Как собрать и предложить правку
 
-Для сборки под NeoForge 1.21.1 установите JDK 21. В корне проекта выполните `.\gradlew.bat build` в Windows или `./gradlew build` в Linux и macOS. Готовый мод появится в `build/libs/`. [История сборок](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
+Для сборки под NeoForge 1.21.1 установите JDK 21. В корне проекта выполните `.\gradlew.bat build` в Windows или `./gradlew build` в Linux и macOS. Готовый мод появится в `build/libs/`. Сборкам для 26.3 нужны JDK 25 и обёртка Gradle 9 из `ports/gradle9`, например `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [История сборок](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
 
 - **Нашли баг.** Откройте [Issues](https://github.com/grodionn/four-winds-roadworks/issues/new/choose). Для генерации пригодятся версия мода, сид, координаты и скриншот с дороги. Можно писать по-русски.
 - **Хотите исправить.** Нажмите **Fork**, склонируйте свою копию и создайте ветку, например `git switch -c fix/bridge-landing`. После проверки отправьте ветку в свой форк и откройте **Pull request** в `grodionn/four-winds-roadworks:main`.

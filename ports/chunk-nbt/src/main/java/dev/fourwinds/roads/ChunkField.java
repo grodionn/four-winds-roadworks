@@ -26,7 +26,7 @@ public final class ChunkField<T> {
     void remove(ChunkAccess chunk) { RoadChunkStorage.fields(chunk).remove(name); }
 
     public static void load(ChunkAccess chunk, CompoundTag root) {
-        var data = root.getCompound(FourWinds.ID);
+        var data = RoadGame.compoundOf(root, FourWinds.ID);
         if (data.isEmpty()) return;
         for (var field : RoadData.ALL) field.decode(RoadChunkStorage.fields(chunk), data);
     }

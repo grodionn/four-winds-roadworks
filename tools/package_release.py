@@ -21,10 +21,18 @@ def projects(default_game):
     result = {ROOT: ("neoforge", default_game)}
     for build in sorted((ROOT / "ports").glob("*/build.gradle")):
         loader, game = build.parent.name.rsplit("-", 1)
-        if loader not in {"forge", "fabric", "legacy-fabric"} or not re.fullmatch(r"\d+\.\d+\.\d+", game):
+        if loader not in {"forge", "fabric", "legacy-fabric", "neoforge"} or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", game):
             raise ValueError(f"Unknown release target {build.parent.name}")
         result[build.parent] = (loader, game)
     return result
+
+
+def minecraft_range(game):
+    """The Minecraft range a Forge or NeoForge build declares: one release, or for 26.x the whole drop."""
+    if game.startswith("1."):
+        return f"[{game}]"
+    year, drop = game.split(".")[:2]
+    return f"[{game},{year}.{int(drop) + 1})"
 
 
 def verify(jar, loader, game, version):
@@ -38,7 +46,7 @@ def verify(jar, loader, game, version):
         if loader in {"fabric", "legacy-fabric"}:
             descriptor = "fabric.mod.json"
             metadata = json.loads(archive.read(descriptor))
-            require(metadata["id"] == MOD and metadata["depends"]["minecraft"] == game, "wrong Fabric target")
+            require(metadata["id"] == MOD and metadata["depends"]["minecraft"] in (game, "~" + game), "wrong Fabric target")
         elif loader == "forge" and game == "1.12.2":
             descriptor = "mcmod.info"
             metadata, = json.loads(archive.read(descriptor))
@@ -51,7 +59,7 @@ def verify(jar, loader, game, version):
             mod, = config["mods"]
             dependencies = {entry["modId"]: entry for entry in config["dependencies"][MOD]}
             require(mod["modId"] == MOD and loader in dependencies, "wrong Forge/NeoForge target")
-            require(dependencies["minecraft"]["versionRange"] == f"[{game}]", "wrong Minecraft range")
+            require(dependencies["minecraft"]["versionRange"] == minecraft_range(game), "wrong Minecraft range")
             metadata = {"version": mod["version"], "license": config["license"]}
         require(names & DESCRIPTORS == {descriptor}, "unexpected loader metadata")
         require(metadata["version"] == version and metadata["license"] == "MIT", "wrong version or licence")
@@ -82,7 +90,7 @@ def stage(selected, release, output):
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         staging = Path(temporary)
         for project, (loader, game) in selected.items():
-            prefix = "four-winds-roadworks" if loader == "neoforge" else f"four-winds-roadworks-{loader}"
+            prefix = "four-winds-roadworks" if project == ROOT else f"four-winds-roadworks-{loader}"
             version = f"{release}+mc{game}"
             source = project / "build/libs" / f"{prefix}-{version}.jar"
             if not source.is_file():

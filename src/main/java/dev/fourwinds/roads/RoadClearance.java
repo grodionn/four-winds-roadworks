@@ -49,7 +49,7 @@ public final class RoadClearance {
     }
     void signSpace(WorldGenRegion level,BlockPos board) { signArms.add(position(level,board)); }
     private static int position(WorldGenRegion level,BlockPos p) {
-        return ((p.getY()-level.getMinBuildHeight())<<8) | ((p.getZ()&15)<<4) | (p.getX()&15);
+        return ((p.getY()-RoadGame.minY(level))<<8) | ((p.getZ()&15)<<4) | (p.getX()&15);
     }
     void save(WorldGenRegion level,RoadsideStop stop) {
         if (lanes.isEmpty() && trails.isEmpty() && signArms.isEmpty() && stop==null) return;
@@ -64,14 +64,19 @@ public final class RoadClearance {
         tag.putByteArray("headrooms",headrooms.toByteArray());
         if (stop!=null) tag.put("stop",stop.save());
         var c=level.getCenter();
-        RoadData.PENDING.set(level.getChunk(c.x,c.z),tag);
+        RoadData.PENDING.set(level.getChunk(RoadGame.chunkX(c),RoadGame.chunkZ(c)),tag);
     }
     public static void discardLegacy(ChunkAccess chunk) {
         // A full chunk saved by 1.4.1 may already contain player edits.
         if (RoadData.PENDING.has(chunk)) {
             RoadData.PENDING.remove(chunk);
-            chunk.setUnsaved(true);
+            RoadGame.markUnsaved(chunk);
         }
+    }
+
+    /** True when a lake placed at this origin would reach a planned road; see {@link RoadNetwork#keepsLakeOff}. */
+    public static boolean keepsLakeOff(net.minecraft.world.level.WorldGenLevel region,net.minecraft.core.BlockPos origin) {
+        return RoadNetwork.keepsLakeOff(region,origin);
     }
 
     public static void beforeLighting(ServerLevel level,ChunkAccess chunk) {
@@ -79,18 +84,18 @@ public final class RoadClearance {
         if (RoadData.COLUMNS.has(chunk)) {
             CoastalPier.finishFeet(level,chunk,RoadData.COLUMNS.get(chunk));
             RoadData.COLUMNS.remove(chunk);
-            chunk.setUnsaved(true);
+            RoadGame.markUnsaved(chunk);
         }
         if (!RoadData.PENDING.has(chunk)) return;
         var data=RoadData.PENDING.get(chunk);
-        var palette=data.getList("palette",Tag.TAG_COMPOUND).stream()
+        var palette=RoadGame.compoundsOf(data,"palette").stream()
                 .map(tag->RoadApi.readBlock(level,(CompoundTag)tag)).toList();
-        int[] rows=data.getIntArray("lanes");
-        byte[] headrooms=data.getByteArray("headrooms");
+        int[] rows=RoadGame.intsOf(data,"lanes");
+        byte[] headrooms=RoadGame.bytesOf(data,"headrooms");
         var cp=chunk.getPos();
         for (int i=0;i+2<rows.length;i+=3) {
             int key=rows[i]<0?~rows[i]:rows[i];
-            var floor=new BlockPos(cp.getBlockX(key&15),level.getMinBuildHeight()+(key>>>8),cp.getBlockZ((key>>>4)&15));
+            var floor=new BlockPos(cp.getBlockX(key&15),RoadGame.minY(level)+(key>>>8),cp.getBlockZ((key>>>4)&15));
             if (CoastalPier.reserved(chunk,floor.getX(),floor.getZ())) continue;
             restore(chunk,floor,palette.get(rows[i+1]));
             int headroom=i/3<headrooms.length?headrooms[i/3]:rows[i]<0?4:6;
@@ -101,25 +106,25 @@ public final class RoadClearance {
         }
         // TFC's forest soil patches cross chunk borders. Match the undisturbed layer below the
         // original surface only after all neighbouring decorators have had their turn.
-        int[] finishes=data.getIntArray("soilFinishes");
+        int[] finishes=RoadGame.intsOf(data,"soilFinishes");
         for (int i=0;i+3<finishes.length;i+=4) {
             int key=finishes[i];
-            var floor=new BlockPos(cp.getBlockX(key&15),level.getMinBuildHeight()+(key>>>8),cp.getBlockZ((key>>>4)&15));
+            var floor=new BlockPos(cp.getBlockX(key&15),RoadGame.minY(level)+(key>>>8),cp.getBlockZ((key>>>4)&15));
             if (CoastalPier.reserved(chunk,floor.getX(),floor.getZ())) continue;
             var placed=palette.get(finishes[i+2]);
             var now=chunk.getBlockState(floor);
             String currentSoil=RoadMaterials.soil(now);
             if (now!=placed && (currentSoil==null || RoadMaterials.withSoil(placed,currentSoil).getBlock()!=now.getBlock())) continue;
             int sampleY=finishes[i+1];
-            String soil=sampleY<chunk.getMinBuildHeight()?null:RoadMaterials.soil(chunk.getBlockState(floor.atY(sampleY)));
+            String soil=sampleY<RoadGame.minY(chunk)?null:RoadMaterials.soil(chunk.getBlockState(floor.atY(sampleY)));
             boolean dark="mollisol".equals(soil) || "andisol".equals(soil);
             var finish=RoadMaterials.withSoil(dark?palette.get(finishes[i+3]):placed,soil==null?RoadVersion.DEFAULT_SOIL:soil);
-            if (now!=finish) chunk.setBlockState(floor,finish,false);
+            if (now!=finish) RoadGame.setBlock(chunk,floor,finish);
         }
-        int[] trails=data.getIntArray("trails");
+        int[] trails=RoadGame.intsOf(data,"trails");
         for (int i=0;i+1<trails.length;i+=2) {
             int key=trails[i];
-            var floor=new BlockPos(cp.getBlockX(key&15),level.getMinBuildHeight()+(key>>>8),cp.getBlockZ((key>>>4)&15));
+            var floor=new BlockPos(cp.getBlockX(key&15),RoadGame.minY(level)+(key>>>8),cp.getBlockZ((key>>>4)&15));
             // Ice and Fire can place a cottage or its own street from the next chunk. Only dress bare soil.
             if (CoastalPier.reserved(chunk,floor.getX(),floor.getZ()) || !RoadTerrain.softVerge(chunk.getBlockState(floor))) continue;
             var bed=floor.below();
@@ -128,27 +133,27 @@ public final class RoadClearance {
             var high=chunk.getBlockState(floor.above(2));
             if (cover.hasBlockEntity() || high.hasBlockEntity() || !cover.getFluidState().isEmpty() || !high.isAir()
                     || !cover.isAir() && (!RoadTerrain.canClear(cover) || !cover.getCollisionShape(level,floor.above()).isEmpty())) continue;
-            if (!cover.isAir()) chunk.setBlockState(floor.above(),Blocks.AIR.defaultBlockState(),false);
+            if (!cover.isAir()) RoadGame.setBlock(chunk,floor.above(),Blocks.AIR.defaultBlockState());
             var tread=RoadMaterials.withSoil(palette.get(trails[i+1]),RoadMaterials.soil(chunk.getBlockState(floor)));
-            chunk.setBlockState(floor,tread,false);
+            RoadGame.setBlock(chunk,floor,tread);
         }
-        if (data.contains("stop")) RoadsideStop.load(data.getCompound("stop")).finish(level,chunk);
-        for (int key:data.getIntArray("signArms")) {
-            var board=new BlockPos(cp.getBlockX(key&15),level.getMinBuildHeight()+(key>>>8),cp.getBlockZ((key>>>4)&15));
+        if (data.contains("stop")) RoadsideStop.load(RoadGame.compoundOf(data,"stop")).finish(level,chunk);
+        for (int key:RoadGame.intsOf(data,"signArms")) {
+            var board=new BlockPos(cp.getBlockX(key&15),RoadGame.minY(level)+(key>>>8),cp.getBlockZ((key>>>4)&15));
             for (int h=0;h<=1;h++) {
                 var pos=board.above(h);
                 if (chunk.getBlockState(pos).is(net.minecraft.tags.BlockTags.LEAVES))
-                    chunk.setBlockState(pos,Blocks.AIR.defaultBlockState(),false);
+                    RoadGame.setBlock(chunk,pos,Blocks.AIR.defaultBlockState());
             }
         }
         RoadData.PENDING.remove(chunk);
-        chunk.setUnsaved(true);
+        RoadGame.markUnsaved(chunk);
     }
     private static void restore(ChunkAccess chunk,BlockPos pos,BlockState goal) {
         var now=chunk.getBlockState(pos);
         if (now!=goal && !now.hasBlockEntity() && (RoadTerrain.canClear(now) || RoadTerrain.naturalGround(now)
                 || now.getBlock() instanceof LiquidBlock && now.getFluidState().is(RoadTerrain.WATER))) {
-            chunk.setBlockState(pos,goal,false);
+            RoadGame.setBlock(chunk,pos,goal);
         }
     }
 }

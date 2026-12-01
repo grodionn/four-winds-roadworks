@@ -13,7 +13,7 @@ public final class FourWinds implements ModInitializer {
     public static ResourceLocation id(String path) { return RoadGame.id(ID, path); }
 
     @Override public void onInitialize() {
-        net.minecraft.core.Registry.register(net.minecraft.core.Registry.FEATURE, id("roads"), new RoadFeature());
+        net.minecraft.core.Registry.register(net.minecraft.core.Registry.FEATURE, id("roads"), new RoadsFeature());
         BiomeModifications.addFeature(BiomeSelectors.foundInOverworld()
                 .and(ctx -> !ctx.getBiomeKey().location().getNamespace().equals("tfc")),
                 GenerationStep.Decoration.TOP_LAYER_MODIFICATION, ResourceKey.create(RoadApi.PLACED_FEATURE, id("roads")));

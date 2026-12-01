@@ -1,5 +1,7 @@
 <h1><img src="src/main/resources/four-winds.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
 
+**Developed with AI assistance. Screenshots are in-game captures, colour-graded; the title card was drawn by script.**
+
 [Installation](#playing) · [Gallery](docs/gallery/README.md) · [Report an issue](https://github.com/grodionn/four-winds-roadworks/issues/new/choose) · [Contributing](CONTRIBUTING.md) · [Russian edition](README.ru.md)
 
 Four Winds Roadworks lays roads across the Overworld that go from one place to another: between villages, crossroads and landmarks. Open country gets a signposted crossroads every few hundred blocks, and trunk roads link them up. If there is no village at spawn and the ground there is dry and level, you get a crossroads near spawn.
@@ -23,7 +25,7 @@ Roads go round lakes and steep hillsides, cross a ridge at its saddle and cross 
 
 ### Playing
 
-Forge and Fabric builds cover Minecraft **1.21.1, 1.20.1, 1.19.2, 1.18.2 and 1.16.5**. For **1.12.2**, choose Forge or Legacy Fabric. **1.21.1** also has a NeoForge build. Fabric on 1.16.5 and later needs the matching Fabric API. The [build table](ports/README.md) lists the tested versions.
+Forge and Fabric builds cover Minecraft **26.3, 1.21.1, 1.20.1, 1.19.2, 1.18.2 and 1.16.5**. For **1.12.2**, choose Forge or Legacy Fabric. **26.3** and **1.21.1** also have NeoForge builds. Fabric on 1.16.5 and later needs the matching Fabric API. The [build table](ports/README.md) lists the tested versions.
 
 Published JARs go on the [Releases page](https://github.com/grodionn/four-winds-roadworks/releases). To try a development build, sign in to GitHub, open a [successful build on `main`](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and unzip the artifact for your Minecraft version and loader. Put the same JAR in `mods/` on the client and on the server. In an existing save, explore new Overworld chunks to find the roads.
 
@@ -33,7 +35,7 @@ Roads are built only in the Overworld, in every biome it has. On NeoForge 1.21.1
 
 ### Building
 
-For the NeoForge build, install JDK 21 and run `./gradlew build` on Linux or macOS, or `.\gradlew.bat build` on Windows. The finished JAR is in `build/libs/`. [Build history](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
+For the NeoForge build, install JDK 21 and run `./gradlew build` on Linux or macOS, or `.\gradlew.bat build` on Windows. The finished JAR is in `build/libs/`. The 26.3 builds need JDK 25 and the Gradle 9 wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [Build history](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
 
 For a development client, editable models and reproducible worldgen checks, see [Contributing](CONTRIBUTING.md). If you find a broken stretch, a seed, coordinates and a screenshot make a good [bug report](https://github.com/grodionn/four-winds-roadworks/issues/new/choose).
 

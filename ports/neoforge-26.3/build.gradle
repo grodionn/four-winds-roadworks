@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+neoForge {
+    version = '26.3.0.118'
+    runs {
+        client {
+            client()
+            // Opens the world prepared for checking wayposts, when there is one.
+            if (file('run/saves/wayposts').isDirectory()) programArguments.addAll('--quickPlaySingleplayer', 'wayposts')
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        fourwindsroadworks {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+sourceSets.main.java.srcDir(new File(rootDir, '../../src/neoforge26/java'))
+sourceSets.main.resources.srcDir(new File(rootDir, '../../src/neoforge26/resources'))
+apply from: '../modern26.gradle'
+tasks.named('processResources') {
+    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: project.version) }
+}

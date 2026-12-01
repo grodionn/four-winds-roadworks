@@ -23,7 +23,7 @@ public final class FourWinds {
     public FourWinds(IEventBus bus) {
         ChunkField.register(bus);
         DeferredRegister<Feature<?>> features = DeferredRegister.create(Registries.FEATURE, ID);
-        features.register("roads", RoadFeature::new);
+        features.register("roads", RoadsFeature::new);
         features.register(bus);
         DeferredRegister<MapCodec<? extends BiomeModifier>> modifiers =
                 DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, ID);

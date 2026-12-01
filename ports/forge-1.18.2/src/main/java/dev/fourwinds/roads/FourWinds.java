@@ -18,7 +18,7 @@ public final class FourWinds {
     public FourWinds() {
         var context = FMLJavaModLoadingContext.get();
         var features = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
-        var roads = features.register("roads", RoadFeature::new);
+        var roads = features.register("roads", RoadsFeature::new);
         var placed = com.google.common.base.Suppliers.memoize(() -> {
             var configured = new net.minecraft.world.level.levelgen.feature.ConfiguredFeature<>(
                     roads.get(), net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.INSTANCE);
