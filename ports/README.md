@@ -4,6 +4,7 @@ Install the JAR for your Minecraft version and loader on both sides of the game.
 
 | Minecraft | Forge | Fabric Loader 0.17.3 | TerraFirmaCraft tested |
 | --- | --- | --- | --- |
+| 26.3 | 66.1.9 | Fabric API 0.167.0+26.3, on Fabric Loader 0.20.1 | NeoForge 26.3.0.118 builds; TFC not tested |
 | 1.21.1 | 52.1.20 | Fabric API 0.116.18+1.21.1 | NeoForge 21.1.267, TFC 4.2.16 and Patchouli 93. |
 | 1.20.1 | 47.4.28 | Fabric API 0.92.12+1.20.1 | Forge, TFC 3.2.30 and Patchouli 85 |
 | 1.19.2 | 43.5.0 | Fabric API 0.77.0+1.19.2 | — |
@@ -21,6 +22,8 @@ The root project builds NeoForge 1.21.1. For Forge or Fabric, select the project
 
 Run the root wrapper on JDK 21. Also install JDK 17 for 1.18.2–1.20.1 or JDK 8 for 1.16.5 and Legacy Fabric 1.12.2. If Gradle cannot find a toolchain, pass `-Porg.gradle.java.installations.paths=/path/to/jdk`. Forge 1.12.2 has its own wrapper. Run `./gradlew build` from `ports/forge-1.12.2` with JDK 8.
 
+Minecraft 26.3 needs JDK 25 and Gradle 9, so its NeoForge, Forge and Fabric projects build with the wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/forge-26.3 build`. They share `ports/modern26.gradle`, which takes the shared sources from `src/main` and lets a file under `src/mc26.3` replace the shared file at the same path. `src/mc26.3/dropped.txt` lists shared files that 26.3 leaves out.
+
 ## Field checks
 
 The Forge and Fabric servers use vanilla seed `38473917`. On 1.18.2 and later the roads follow the destination network, and the terrain differs between versions, so a road can lie a little elsewhere on each.
@@ -28,6 +31,7 @@ The Forge and Fabric servers use vanilla seed `38473917`. On 1.18.2 and later th
 | Versions | What to inspect in the saved world |
 | --- | --- |
 | 1.18.2, 1.19.2, 1.20.1, 1.21.1 | Generate the area round the spawn and run `tools/check_network_roads.py` over the nearest road. Unless a village stands there, a crossroads is close to the spawn on every version. On 1.21.1 use the areas listed in [Contributing](../CONTRIBUTING.md#working-on-generation). The signpost beside the road names the place at its other end and the distance. |
+| 26.3 | Generate X −640 to −433, Z −416 to −209 on seed `38473917` with and without the mod, then run `tools/check_network_roads.py` with `--control` over X −624 to −449, Z −400 to −225. NeoForge, Forge and Fabric lay the same road blocks there. The village signpost at X −545, Y 71, Z −324 shows the 3D waypost. |
 | 1.16.5 | Load the areas around X/Z 0/0, 176/176, 352/352 and 180/−176. Check the paved surface, headroom and sign blocks in the saved chunks. |
 | 1.12.2 | The vanilla crossroads stands at X 181, Z 181. Check the timber crossing at X 107, Y 67, Z 362 and both of its banks. The light on the western-facing pier is at X 931, Y 88, Z −157. In TFC Classic the spawn-area crossroads is at X −179, Y 151, Z 169. |
 

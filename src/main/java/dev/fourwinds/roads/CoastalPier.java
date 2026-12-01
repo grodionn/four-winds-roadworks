@@ -36,8 +36,8 @@ final class CoastalPier {
             int first=road.eastWest()?chunk.getMinBlockX():chunk.getMinBlockZ();
             for (int t=first;t<first+16;t++) {
                 Point p=road.point(t,0);
-                if (p.x()>>4!=chunk.x || p.z()>>4!=chunk.z) continue;
-                if (reserved(terrain.level.getChunk(chunk.x,chunk.z),p.x(),p.z())) continue;
+                if (p.x()>>4!=RoadGame.chunkX(chunk) || p.z()>>4!=RoadGame.chunkZ(chunk)) continue;
+                if (reserved(terrain.level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk)),p.x(),p.z())) continue;
                 int water=waterTop(terrain,p);
                 if (water==Integer.MIN_VALUE || !sea(terrain,p,water)) continue;
                 for (int out:new int[]{-1,1}) {
@@ -51,7 +51,7 @@ final class CoastalPier {
                         var bottoms=new HashMap<Point,Integer>();
                         if (!fits(terrain,plan,bottoms)) continue;
                         var id=FourWinds.id(terrain.materials.usesLanterns() ? "coastal_lighthouse" : "tfc/coastal_lighthouse");
-                        var drawing=terrain.level.getLevel().getStructureManager().get(id);
+                        var drawing=RoadApi.templates(terrain.level.getLevel()).get(id);
                         if (drawing.isEmpty()) continue;
                         build(terrain,plan,bottoms,drawing.get());
                     } else {
@@ -92,7 +92,7 @@ final class CoastalPier {
         if (!hasHarbourPriority(road,t,out)) return null;
         if (terrain.unstableTidalShelf(back,water)) return null;
         int entrance=Math.max(water+1,RoadFeature.surface(terrain,road,back));
-        if (water+2+HEIGHT>=terrain.level.getMaxBuildHeight()) return null;
+        if (water+2+HEIGHT>=RoadGame.maxY(terrain.level)) return null;
         IntFunction<Point> along=d->road.point(t+out*d,0);
         if (!suitableShore(water,entrance,d->sea(terrain,along.apply(d),water),
                 d->waterTop(terrain,along.apply(d))==Integer.MIN_VALUE,d->terrain.seabed(along.apply(d)),
@@ -191,7 +191,7 @@ final class CoastalPier {
     }
 
     private static int bottom(RoadTerrain terrain,Point q,PierLayout p) {
-        for (int y=Math.max(p.deck(),p.entrance())+2;y>=Math.max(terrain.level.getMinBuildHeight(),p.water()-MAX_DEPTH);y--) {
+        for (int y=Math.max(p.deck(),p.entrance())+2;y>=Math.max(RoadGame.minY(terrain.level),p.water()-MAX_DEPTH);y--) {
             var pos=pos(q,y); var state=terrain.level.getBlockState(pos);
             if (state.hasBlockEntity()) break;
             if (state.isAir() || RoadApi.replaceable(state) || state.is(RoadTerrain.ICE)
@@ -300,22 +300,22 @@ final class CoastalPier {
     private static void rememberFoot(RoadTerrain terrain,Point q,int top,int limit,BlockState material) {
         var chunk=terrain.level.getChunk(q.x()>>4,q.z()>>4);
         var data=RoadData.COLUMNS.get(chunk);
-        if (!data.contains("feet",Tag.TAG_LIST)) data.put("feet",new ListTag());
+        if (!RoadGame.hasList(data,"feet")) data.put("feet",new ListTag());
         var foot=new CompoundTag();
         foot.putLong("top",pos(q,top).asLong());
         foot.putInt("limit",limit);
         foot.put("material",NbtUtils.writeBlockState(material));
-        data.getList("feet",Tag.TAG_COMPOUND).add(foot);
+        RoadGame.compoundsOf(data,"feet").add(foot);
     }
 
     // A neighbouring underwater feature can remove the sediment a new pile was resting on.
     static void finishFeet(ServerLevel level,ChunkAccess chunk,CompoundTag data) {
-        var feet=data.getList("feet",Tag.TAG_COMPOUND);
+        var feet=RoadGame.compoundsOf(data,"feet");
         for (int i=0;i<feet.size();i++) {
-            var foot=feet.getCompound(i);
-            var top=BlockPos.of(foot.getLong("top"));
-            var material=RoadApi.readBlock(level,foot.getCompound("material"));
-            int limit=foot.getInt("limit");
+            var foot=RoadGame.compoundAt(feet,i);
+            var top=BlockPos.of(RoadGame.longOf(foot,"top"));
+            var material=RoadApi.readBlock(level,RoadGame.compoundOf(foot,"material"));
+            int limit=RoadGame.intOf(foot,"limit");
             var p=top.mutable();
             BlockState below=chunk.getBlockState(p);
             while (p.getY()>=limit && (below.is(material.getBlock()) || footingGap(below))) {
@@ -325,7 +325,7 @@ final class CoastalPier {
             if (p.getY()<limit || !below.isFaceSturdy(chunk,p,Direction.UP)) continue;
             while (p.getY()<top.getY()) {
                 p.move(Direction.UP);
-                if (footingGap(chunk.getBlockState(p))) chunk.setBlockState(p,material,false);
+                if (footingGap(chunk.getBlockState(p))) RoadGame.setBlock(chunk,p,material);
             }
         }
     }

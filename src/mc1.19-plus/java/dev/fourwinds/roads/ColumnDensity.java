@@ -1,0 +1,71 @@
+package dev.fourwinds.roads;
+
+import net.minecraft.util.KeyDispatchDataCodec;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunctions;
+
+/**
+ * A generator's density, set up to be asked about many heights of one column in a row. Parts the generator
+ * marks as depending on X and Z only (continents, erosion, the terrain splines) are worked out once per column,
+ * and a part the density reaches by several paths is worked out once per point. The answers are the same as
+ * asking the density directly, only cheaper: the generator's own chunk filler caches the same parts.
+ *
+ * <p>The caches belong to one thread, so each thread keeps its own copy.
+ */
+final class ColumnDensity {
+    private static final ThreadLocal<ColumnDensity> LOCAL=new ThreadLocal<>();
+    private final DensityFunction source;
+    private final DensityFunction cached;
+
+    private ColumnDensity(DensityFunction source) {
+        this.source=source;
+        cached=source.mapAll(ColumnDensity::wrap);
+    }
+
+    static DensityFunction of(DensityFunction density) {
+        var known=LOCAL.get();
+        if (known==null || known.source!=density) { known=new ColumnDensity(density); LOCAL.set(known); }
+        return known.cached;
+    }
+
+    private static DensityFunction wrap(DensityFunction f) {
+        if (!(f instanceof DensityFunctions.MarkerOrMarked marker)) return f;
+        // The marker's type is not visible outside the game's package; its name is.
+        String type=String.valueOf((Object)marker.type());
+        return type.equals("FlatCache") || type.equals("Cache2D")?new Flat(marker.wrapped()):new Point(marker.wrapped());
+    }
+
+    private abstract static class Cached implements DensityFunction {
+        final DensityFunction wrapped;
+        Cached(DensityFunction wrapped) { this.wrapped=wrapped; }
+        @Override public void fillArray(double[] values,ContextProvider context) { context.fillAllDirectly(values,this); }
+        @Override public DensityFunction mapAll(Visitor visitor) { return visitor.apply(this); }
+        @Override public double minValue() { return wrapped.minValue(); }
+        @Override public double maxValue() { return wrapped.maxValue(); }
+        @Override public KeyDispatchDataCodec<? extends DensityFunction> codec() { return wrapped.codec(); }
+    }
+
+    /** Depends on X and Z only. */
+    private static final class Flat extends Cached {
+        private int x=Integer.MIN_VALUE,z;
+        private double value;
+        Flat(DensityFunction wrapped) { super(wrapped); }
+        @Override public double compute(FunctionContext at) {
+            if (at.blockX()!=x || at.blockZ()!=z || x==Integer.MIN_VALUE) { value=wrapped.compute(at); x=at.blockX(); z=at.blockZ(); }
+            return value;
+        }
+    }
+
+    /** The last point asked about. */
+    private static final class Point extends Cached {
+        private int x=Integer.MIN_VALUE,y,z;
+        private double value;
+        Point(DensityFunction wrapped) { super(wrapped); }
+        @Override public double compute(FunctionContext at) {
+            if (at.blockX()!=x || at.blockY()!=y || at.blockZ()!=z || x==Integer.MIN_VALUE) {
+                value=wrapped.compute(at); x=at.blockX(); y=at.blockY(); z=at.blockZ();
+            }
+            return value;
+        }
+    }
+}

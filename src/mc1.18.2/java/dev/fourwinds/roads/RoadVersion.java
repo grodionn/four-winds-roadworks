@@ -30,6 +30,10 @@ final class RoadVersion {
     static CompoundTag saveEntity(BlockEntity entity, WorldGenRegion level) { return entity.saveWithFullMetadata(); }
     static CompoundTag saveStack(ItemStack stack, WorldGenRegion level) { return stack.save(new CompoundTag()); }
 
+    /** The height of the generator's noise cells, or 0 when the generator is not noise based. */
+    // A scratch fill on 1.18.2 always starts at the bottom of the world.
+    static int noiseCellHeight(net.minecraft.server.level.ServerLevel level) { return 0; }
+
     /** Fills a scratch chunk with the generator's noise terrain. False for a generator that is not noise based. */
     static boolean fillNoise(net.minecraft.server.level.ServerLevel level, ChunkAccess chunk) {
         var source = level.getChunkSource();

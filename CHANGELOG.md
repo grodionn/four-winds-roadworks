@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- **Minecraft 26.3.** New builds for NeoForge, Forge and Fabric. The roads, bridges and 3D signposts look and work the same as on 1.21.1. TerraFirmaCraft has not been tested on 26.3 yet.
+- **Much less lag while exploring.** The mod slows down new chunks far less than before, most of all with big terrain mods. Walking 1,280 blocks into a new Terralith and Tectonic world on four cores took 191 seconds with 0.1.0 and 126 seconds without the mod. It now takes 137. The area round a new spawn loads in 32 seconds instead of 73. In vanilla worlds the extra time the mod adds is about halved.
+- **No more lava lakes across roads.** Before, whether a lava lake appeared next to a road depended on the order the chunks loaded in, and the road there could come out different each time. Now a lava lake is simply not placed where it would reach a planned road.
+- **Pumpkins and melons** in a road's way are cleared, instead of being left standing in the middle of the road.
+- **Existing worlds** keep working. A seed gives the same roads as 0.1.0, except next to those lava lakes and pumpkin patches.
+
 ## 0.1.0
 
 First public release.

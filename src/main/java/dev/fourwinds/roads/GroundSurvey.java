@@ -9,8 +9,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.chunk.ProtoChunk;
-import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -46,7 +44,7 @@ final class GroundSurvey {
     }
 
     int surface(int x,int z) {
-        short[] tile=RoadNetwork.once(tiles,ChunkPos.asLong(x>>4,z>>4),()->tile(x>>4,z>>4));
+        short[] tile=RoadNetwork.once(tiles,RoadGame.chunkKey(x>>4,z>>4),()->tile(x>>4,z>>4));
         return tile[(x&15)|((z&15)<<4)];
     }
 
@@ -72,22 +70,34 @@ final class GroundSurvey {
     private short[] tile(int cx,int cz) {
         var made=new short[256];
         if (!Boolean.FALSE.equals(noise)) {
-            var chunk=new ProtoChunk(new ChunkPos(cx,cz),UpgradeData.EMPTY,level,level.registryAccess().registryOrThrow(RoadApi.BIOME),null);
-            if (RoadVersion.fillNoise(level,chunk)) {
-                noise=true;
-                for (int i=0;i<256;i++) {
-                    int x=i&15,z=i>>4;
-                    int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
-                    int bed=chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x,z);
-                    made[i]=(short)(top*2+(bed<top?1:0));
-                }
-                return made;
-            }
-            noise=false;
+            // Most of a noise fill's work lies deep underground, in caves, aquifers and ore veins, well below the
+            // ground the survey reads. The fill starts a little below sea level, on a boundary of the generator's
+            // noise cells so every block comes out as in a full fill, and goes deeper only where the ground does.
+            int bottom=RoadGame.minY(level),window=bottom,cell=RoadVersion.noiseCellHeight(level);
+            if (cell>0) window=Math.max(bottom,Math.floorDiv(sea-WINDOW_BELOW_SEA,cell)*cell);
+            if (window>bottom && fill(cx,cz,window,made)) return made;
+            if (fill(cx,cz,bottom,made)) return made;
         }
         if (heights(cx,cz,made)) return made;
         for (int i=0;i<256;i++) made[i]=(short)sample((cx<<4)+(i&15),(cz<<4)+(i>>4));
         return made;
+    }
+
+    private static final int WINDOW_BELOW_SEA=32;
+
+    // Fills a scratch chunk from the given height up. False when the generator is not noise based, or when some
+    // column's ground lies below the bottom of the fill, so that a deeper fill is needed.
+    private boolean fill(int cx,int cz,int from,short[] made) {
+        int bottom=RoadGame.minY(level);
+        var top=new int[256];
+        var bed=new int[256];
+        if (!ScratchChunk.heights(level,cx,cz,from,top,bed)) { noise=false; return false; }
+        noise=true;
+        for (int i=0;i<256;i++) {
+            if (from>bottom && bed[i]<=from) return false;
+            made[i]=(short)(top[i]*2+(bed[i]<top[i]?1:0));
+        }
+        return true;
     }
 
     private volatile Method filler, sampleHeight;
@@ -128,7 +138,7 @@ final class GroundSurvey {
 
     /** The surface rock under this chunk on TerraFirmaCraft, from its rock layers rather than placed blocks. */
     String quarry(int x,int z) {
-        long key=ChunkPos.asLong(x>>4,z>>4);
+        long key=RoadGame.chunkKey(x>>4,z>>4);
         String known=quarries.get(key);
         if (known!=null) return known;
         if (quarries.size()>=65536) quarries.clear();

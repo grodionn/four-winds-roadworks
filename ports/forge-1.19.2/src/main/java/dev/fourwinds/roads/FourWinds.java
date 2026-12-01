@@ -18,7 +18,7 @@ public final class FourWinds {
     public FourWinds() {
         var context = FMLJavaModLoadingContext.get();
         var features = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
-        features.register("roads", RoadFeature::new);
+        features.register("roads", RoadsFeature::new);
         features.register(context.getModEventBus());
         MinecraftForge.EVENT_BUS.addListener((ChunkDataEvent.Load event) ->
                 ChunkField.load(event.getChunk(), event.getData()));

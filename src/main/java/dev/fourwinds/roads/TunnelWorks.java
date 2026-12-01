@@ -121,7 +121,7 @@ final class TunnelWorks {
         if (terrain.level.getBlockState(pos).isFaceSturdy(terrain.level,pos,Direction.UP)) return;
         int start=along-Math.floorMod(along,8);
         var bay=new BridgeBay(start,start+8);
-        int depth=bay.masonryPier(along)?deck-terrain.level.getMinBuildHeight():Math.max(2,bay.soffit(along));
+        int depth=bay.masonryPier(along)?deck-RoadGame.minY(terrain.level):Math.max(2,bay.soffit(along));
         for (int d=1;d<=depth;d++) {
             var old=terrain.level.getBlockState(pos.setY(deck-d));
             if (old.hasBlockEntity() || old.isFaceSturdy(terrain.level,pos,Direction.UP)
@@ -239,7 +239,7 @@ final class TunnelWorks {
     }
     private boolean footing(Point p,Row row) {
         int y=row.grade;
-        for (int h=0;y+h>=terrain.level.getMinBuildHeight();h--) {
+        for (int h=0;y+h>=RoadGame.minY(terrain.level);h--) {
             var pos=new BlockPos(p.x(),y+h,p.z());
             var old=terrain.level.getBlockState(pos);
             if (old.isFaceSturdy(terrain.level,pos,Direction.UP)) return true;

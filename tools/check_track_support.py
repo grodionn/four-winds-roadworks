@@ -6,7 +6,7 @@ and natural coarse dirt from blocks introduced by Roadworks. Requires nbtlib.
 import argparse
 from pathlib import Path
 
-from saved_world import World
+from saved_world import World, palette_entry
 
 
 AIR = {'minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'}
@@ -18,7 +18,7 @@ def tracks(chunk):
         states = section.get('block_states')
         if states is None:
             continue
-        names = [str(p['Name']) for p in states['palette']]
+        names = [palette_entry(p)[0] for p in states['palette']]
         worn = {i for i, name in enumerate(names)
                 if name in ('minecraft:dirt_path', 'minecraft:coarse_dirt')
                 or name.startswith(('tfc:grass_path/', 'tfc:coarse_dirt/'))}
