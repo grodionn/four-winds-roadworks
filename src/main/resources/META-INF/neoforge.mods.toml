@@ -21,7 +21,7 @@ config="fourwindsroadworks.neoforge.mixins.json"
 [[dependencies.fourwindsroadworks]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.267,21.2)"
+versionRange="[21.1.1,21.2)"
 ordering="NONE"
 side="BOTH"
 

@@ -14,6 +14,8 @@ import net.minecraftforge.fml.relauncher.Side;
 
 @Mod.EventBusSubscriber(modid=ClassicRoadMod.ID,value=Side.CLIENT)
 public final class ClassicWaypostClient extends TileEntitySpecialRenderer<ClassicWaypostTile> {
+    // Ink on the oak arms, gilding on the painted plaque.
+    private static final int INK=0xff241b12,GILT=0xfff0d292;
     @SubscribeEvent public static void models(ModelRegistryEvent event) {
         ClientRegistry.bindTileEntitySpecialRenderer(ClassicWaypostTile.class,new ClassicWaypostClient());
     }
@@ -24,31 +26,30 @@ public final class ClassicWaypostClient extends TileEntitySpecialRenderer<Classi
         EnumFacing face=state.getValue(ClassicWaypost.FACING);
         GlStateManager.pushMatrix();GlStateManager.translate(x+.5,y,z+.5);
         if(state.getValue(ClassicWaypost.VILLAGE)) {
-            label(face,20.85f,"village",18.75f,.96f);
-            label(face,17.9f,face.getName(),18.75f,.9f);
-            draw(face,10f,I18n.format("sign.fourwindsroadworks.distance",tile.distance),19.5f,.82f);
+            draw(face,19f,I18n.format("sign.fourwindsroadworks.village"),20f,.0225f,.92f,INK);
+            draw(face,10.4f,I18n.format("sign.fourwindsroadworks."+face.getName()),20.5f,.015f,.75f,GILT);
+            draw(face,8f,I18n.format("sign.fourwindsroadworks.distance",tile.distance),20.5f,.0125f,.75f,GILT);
         } else {
-            label(EnumFacing.EAST,20.5f,"east",18.5f,.88f);label(EnumFacing.WEST,19.5f,"west",18.5f,.88f);
-            label(EnumFacing.NORTH,12.5f,"north",18.5f,.88f);label(EnumFacing.SOUTH,13.5f,"south",18.5f,.88f);
+            arm(EnumFacing.EAST,19.5f);arm(EnumFacing.WEST,19.5f);arm(EnumFacing.NORTH,12.5f);arm(EnumFacing.SOUTH,12.5f);
         }
         GlStateManager.popMatrix();
     }
-    private static void label(EnumFacing face,float h,String label,float center,float width) {
-        draw(face,h,I18n.format("sign.fourwindsroadworks."+label),center,width);
+    private static void arm(EnumFacing face,float height) {
+        draw(face,height,I18n.format("sign.fourwindsroadworks."+face.getName()),19.2f,.0205f,.8f,INK);
     }
-    private static void draw(EnumFacing face,float height,String text,float center,float width) {
+    private static void draw(EnumFacing face,float height,String text,float center,float maxScale,float width,int colour) {
         FontRenderer font=Minecraft.getMinecraft().fontRenderer;
         int pixels=font.getStringWidth(text);
-        float scale=Math.min(.01953125f,width/Math.max(1,pixels));
+        float scale=Math.min(maxScale,width/Math.max(1,pixels));
         GlStateManager.pushMatrix();
         GlStateManager.rotate(270-face.getHorizontalAngle(),0,1,0);
         GlStateManager.translate((center-8)/16f,height/16f,0);
         for(int i=0;i<2;i++){
             GlStateManager.pushMatrix();
             if(i!=0)GlStateManager.rotate(180,0,1,0);
-            GlStateManager.translate(0,0,1f/16+.002f);
+            GlStateManager.translate(0,0,1f/16+.006f);
             GlStateManager.scale(scale,-scale,scale);
-            font.drawString(text,-pixels/2f,-3.7f,0xff241b12,false);
+            font.drawString(text,-pixels/2f,-3.7f,colour,false);
             GlStateManager.popMatrix();
         }
         GlStateManager.popMatrix();

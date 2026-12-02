@@ -19,7 +19,7 @@ minecraft {
     }
 }
 
-dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.0' }
+dependencies { minecraft "net.minecraftforge:forge:1.21.1-${findProperty('loaderVersion') ?: '52.1.0'}" }
 
 apply from: '../modern.gradle'
 sourceSets.main.java.srcDir('../forge-common/src/main/java')

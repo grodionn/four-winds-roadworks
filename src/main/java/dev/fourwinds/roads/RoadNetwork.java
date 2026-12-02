@@ -2,6 +2,7 @@ package dev.fourwinds.roads;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -40,7 +41,9 @@ final class RoadNetwork {
     private static final int NEAR_BUILDINGS=480;
     private static final Map<ServerLevel,RoadNetwork> WORLDS=new WeakHashMap<>();
 
-    final ServerLevel level;
+    // Held weakly: this network is the value kept for its world in WORLDS, and a strong reference from here would
+    // keep a closed world in memory for as long as the game runs.
+    private final WeakReference<ServerLevel> world;
     final long seed;
     final GroundSurvey ground;
     final boolean tfc;
@@ -58,7 +61,7 @@ final class RoadNetwork {
     private final Cache<Hub,Layout> layouts=CacheBuilder.newBuilder().maximumSize(1024).build();
 
     private RoadNetwork(ServerLevel level) {
-        this.level=level;
+        world=new WeakReference<>(level);
         seed=level.getSeed();
         ground=GroundSurvey.of(level);
         tfc=RoadMaterials.isTfc(level);
@@ -82,6 +85,13 @@ final class RoadNetwork {
             if (RoadGame.baseHeight(level,i*CELL,j*CELL,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG)
                     >RoadGame.minY(level)+8) land++;
         return land>=8;
+    }
+
+    /** The world itself. Work still going on after it was closed is cancelled. */
+    private ServerLevel world() {
+        var level=world.get();
+        if (level==null) throw new java.util.concurrent.CancellationException("The world was closed");
+        return level;
     }
 
     static RoadNetwork of(ServerLevel level) {
@@ -123,6 +133,18 @@ final class RoadNetwork {
                                 line.append(' ').append(p.x()).append(',').append(p.z()).append(',').append(mark);
                             }
                             out.println(line);
+                            // For each bridged row: is the ground dry a little way out on either side of the deck?
+                            if (survey!=null && Boolean.getBoolean("fourwinds.dumpShore")) {
+                                var shore=new StringBuilder("s "+r.id());
+                                int reach=r.width()/2+3;
+                                for (int t=r.start();t<=r.end();t++) {
+                                    if (survey.span(t)==null) continue;
+                                    Point left=survey.point(t,-reach),right=survey.point(t,reach);
+                                    int l=ground.surface(left.x(),left.z()),rr=ground.surface(right.x(),right.z());
+                                    shore.append(' ').append(t).append(',').append((l&1)==0?1:0).append(',').append((rr&1)==0?1:0);
+                                }
+                                out.println(shore);
+                            }
                             String probe=System.getProperty("fourwinds.dumpProbe");
                             if (probe!=null) {
                                 String[] q=probe.split(",");
@@ -360,6 +382,7 @@ final class RoadNetwork {
     }
 
     private List<Hub> predict(int cx,int cz) {
+        var level=world();
         if (!VillageAccess.enabled(level)) return List.of();
         var registry=RoadApi.registry(level.registryAccess(),RoadApi.STRUCTURE);
         var result=new ArrayList<Hub>();
@@ -382,7 +405,7 @@ final class RoadNetwork {
                             BlockPos at;
                             // Only a structure whose biome fits is located, and none of its pieces are assembled yet.
                             try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
-                            catch (RuntimeException e) { continue; }
+                            catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
                             if (at==null) continue;
                             claimed.add(RoadGame.chunkKey(pos));
                             long key=mix(mix(seed^RoadGame.chunkKey(pos))^(id==null?0:id.hashCode()));
@@ -410,8 +433,9 @@ final class RoadNetwork {
                     chunk.getMinBlockZ()-16,chunk.getMaxBlockX()+16,chunk.getMaxBlockZ()+16,Integer.MIN_VALUE/2,Integer.MAX_VALUE/2,false)));
             net.minecraft.world.level.levelgen.structure.StructureStart start=null;
             int y=ground.estimate(chunk.getMiddleBlockX(),chunk.getMiddleBlockZ())>>1;
+            var level=world();
             try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
-            catch (RuntimeException e) { start=null; }
+            catch (RuntimeException | LinkageError e) { RoadLog.failed("Laying out a "+hub.label(),e); start=null; }
             if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
             return hub.kind()==Kind.VILLAGE?village(start,center):landmark(start);
         });
@@ -489,7 +513,7 @@ final class RoadNetwork {
     }
 
     boolean ocean(int x,int y,int z) {
-        return RoadGame.biome(level.getChunkSource(),x>>2,y>>2,z>>2).is(RoadTerrain.SEA);
+        return RoadGame.biome(world().getChunkSource(),x>>2,y>>2,z>>2).is(RoadTerrain.SEA);
     }
 
     String quarry(int x,int z) { return ground.quarry(x,z); }
@@ -500,7 +524,14 @@ final class RoadNetwork {
         return once(links,new Link(a.key(),b.key()),()->{
             long started=System.nanoTime();
             RoutePlanner.REFUSAL.set("layout");
-            var legs=plan(a,b);
+            List<Route> legs;
+            // A link that cannot be planned is remembered as no link, so every chunk along it leaves it out alike.
+            try { legs=plan(a,b); }
+            catch (RuntimeException | LinkageError e) {
+                if (e instanceof java.util.concurrent.CancellationException) throw e;
+                RoadLog.failed("The road from "+a.center().x()+", "+a.center().z()+" to "+b.center().x()+", "+b.center().z(),e);
+                legs=List.of();
+            }
             if (TIMING) System.out.println("LINK "+a.center().x()+","+a.center().z()+" "+b.center().x()+","+b.center().z()
                     +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+RoutePlanner.REFUSAL.get():""));
             return legs;
@@ -528,10 +559,11 @@ final class RoadNetwork {
         var others=new ArrayList<Point>();
         for (Hub h:hubs(new Point((from.x()+to.x())/2,(from.z()+to.z())/2),(int)(Math.sqrt(distance2(from,to))*0.85)+64))
             if (h.kind()==Kind.VILLAGE && h.key()!=a.key() && h.key()!=b.key()) others.add(h.center());
+        int floor=RoadGame.minY(world())+1;
         var legs=RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,new RoutePlanner.Ground() {
             // The line is chosen from the generator's quick estimate of the surface; the survey of each crossing
             // and cutting later reads the exact terrain.
-            @Override public int height(int x,int z) { return Math.max(ground.estimate(x,z)>>1,RoadGame.minY(level)+1); }
+            @Override public int height(int x,int z) { return Math.max(ground.estimate(x,z)>>1,floor); }
             @Override public boolean wet(int x,int z) { return (ground.estimate(x,z)&1)!=0; }
             @Override public boolean sea(int x,int z) { return wet(x,z) && ocean(x,sea,z); }
             @Override public int occupied(int x,int z,int y) {

@@ -1,0 +1,22 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.6'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.1.2'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.155.3+26.1.2'
+}
+
+ext.roadworks26 = [minecraftRange: '[26.1.2,26.2)', loaderRange: '', packFormat: '101', forgeMajors: '[64,65)', roots: ['src/mc26', 'ports/fabric26-common/src/main', 'src/mc26.1-26.2', 'ports/fabric26-common/mc26.1-26.2', 'src/mc26.1.2']]
+apply from: '../modern26.gradle'
+
+processResources {
+    exclude 'META-INF/neoforge.mods.toml', 'data/fourwindsroadworks/neoforge/**'
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '26.1.2', javaVersion: '25', apiVersion: '0.155.3') }
+}
+
+// Opens the world prepared for checking wayposts, when there is one.
+loom.runs.named('client') { if (file('run/saves/wayposts').isDirectory()) programArgs('--quickPlaySingleplayer', 'wayposts') }

@@ -38,7 +38,21 @@ final class RoadVersion {
     static boolean fillNoise(net.minecraft.server.level.ServerLevel level, ChunkAccess chunk) {
         var source = level.getChunkSource();
         if (!(source.getGenerator() instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise)) return false;
-        noise.fillFromNoise(Runnable::run, net.minecraft.world.level.levelgen.blending.Blender.empty(), level.structureFeatureManager(), chunk).join();
+        // Lay the bare noise terrain, with no structure adapting it: that would read live chunks, and the server
+        // waits for this fill before it can hand those chunks over.
+        var noStructures = new net.minecraft.world.level.StructureFeatureManager(level, null, null) {
+            @Override
+            public java.util.List<net.minecraft.world.level.levelgen.structure.StructureStart> startsForFeature(net.minecraft.core.SectionPos pos,
+                    java.util.function.Predicate<net.minecraft.world.level.levelgen.feature.ConfiguredStructureFeature<?, ?>> wanted) {
+                return java.util.List.of();
+            }
+        };
+        var fill = (dev.fourwinds.roads.mixin.NoiseFillInvoker) (Object) noise;
+        var shape = fill.fourwinds$settings().value().noiseSettings();
+        var height = chunk.getHeightAccessorForGeneration();
+        int bottom = Math.max(shape.minY(), height.getMinBuildHeight()), top = Math.min(shape.minY() + shape.height(), height.getMaxBuildHeight());
+        int cell = shape.getCellHeight(), cells = Math.floorDiv(top - bottom, cell);
+        if (cells > 0) fill.fourwinds$fill(net.minecraft.world.level.levelgen.blending.Blender.empty(), noStructures, chunk, Math.floorDiv(bottom, cell), cells);
         return true;
     }
 

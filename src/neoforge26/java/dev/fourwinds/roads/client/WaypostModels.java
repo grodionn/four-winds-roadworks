@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.model.DelegateBlockStateModel;
@@ -21,7 +20,7 @@ import net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneMod
 import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
 
 /**
- * Loads the waypost timber turned to each quarter, and lets every standing sign's model draw that timber in place
+ * Loads the parts of the wayposts, the posts turned to each quarter, and lets every standing sign's model draw a post in place
  * of the board when the sign is a waypost.
  */
 @EventBusSubscriber(modid = FourWinds.ID, value = Dist.CLIENT)
@@ -29,7 +28,7 @@ public final class WaypostModels {
     private static final OctahedralGroup[] QUARTERS = {OctahedralGroup.IDENTITY, OctahedralGroup.BLOCK_ROT_Y_90,
             OctahedralGroup.BLOCK_ROT_Y_180, OctahedralGroup.BLOCK_ROT_Y_270};
     @SuppressWarnings("unchecked")
-    private static final StandaloneModelKey<BlockStateModelPart>[] KEYS = new StandaloneModelKey[16];
+    private static final StandaloneModelKey<BlockStateModelPart>[] KEYS = new StandaloneModelKey[WaypostModelIds.COUNT];
 
     static {
         for (int i = 0; i < KEYS.length; i++) {
@@ -38,19 +37,13 @@ public final class WaypostModels {
         }
     }
 
-    private static int index(boolean tfc, boolean crossing, int quarter) { return (tfc ? 8 : 0) + (crossing ? 4 : 0) + quarter; }
-
     private WaypostModels() {}
 
     @SubscribeEvent
     public static void register(ModelEvent.RegisterStandalone event) {
-        boolean tfc = ModList.get().isLoaded("tfc");
-        for (boolean t : new boolean[] {false, true}) {
-            if (t && !tfc) continue;
-            for (boolean crossing : new boolean[] {false, true}) for (int q = 0; q < 4; q++)
-                event.register(KEYS[index(t, crossing, q)], SimpleUnbakedStandaloneModel.simpleModelWrapper(
-                        WaypostModelIds.get(t, crossing), BlockModelRotation.get(QUARTERS[q])));
-        }
+        for (int i = 0; i < KEYS.length; i++)
+            event.register(KEYS[i], SimpleUnbakedStandaloneModel.simpleModelWrapper(
+                    WaypostModelIds.get(WaypostModelIds.part(i)), BlockModelRotation.get(QUARTERS[WaypostModelIds.quarter(i)])));
     }
 
     @SubscribeEvent
@@ -58,7 +51,7 @@ public final class WaypostModels {
         var result = event.getBakingResult();
         var parts = new BlockStateModelPart[KEYS.length];
         for (int i = 0; i < KEYS.length; i++) parts[i] = result.standaloneModels().get(KEYS[i]);
-        WaypostRenderer.timber = (tfc, crossing, quarter) -> parts[index(tfc, crossing, quarter)];
+        WaypostRenderer.timber = (part, quarter) -> parts[WaypostModelIds.index(part, quarter)];
         result.blockStateModels().replaceAll((state, model) ->
                 state.getBlock() instanceof StandingSignBlock ? new Waypost(model) : model);
     }

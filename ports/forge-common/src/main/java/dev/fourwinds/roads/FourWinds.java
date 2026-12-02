@@ -15,7 +15,9 @@ public final class FourWinds {
     public static final String ID = "fourwindsroadworks";
     public static ResourceLocation id(String path) { return ResourceLocation.tryBuild(ID, path); }
 
-    public FourWinds(FMLJavaModLoadingContext context) {
+    public FourWinds() {
+        // The constructor taking the context came late in Forge 47. This way works on all of them.
+        var context = FMLJavaModLoadingContext.get();
         var features = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
         features.register("roads", RoadsFeature::new);
         features.register(context.getModEventBus());

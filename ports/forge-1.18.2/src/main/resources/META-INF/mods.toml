@@ -15,7 +15,7 @@ description='''Roads link villages, crossroads and landmarks across the Overworl
 [[dependencies.fourwindsroadworks]]
 modId="forge"
 mandatory=true
-versionRange="[40.3.0,41)"
+versionRange="[40.1.0,41)"
 ordering="NONE"
 side="BOTH"
 

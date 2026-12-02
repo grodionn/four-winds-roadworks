@@ -1,36 +1,54 @@
 // Minecraft 26.x: unobfuscated, Java 25. Built with the Gradle 9 wrapper in ports/gradle9.
 //
-// The shared sources in src/main serve every version from 1.18.2 on. Where 26.x changed the game's API too far
-// for a shim in RoadGame or RoadVersion, src/mc<version> holds the 26.x file under the same path, and that file
-// replaces the shared one in this build. Paths listed in src/mc<version>/dropped.txt are left out altogether.
+// The shared sources in src/main serve every version from 1.18.2 on. Where 26.x changed the game's API too far for a
+// shim in RoadGame or RoadVersion, an override root holds the 26.x file under the same path, and that file replaces
+// the shared one in this build. Each project lists its roots, in order, as paths from the repository root, each with
+// java and resources directories:
+//   src/mc26                 every 26.x release
+//   the loader's own code    src/neoforge26, ports/forge26-common/src/main or ports/fabric26-common/src/main
+//   ...-26.1-26.2            the releases before 26.3 changed features and the noise engine, for the game and the loader
+//   src/mc<version>          one release
+// A later root replaces the same path from src/main and from every earlier root. Paths listed in a dropped.txt in a
+// root are left out altogether.
+//
+// Each project sets ext.roadworks26 = [minecraftRange:, loaderRange:, packFormat:, forgeMajors:, roots:].
 apply from: '../../gradle/release.gradle'
 
 def commonRoot = file('../..')
-def minecraftVersion = roadworksMinecraft
-def versionRoot = new File(commonRoot, "src/mc${minecraftVersion}")
-ext.roadworksVersionRoot = versionRoot
+def roots = project.ext.roadworks26.roots.collect { new File(commonRoot, it) }.findAll { it.isDirectory() }
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-def replaced = [] as Set
-['java', 'resources'].each { kind ->
-    def dir = new File(versionRoot, kind)
-    if (dir.isDirectory()) dir.eachFileRecurse(groovy.io.FileType.FILES) { replaced << dir.toPath().relativize(it.toPath()).toString().replace(File.separator, '/') }
+// A path supplied by a later root replaces the same path from src/main and from every earlier root.
+def suppliedBy = [:]
+roots.eachWithIndex { root, index ->
+    ['java', 'resources'].each { kind ->
+        def dir = new File(root, kind)
+        if (dir.isDirectory()) dir.eachFileRecurse(groovy.io.FileType.FILES) {
+            suppliedBy[dir.toPath().relativize(it.toPath()).toString().replace(File.separator, '/')] = index
+        }
+    }
+    def dropped = new File(root, 'dropped.txt')
+    if (dropped.isFile()) dropped.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.each { suppliedBy[it] = Integer.MAX_VALUE }
 }
-def dropped = new File(versionRoot, 'dropped.txt')
-if (dropped.isFile()) dropped.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') }.each { replaced << it }
-def keepVersionFiles = { element ->
-    !element.file.toPath().startsWith(versionRoot.toPath()) && replaced.contains(element.relativePath.pathString)
+def rootIndex = { File file -> roots.findIndexOf { file.toPath().startsWith(it.toPath()) } }
+def replaced = { element ->
+    def owner = suppliedBy[element.relativePath.pathString]
+    owner != null && rootIndex(element.file) < owner
 }
 
 sourceSets.main.java.srcDir(new File(commonRoot, 'src/main/java'))
-sourceSets.main.java.srcDir(new File(versionRoot, 'java'))
-sourceSets.main.java.exclude(keepVersionFiles)
+roots.each { sourceSets.main.java.srcDir(new File(it, 'java')) }
+sourceSets.main.java.exclude(replaced)
 sourceSets.main.resources.srcDir(new File(commonRoot, 'src/main/resources'))
-sourceSets.main.resources.srcDir(new File(versionRoot, 'resources'))
-sourceSets.main.resources.exclude(keepVersionFiles)
+roots.each { sourceSets.main.resources.srcDir(new File(it, 'resources')) }
+sourceSets.main.resources.exclude(replaced)
+tasks.named('processResources') {
+    def metadata = project.ext.roadworks26.findAll { it.key != 'roots' } + [modVersion: project.version.toString()]
+    inputs.properties(metadata)
+    filesMatching(['META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'pack.mcmeta']) { expand(metadata) }
+}
 sourceSets.test.java.srcDir(new File(commonRoot, 'src/test/java'))
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs << '-Xmaxerrs' << '2000' }
-tasks.named('processResources') { inputs.property('modVersion', project.version) }
 tasks.register('checkRoads', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

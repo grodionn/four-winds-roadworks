@@ -10,9 +10,8 @@ dependencies {
     implementation 'net.fabricmc.fabric-api:fabric-api:0.167.0+26.3'
 }
 
+ext.roadworks26 = [minecraftRange: '[26.3,26.4)', loaderRange: '', packFormat: '121', forgeMajors: '[66,67)', roots: ['src/mc26', 'ports/fabric26-common/src/main', 'src/mc26.3']]
 apply from: '../modern26.gradle'
-sourceSets.main.java.srcDir('../fabric26-common/src/main/java')
-sourceSets.main.resources.srcDir('../fabric26-common/src/main/resources')
 
 processResources {
     exclude 'META-INF/neoforge.mods.toml', 'data/fourwindsroadworks/neoforge/**'

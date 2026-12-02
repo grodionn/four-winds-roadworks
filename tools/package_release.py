@@ -75,6 +75,7 @@ def verify(jar, loader, game, version):
         require(any(name.endswith("/coastal_lighthouse.nbt") for name in names), "missing lighthouse")
         for name in ("crossroads_waypost", "village_waypost"):
             require(f"assets/{MOD}/models/block/{name}.json" in names, f"missing {name} model")
+        require(f"assets/{MOD}/textures/block/waypost.png" in names, "missing waypost texture")
         for name in names:
             if name.endswith(".mixins.json"):
                 mixins = json.loads(archive.read(name))

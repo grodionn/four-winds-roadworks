@@ -1,0 +1,52 @@
+package dev.fourwinds.roads;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraftforge.common.world.BiomeModifier;
+import net.minecraftforge.common.world.ModifiableBiomeInfo;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+
+@Mod(FourWinds.ID)
+public final class FourWinds {
+    public static final String ID = "fourwindsroadworks";
+    public static Identifier id(String path) { return Identifier.tryBuild(ID, path); }
+
+    public FourWinds(FMLJavaModLoadingContext context) {
+        DeferredRegister<Feature<?>> features = DeferredRegister.create(Registries.FEATURE, ID);
+        features.register("roads", RoadsFeature::new);
+        features.register(context.getModBusGroup());
+        DeferredRegister<MapCodec<? extends BiomeModifier>> modifiers =
+                DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, ID);
+        modifiers.register("overworld_roads", () -> RoadsModifier.CODEC);
+        modifiers.register(context.getModBusGroup());
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) dev.fourwinds.roads.client.WaypostModels.register();
+        // The road's fields travel with the chunk's own data; see ChunkDataMixin.
+        ChunkEvent.Load.BUS.addListener(event -> {
+            if (event.getLevel() instanceof ServerLevel) RoadClearance.discardLegacy(event.getChunk());
+        });
+    }
+
+    // Forge 26.x cannot read its "any biome" set while biome modifiers load, so the roads are added to every
+    // biome here instead. The feature itself only builds in the Overworld. TFC reads its own placed-feature tags.
+    private record RoadsModifier(Holder<PlacedFeature> feature) implements BiomeModifier {
+        static final MapCodec<RoadsModifier> CODEC = PlacedFeature.CODEC.fieldOf("feature")
+                .xmap(RoadsModifier::new, RoadsModifier::feature);
+
+        @Override public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
+            if (phase == Phase.ADD && !biome.unwrapKey().orElseThrow().identifier().getNamespace().equals("tfc"))
+                builder.getGenerationSettings().addFeature(GenerationStep.Decoration.TOP_LAYER_MODIFICATION, feature);
+        }
+        @Override public MapCodec<? extends BiomeModifier> codec() { return CODEC; }
+    }
+}

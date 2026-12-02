@@ -24,7 +24,9 @@ final class WaypostAccess {
     }
     static Component line(SignBlockEntity sign, int i) { return sign.getMessage(i, false); }
     static void rotate(PoseStack pose, float degrees) { pose.mulPose(Vector3f.YP.rotationDegrees(degrees)); }
-    static void draw(Font font, Component label, float x, PoseStack pose, MultiBufferSource buffers, int light) {
-        font.drawInBatch(label, x, -3.7f, 0xff241b12, false, pose.last().pose(), buffers, false, 0, light);
+    static void rotateX(PoseStack pose, float degrees) { pose.mulPose(Vector3f.XP.rotationDegrees(degrees)); }
+    static void rotateZ(PoseStack pose, float degrees) { pose.mulPose(Vector3f.ZP.rotationDegrees(degrees)); }
+    static void draw(Font font, Component label, float x, PoseStack pose, MultiBufferSource buffers, int light, int colour) {
+        font.drawInBatch(label, x, -3.7f, colour, false, pose.last().pose(), buffers, false, 0, light);
     }
 }

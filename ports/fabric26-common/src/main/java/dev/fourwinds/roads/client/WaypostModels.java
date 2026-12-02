@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.SimpleUnbakedExtraModel;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
@@ -24,14 +23,14 @@ import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Loads the waypost timber turned to each quarter, and lets every standing sign's model draw that timber in place
+ * Loads the parts of the wayposts, the posts turned to each quarter, and lets every standing sign's model draw a post in place
  * of the board when the sign is a waypost.
  */
 public final class WaypostModels implements ClientModInitializer {
     private static final OctahedralGroup[] QUARTERS = {OctahedralGroup.IDENTITY, OctahedralGroup.BLOCK_ROT_Y_90,
             OctahedralGroup.BLOCK_ROT_Y_180, OctahedralGroup.BLOCK_ROT_Y_270};
     @SuppressWarnings("unchecked")
-    private static final ExtraModelKey<BlockStateModelPart>[] KEYS = new ExtraModelKey[16];
+    private static final ExtraModelKey<BlockStateModelPart>[] KEYS = new ExtraModelKey[WaypostModelIds.COUNT];
 
     static {
         for (int i = 0; i < KEYS.length; i++) {
@@ -40,26 +39,19 @@ public final class WaypostModels implements ClientModInitializer {
         }
     }
 
-    private static int index(boolean tfc, boolean crossing, int quarter) { return (tfc ? 8 : 0) + (crossing ? 4 : 0) + quarter; }
-
     @Override
     public void onInitializeClient() {
-        boolean withTfc = FabricLoader.getInstance().isModLoaded("tfc");
         ModelLoadingPlugin.register(context -> {
-            for (boolean tfc : new boolean[] {false, true}) {
-                if (tfc && !withTfc) continue;
-                for (boolean crossing : new boolean[] {false, true}) for (int q = 0; q < 4; q++) {
-                    var rotation = BlockModelRotation.get(QUARTERS[q]);
-                    var id = WaypostModelIds.get(tfc, crossing);
-                    context.addModel(KEYS[index(tfc, crossing, q)], new SimpleUnbakedExtraModel<>(id,
-                            (model, baker) -> SimpleModelWrapper.bake(baker, id, rotation)));
-                }
+            for (int i = 0; i < KEYS.length; i++) {
+                var rotation = BlockModelRotation.get(QUARTERS[WaypostModelIds.quarter(i)]);
+                var id = WaypostModelIds.get(WaypostModelIds.part(i));
+                context.addModel(KEYS[i], new SimpleUnbakedExtraModel<>(id, (model, baker) -> SimpleModelWrapper.bake(baker, id, rotation)));
             }
             context.modifyBlockModelAfterBake().register((model, ctx) ->
                     ctx.state().getBlock() instanceof StandingSignBlock ? new Waypost(model) : model);
         });
-        WaypostRenderer.timber = (tfc, crossing, quarter) ->
-                ((FabricModelManager)Minecraft.getInstance().getModelManager()).getModel(KEYS[index(tfc, crossing, quarter)]);
+        WaypostRenderer.timber = (part, quarter) ->
+                ((FabricModelManager)Minecraft.getInstance().getModelManager()).getModel(KEYS[WaypostModelIds.index(part, quarter)]);
     }
 
     /** A standing sign's model that draws a waypost's timber instead of the board. */
