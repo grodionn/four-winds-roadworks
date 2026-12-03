@@ -18,7 +18,7 @@ Install a **JDK 21** and clone the repository. The wrapper downloads Gradle and 
 | Start a vanilla-terrain development client | `./gradlew runClient` | `.\gradlew.bat runClient` |
 | Start a development server | `./gradlew runServer` | `.\gradlew.bat runServer` |
 
-These commands target NeoForge 1.21.1. The 26.3 projects need JDK 25 and build with `ports/gradle9/gradlew -p ports/<loader>-26.3 build`; their `runClient` task opens a world saved as `run/saves/wayposts` when there is one. The [loader build table](ports/README.md) lists the Gradle project, toolchain and saved-world checks for each port. The JAR is written to `build/libs/` in the selected project. To try the TFC preset, use the JAR in a separate Minecraft 1.21.1 NeoForge instance with TerraFirmaCraft and its dependencies. For unattended client tests, set the **Master Volume** in the test instance to zero before launch.
+These commands target NeoForge 1.21.1. The 26.x projects need JDK 25 and build with `ports/gradle9/gradlew -p ports/<loader>-<minecraft> build`; their `runClient` task opens a world saved as `run/saves/wayposts` when there is one. The [loader build table](ports/README.md) lists the Gradle project, toolchain and saved-world checks for each port. The JAR is written to `build/libs/` in the selected project. To try the TFC preset, use the JAR in a separate Minecraft 1.21.1 NeoForge instance with TerraFirmaCraft and its dependencies. For unattended client tests, set the **Master Volume** in the test instance to zero before launch.
 
 ## From a fork to a pull request
 
@@ -43,7 +43,7 @@ All loaders share `modVersion` in `gradle.properties`. Bump the number once per 
 - **Minor** (`0.1.2 → 0.2.0`) for a new structure, a new supported platform or a redesign of the road network. During `0.x`, an incompatible change also needs a minor release and an upgrade note in the changelog.
 - **Major** starts at `1.0.0` when we commit to a stable save format and integrations. After that, a change that breaks either requires the next major version.
 
-With release `0.2.0`, the loader displays `0.2.0+mc1.20.1` on Minecraft 1.20.1. GitHub uses one tag, `v0.2.0`, for all builds.
+With release `0.3.0`, the loader displays `0.3.0+mc1.20.1` on Minecraft 1.20.1. GitHub uses one tag, `v0.3.0`, for all builds.
 
 1. Update `modVersion` and [the changelog](CHANGELOG.md). Build every project in the [loader table](ports/README.md) from the same commit.
 2. Run `python tools/package_release.py` with Python 3.11 or later. It checks the packaged versions, licences, loader descriptors, mixins and assets. The JARs and `SHA256SUMS.txt` appear in `build/distributions/v<version>/`.
@@ -78,6 +78,6 @@ python tools/check_track_support.py path/to/road-world --control path/to/control
 
 ## Working on structures and art
 
-- [Waypost models](models/README.md) open in Blockbench. Their vanilla and TFC exports live under `src/main/resources/assets/fourwindsroadworks/models/block/`.
+- [Waypost models](models/README.md) come from `tools/draw_waypost.py` and open in Blockbench.
 - [The lighthouse drawing](tools/draw_lighthouse.py) generates both block palettes. Run `python tools/draw_lighthouse.py` after editing the drawing and include the updated NBT templates. [Full in-game ports](schematics) are also available for use with a structure block.
 - [The cover frame](art/README.md) is shared by the Grodion's series.

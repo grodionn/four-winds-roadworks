@@ -6,7 +6,7 @@ plugins {
 apply from: 'gradle/roadworks.gradle'
 
 neoForge {
-    version = '21.1.267'
+    version = findProperty('loaderVersion') ?: '21.1.267'
     runs {
         client { client() }
         server {

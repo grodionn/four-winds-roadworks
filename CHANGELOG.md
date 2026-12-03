@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+- **Minecraft 26.2 and 26.1.2.** New builds for NeoForge, Forge and Fabric.
+- **Better river and shore crossings.** A road keeps to the land beside a shore instead of running along it on a bridge, and swings round to cross a river square. A road that could only cross at a long slant is not built.
+- **New signposts.** A signpost has a roof and hanging boards. On 1.16.5 and later the boards swing when you bump them with your head.
+- **Closed worlds leave memory.** Before, every world you opened stayed in memory until you quit the game.
+- **A failing road no longer stops the world from loading.** If a road cannot be worked out, for example because of another mod's structure, it is left out and the log says why.
+- **No more freeze while a world loads.** Working out the roads could leave the game waiting for itself: on 1.18.2, 1.19.2 and 1.20.1, and on any version from 1.18.2 to 26.2 where the game has a single thread for building chunks.
+- **Ground is recognised on 1.18.2.** One block that 1.18.2 does not have kept the whole list of ground blocks from loading there.
+- **TerraFirmaCraft worlds load on Forge 1.20.1.** The roads were added to its biomes twice, and the game refused to make the world.
+- **Roads no longer clash with villages being built.** On most versions, planning a road to a village while the game built another one could fail, and the road was lost or an error reached the game.
+- **Older loaders are accepted.** For 1.18.2 to 1.21.1 the mod no longer asks for one of the newest loader or Fabric API versions. The [build table](ports/README.md) lists the oldest ones it starts on.
+- **Existing worlds** keep working, but some roads take a different line than in 0.2.0. Where chunks explored before the update meet new ones, a road can end or jump sideways. Back up the world first if that matters to you.
+
 ## 0.2.0
 
 - **Minecraft 26.3.** New builds for NeoForge, Forge and Fabric. The roads, bridges and 3D signposts look and work the same as on 1.21.1. TerraFirmaCraft has not been tested on 26.3 yet.

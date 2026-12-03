@@ -12,10 +12,10 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = FourWinds.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class WaypostModels {
     @SubscribeEvent public static void register(ModelRegistryEvent event) {
-        WaypostModelIds.register(false, ModelLoader::addSpecialModel);
+        WaypostModelIds.register(ModelLoader::addSpecialModel);
     }
 
-    static BakedModel get(boolean tfc, boolean crossing) {
-        return Minecraft.getInstance().getModelManager().getModel(WaypostModelIds.get(tfc, crossing));
+    static BakedModel get(WaypostPart part) {
+        return Minecraft.getInstance().getModelManager().getModel(WaypostModelIds.get(part));
     }
 }

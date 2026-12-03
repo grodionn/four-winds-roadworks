@@ -21,7 +21,7 @@ Roads go round lakes and steep slopes and cross a ridge at its lowest point. A t
 
 Pick the file for your Minecraft version and loader and put it on both the client and the server. Roads only appear in chunks generated after you install it.
 
-- **26.3**: NeoForge, Forge, Fabric
+- **26.3, 26.2, 26.1.2**: NeoForge, Forge, Fabric
 - **1.21.1**: NeoForge, Forge, Fabric
 - **1.20.1, 1.19.2, 1.18.2, 1.16.5**: Forge, Fabric
 - **1.12.2**: Forge, Legacy Fabric (generation 1)

@@ -76,11 +76,25 @@ public final class RoadClearance {
 
     /** True when a lake placed at this origin would reach a planned road; see {@link RoadNetwork#keepsLakeOff}. */
     public static boolean keepsLakeOff(net.minecraft.world.level.WorldGenLevel region,net.minecraft.core.BlockPos origin) {
-        return RoadNetwork.keepsLakeOff(region,origin);
+        try { return RoadNetwork.keepsLakeOff(region,origin); }
+        catch (RuntimeException | LinkageError e) {
+            RoadLog.failed("Keeping a lake off the roads",e);
+            return false;
+        }
     }
 
     public static void beforeLighting(ServerLevel level,ChunkAccess chunk) {
         if (!(chunk instanceof ProtoChunk) || chunk instanceof ImposterProtoChunk || RoadVersion.lit(chunk)) return;
+        try { finish(level,chunk); }
+        catch (RuntimeException | LinkageError e) {
+            RoadLog.failed("Tidying the road in chunk "+RoadGame.chunkX(chunk.getPos())+", "+RoadGame.chunkZ(chunk.getPos()),e);
+            RoadData.COLUMNS.remove(chunk);
+            RoadData.PENDING.remove(chunk);
+            RoadGame.markUnsaved(chunk);
+        }
+    }
+
+    private static void finish(ServerLevel level,ChunkAccess chunk) {
         if (RoadData.COLUMNS.has(chunk)) {
             CoastalPier.finishFeet(level,chunk,RoadData.COLUMNS.get(chunk));
             RoadData.COLUMNS.remove(chunk);

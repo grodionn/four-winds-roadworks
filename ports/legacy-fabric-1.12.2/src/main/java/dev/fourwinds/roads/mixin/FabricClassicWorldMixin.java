@@ -10,11 +10,18 @@ import org.spongepowered.asm.mixin.Unique;
 abstract class FabricClassicWorldMixin implements FabricClassicWorld.Owner {
     @Unique private FabricClassicWorld fourwinds$roads;
     @Unique private boolean fourwinds$checked;
+    @Unique private boolean fourwinds$failed;
     @Override public void fourwinds$populate(ChunkGenerator generator,int cx,int cz) {
         if (!fourwinds$checked) {
             fourwinds$roads=FabricClassicWorld.create((World)(Object)this,generator);
             fourwinds$checked=true;
         }
-        if (fourwinds$roads!=null) fourwinds$roads.generate(cx,cz);
+        // An error here would crash the game, so a road that cannot be built is left out instead.
+        try { if (fourwinds$roads!=null) fourwinds$roads.generate(cx,cz); }
+        catch (RuntimeException | LinkageError e) {
+            if (!fourwinds$failed) org.apache.logging.log4j.LogManager.getLogger("fourwindsroadworks")
+                    .error("A road failed and was left out. The game carries on; later failures are not logged.", e);
+            fourwinds$failed=true;
+        }
     }
 }

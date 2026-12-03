@@ -1,4 +1,4 @@
-# Shared files that have no counterpart on Minecraft 26.3.
+# Shared files that have no counterpart from Minecraft 26.3 on.
 # The noise engine was rewritten: NoiseChunk no longer works out a preliminary surface level per column.
 dev/fourwinds/roads/mixin/PreliminarySurfaceMemoMixin.java
 # Configured features became plain features under worldgen/feature.

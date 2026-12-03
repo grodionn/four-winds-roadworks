@@ -4,8 +4,8 @@ repositories { mavenCentral() }
 dependencies {
     minecraft 'com.mojang:minecraft:1.19.2'
     mappings loom.officialMojangMappings()
-    modImplementation 'net.fabricmc:fabric-loader:0.17.3'
-    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.77.0+1.19.2'
+    modImplementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.17.3'}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.77.0'}+1.19.2"
 }
 
 apply from: '../modern.gradle'
@@ -15,7 +15,7 @@ sourceSets.main.resources.srcDir('../fabric-common/src/main/resources')
 processResources {
     exclude 'META-INF/neoforge.mods.toml', 'data/fourwindsroadworks/neoforge/**'
     filesMatching('fabric.mod.json') { filter { it.replace('"fourwindsroadworks.mixins.json"', '"fourwindsroadworks.mixins.json","fourwindsroadworks.nbt.mixins.json","fourwindsroadworks.fabric.nbt.mixins.json"') } }
-    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '1.19.2', javaVersion: '17', apiVersion: '0.77.0') }
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '1.19.2', javaVersion: '17', apiVersion: '0.68.0', loaderVersion: '0.15.0') }
 }
 
 sourceSets.main.resources.srcDir('../chunk-nbt/src/main/resources')

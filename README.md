@@ -13,7 +13,7 @@ What gets built on 1.18.2 and newer:
 - Trunk roads, 5 blocks wide, between crossroads and distant villages.
 - Lanes, 4 blocks wide, between neighbouring villages. A lane that reaches a trunk road joins it at a junction.
 - Tracks, 3 blocks wide, out to outposts, temples and witch huts.
-- A wooden signpost where a road leaves a crossroads or a village, with the place at the other end and the distance to it.
+- A roofed wooden signpost where a road leaves a crossroads or a village, with the place at the other end and the distance to it. On 1.16.5 and later, its hanging plaque swings when you bump it with your head.
 - Timber decks over short crossings, with a low earth bank back down to the road. Wider rivers get a row of stone arches on dressed stone piers, mossy at the waterline, with a dressed stone course across the deck over each pier.
 - Post-and-rail fences, dry-stone walls and hedges (no hedges in TerraFirmaCraft), a milestone by a main road now and then, a timber gate where a lane enters a village, and the odd roofed bench or mounting stone.
 
@@ -25,7 +25,7 @@ Roads go round lakes and steep hillsides, cross a ridge at its saddle and cross 
 
 ### Playing
 
-Forge and Fabric builds cover Minecraft **26.3, 1.21.1, 1.20.1, 1.19.2, 1.18.2 and 1.16.5**. For **1.12.2**, choose Forge or Legacy Fabric. **26.3** and **1.21.1** also have NeoForge builds. Fabric on 1.16.5 and later needs the matching Fabric API. The [build table](ports/README.md) lists the tested versions.
+Forge and Fabric builds cover Minecraft **26.3, 26.2, 26.1.2, 1.21.1, 1.20.1, 1.19.2, 1.18.2 and 1.16.5**. For **1.12.2**, choose Forge or Legacy Fabric. **26.3, 26.2, 26.1.2** and **1.21.1** also have NeoForge builds. Fabric on 1.16.5 and later needs the matching Fabric API. The [build table](ports/README.md) lists the tested versions and the oldest ones that work.
 
 Published JARs go on the [Releases page](https://github.com/grodionn/four-winds-roadworks/releases). To try a development build, sign in to GitHub, open a [successful build on `main`](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and unzip the artifact for your Minecraft version and loader. Put the same JAR in `mods/` on the client and on the server. In an existing save, explore new Overworld chunks to find the roads.
 
@@ -35,7 +35,7 @@ Roads are built only in the Overworld, in every biome it has. On NeoForge 1.21.1
 
 ### Building
 
-For the NeoForge build, install JDK 21 and run `./gradlew build` on Linux or macOS, or `.\gradlew.bat build` on Windows. The finished JAR is in `build/libs/`. The 26.3 builds need JDK 25 and the Gradle 9 wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [Build history](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
+For the NeoForge build, install JDK 21 and run `./gradlew build` on Linux or macOS, or `.\gradlew.bat build` on Windows. The finished JAR is in `build/libs/`. The 26.x builds need JDK 25 and the Gradle 9 wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [Build history](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
 
 For a development client, editable models and reproducible worldgen checks, see [Contributing](CONTRIBUTING.md). If you find a broken stretch, a seed, coordinates and a screenshot make a good [bug report](https://github.com/grodionn/four-winds-roadworks/issues/new/choose).
 

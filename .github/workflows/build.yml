@@ -20,6 +20,12 @@ jobs:
           - {loader: NeoForge, minecraft: '26.3', project: ports/neoforge-26.3, java: '25', wrapper: ports/gradle9/gradlew}
           - {loader: Forge, minecraft: '26.3', project: ports/forge-26.3, java: '25', wrapper: ports/gradle9/gradlew}
           - {loader: Fabric, minecraft: '26.3', project: ports/fabric-26.3, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: NeoForge, minecraft: '26.2', project: ports/neoforge-26.2, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: Forge, minecraft: '26.2', project: ports/forge-26.2, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: Fabric, minecraft: '26.2', project: ports/fabric-26.2, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: NeoForge, minecraft: '26.1.2', project: ports/neoforge-26.1.2, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: Forge, minecraft: '26.1.2', project: ports/forge-26.1.2, java: '25', wrapper: ports/gradle9/gradlew}
+          - {loader: Fabric, minecraft: '26.1.2', project: ports/fabric-26.1.2, java: '25', wrapper: ports/gradle9/gradlew}
           - {loader: NeoForge, minecraft: 1.21.1, project: .}
           - {loader: Forge, minecraft: 1.21.1, project: ports/forge-1.21.1}
           - {loader: Fabric, minecraft: 1.21.1, project: ports/fabric-1.21.1}

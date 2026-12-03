@@ -14,52 +14,37 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.client.model.data.ModelProperty;
-import net.minecraftforge.fml.ModList;
 
 /**
- * Loads the waypost timber turned to each quarter, and lets every standing sign's model draw that timber in place
- * of the board when the sign is a waypost. Forge has no way to load a model on its own, so the timber is loaded
+ * Loads the parts of the wayposts, the posts turned to each quarter, and lets every standing sign's model draw a post in place
+ * of the board when the sign is a waypost. Forge has no way to load a model on its own, so the parts are loaded
  * through block states of a block that does not exist, the way the game loads its item frames.
  */
 public final class WaypostModels {
-    private static final BooleanProperty CROSSING = BooleanProperty.create("crossing");
-    private static final IntegerProperty QUARTER = IntegerProperty.create("quarter", 0, 3);
-    private static final StateDefinition<Block, BlockState> PLAIN = definition();
-    private static final StateDefinition<Block, BlockState> TFC = definition();
+    private static final IntegerProperty PART = IntegerProperty.create("part", 0, WaypostModelIds.COUNT - 1);
+    private static final StateDefinition<Block, BlockState> PARTS =
+            new StateDefinition.Builder<Block, BlockState>(Blocks.AIR).add(PART).create(Block::defaultBlockState, BlockState::new);
     private static final ModelProperty<BlockStateModelPart> TIMBER = new ModelProperty<>();
 
     private WaypostModels() {}
 
-    private static StateDefinition<Block, BlockState> definition() {
-        return new StateDefinition.Builder<Block, BlockState>(Blocks.AIR).add(CROSSING, QUARTER).create(Block::defaultBlockState, BlockState::new);
-    }
-
-    private static BlockState state(boolean tfc, boolean crossing, int quarter) {
-        return (tfc ? TFC : PLAIN).any().setValue(CROSSING, crossing).setValue(QUARTER, quarter);
-    }
-
     public static void register() {
-        boolean withTfc = ModList.isLoaded("tfc");
-        ModelEvent.RegisterModelStateDefinitions.BUS.addListener(event -> {
-            event.register(FourWinds.id("waypost"), PLAIN);
-            if (withTfc) event.register(FourWinds.id("tfc_waypost"), TFC);
-        });
+        ModelEvent.RegisterModelStateDefinitions.BUS.addListener(event -> event.register(FourWinds.id("waypost"), PARTS));
         ModelEvent.ModifyBakingResult.BUS.addListener(event -> {
             var models = event.getResults().blockStateModels();
-            var parts = new BlockStateModelPart[16];
+            var parts = new BlockStateModelPart[WaypostModelIds.COUNT];
             for (int i = 0; i < parts.length; i++) {
-                var model = models.get(state(i >= 8, (i & 4) != 0, i & 3));
+                var model = models.get(PARTS.any().setValue(PART, i));
                 if (model == null) continue;
                 var found = new ArrayList<BlockStateModelPart>();
                 model.collectParts(RandomSource.create(0L), found);
                 if (!found.isEmpty()) parts[i] = found.get(0);
             }
-            WaypostRenderer.timber = (tfc, crossing, quarter) -> parts[(tfc ? 8 : 0) + (crossing ? 4 : 0) + quarter];
+            WaypostRenderer.timber = (part, quarter) -> parts[WaypostModelIds.index(part, quarter)];
             models.replaceAll((state, model) -> state.getBlock() instanceof StandingSignBlock ? new Waypost(model) : model);
         });
     }

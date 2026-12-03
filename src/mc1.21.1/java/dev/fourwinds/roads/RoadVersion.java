@@ -58,7 +58,9 @@ final class RoadVersion {
                         it.unimi.dsi.fastutil.objects.ObjectLists.<net.minecraft.world.level.levelgen.Beardifier.Rigid>emptyList().iterator(),
                         it.unimi.dsi.fastutil.objects.ObjectLists.<net.minecraft.world.level.levelgen.structure.pools.JigsawJunction>emptyList().iterator()),
                 settings, fluids, blender));
-        noise.fillFromNoise(blender, source.randomState(), level.structureManager(), chunk).join();
+        var shape = settings.noiseSettings().clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
+        int cell = shape.getCellHeight(), cells = Math.floorDiv(shape.height(), cell);
+        if (cells > 0) ((dev.fourwinds.roads.mixin.NoiseFillInvoker) (Object) noise).fourwinds$fill(blender, level.structureManager(), source.randomState(), chunk, Math.floorDiv(shape.minY(), cell), cells);
         return true;
     }
 

@@ -67,6 +67,19 @@ public final class Roads116 implements LegacyRoads.Land {
     // until lighting, when trees from neighbouring chunks have finished growing across the lane.
     public static void survey(WorldGenRegion region) {
         if (region.getLevel().dimension() != Level.OVERWORLD) return;
+        // An error here would fail the whole chunk, so a road that cannot be built is left out instead.
+        try { look(region); }
+        catch (RuntimeException | LinkageError e) { failed(e); }
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean FAILED = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void failed(Throwable error) {
+        if (FAILED.compareAndSet(false, true)) org.apache.logging.log4j.LogManager.getLogger("Four Winds Roadworks")
+                .error("A road failed and was left out. The game carries on; later failures are not logged.", error);
+    }
+
+    private static void look(WorldGenRegion region) {
         int cx = region.getCenterX(), cz = region.getCenterZ();
         ChunkAccess owner = region.getChunk(cx, cz);
         if (!(owner instanceof ProtoChunk) || owner instanceof ImposterProtoChunk) return;
@@ -107,7 +120,8 @@ public final class Roads116 implements LegacyRoads.Land {
         if (data == null) return;
         WorldGenRegion region = new WorldGenRegion(level, chunks);
         Roads116 work = new Roads116(region, generator, data);
-        work.chart.roads.generate(work, work.minX, work.minZ);
+        try { work.chart.roads.generate(work, work.minX, work.minZ); }
+        catch (RuntimeException | LinkageError e) { failed(e); }
         pending.fourwinds$setSurvey(null);
         owner.setUnsaved(true);
     }

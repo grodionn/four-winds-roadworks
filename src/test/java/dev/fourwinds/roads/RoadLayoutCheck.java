@@ -3,6 +3,21 @@ package dev.fourwinds.roads;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 public class RoadLayoutCheck {
+    // Somebody walks through a waypost's plaque: it gives way, swings back past the middle and comes to rest.
+    private static void checkWaypostSway() {
+        var sway=dev.fourwinds.roads.client.WaypostSway.village();
+        double z=-0.8,most=0,least=0;
+        boolean knocked=false;
+        for (int tick=0;tick<600;tick++) {
+            var heads=new java.util.ArrayList<dev.fourwinds.roads.client.WaypostSway.Head>();
+            if (tick<14) heads.add(new dev.fourwinds.roads.client.WaypostSway.Head(1.28,0.55,z,1.28,0.55,z+=0.216,0.25));
+            knocked|=sway.tick(heads)>1;
+            most=Math.max(most,sway.swing(1));
+            least=Math.min(least,sway.swing(1));
+        }
+        assert knocked && most>0.8 && least<-0.4 && sway.still():most+" "+least;
+    }
+
     public static void main(String[] args) {
         checkTerrainRoutes();
         checkCountryTracks();
@@ -14,6 +29,7 @@ public class RoadLayoutCheck {
         checkWaysideStops();
         checkVillageBypass();
         checkHillsideJunction();
+        checkWaypostSway();
         int lastBank=70;
         for (int d=1;d<=6;d++) {
             int bank=bankHeight(d,75,70,true);

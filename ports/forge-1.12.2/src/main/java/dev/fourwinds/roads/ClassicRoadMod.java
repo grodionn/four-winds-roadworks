@@ -18,6 +18,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 public final class ClassicRoadMod implements IWorldGenerator {
     public static final String ID="fourwindsroadworks";
     private final Map<World,ClassicWorld> worlds=new HashMap<>();
+    private boolean failed;
 
     @Mod.EventHandler public void init(FMLInitializationEvent event) {
         GameRegistry.registerWorldGenerator(this,Integer.MAX_VALUE);
@@ -31,6 +32,12 @@ public final class ClassicRoadMod implements IWorldGenerator {
             worlds.put(world,survey==null?null:new ClassicWorld(world,survey));
         }
         ClassicWorld work=worlds.get(world);
-        if (work!=null) work.generate(cx,cz);
+        // An error here would crash the game, so a road that cannot be built is left out instead.
+        try { if (work!=null) work.generate(cx,cz); }
+        catch (RuntimeException | LinkageError e) {
+            if (!failed) org.apache.logging.log4j.LogManager.getLogger(ID)
+                    .error("A road failed and was left out. The game carries on; later failures are not logged.", e);
+            failed=true;
+        }
     }
 }

@@ -23,9 +23,5 @@ neoForge {
     }
 }
 
-sourceSets.main.java.srcDir(new File(rootDir, '../../src/neoforge26/java'))
-sourceSets.main.resources.srcDir(new File(rootDir, '../../src/neoforge26/resources'))
+ext.roadworks26 = [minecraftRange: '[26.3,26.4)', loaderRange: '[26.3.0.118,26.4)', packFormat: '121', forgeMajors: '[66,67)', roots: ['src/mc26', 'src/neoforge26', 'src/mc26.3']]
 apply from: '../modern26.gradle'
-tasks.named('processResources') {
-    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: project.version) }
-}

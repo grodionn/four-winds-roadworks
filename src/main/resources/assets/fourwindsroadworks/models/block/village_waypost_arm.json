@@ -1,0 +1,37 @@
+{
+  "credit": "Four Winds Roadworks",
+  "textures": {
+    "particle": "minecraft:block/oak_planks",
+    "waypost": "fourwindsroadworks:block/waypost"
+  },
+  "groups": [
+    {
+      "name": "Village arm",
+      "origin": [
+        8,
+        0,
+        8
+      ],
+      "children": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "elements": [
+    {"name":"Arm","from":[2,16,7],"to":[28,22,9],"faces":{"north":{"uv":[6.5,7.0,0.0,8.5],"texture":"#waypost"},"south":{"uv":[0.0,7.0,6.5,8.5],"texture":"#waypost"},"east":{"uv":[10.0,0.0,10.5,1.5],"texture":"#waypost"},"west":{"uv":[10.0,0.0,10.5,1.5],"texture":"#waypost"},"up":{"uv":[10.0,7.0,16.0,7.25],"texture":"#waypost"},"down":{"uv":[10.0,7.25,16.0,7.5],"texture":"#waypost"}}},
+    {"name":"Arm, point","from":[28,17,7],"to":[29,21,9],"faces":{"north":{"uv":[6.75,7.25,6.5,8.25],"texture":"#waypost"},"south":{"uv":[6.5,7.25,6.75,8.25],"texture":"#waypost"},"east":{"uv":[10.0,0.0,10.5,1.0],"texture":"#waypost"},"up":{"uv":[10.0,7.0,10.25,7.25],"texture":"#waypost"},"down":{"uv":[10.0,7.25,10.25,7.5],"texture":"#waypost"}}},
+    {"name":"Arm, point","from":[29,18,7],"to":[30,20,9],"faces":{"north":{"uv":[7.0,7.5,6.75,8.0],"texture":"#waypost"},"south":{"uv":[6.75,7.5,7.0,8.0],"texture":"#waypost"},"east":{"uv":[10.0,0.0,10.5,0.5],"texture":"#waypost"},"up":{"uv":[10.0,7.0,10.25,7.25],"texture":"#waypost"},"down":{"uv":[10.0,7.25,10.25,7.5],"texture":"#waypost"}}},
+    {"name":"Arm, strap","from":[11,15.5,6.5],"to":[12,22.5,9.5],"faces":{"north":{"uv":[14.5,2.0,14.75,3.75],"texture":"#waypost"},"south":{"uv":[14.5,2.0,14.75,3.75],"texture":"#waypost"},"east":{"uv":[14.5,2.0,15.25,3.75],"texture":"#waypost"},"west":{"uv":[14.5,2.0,15.25,3.75],"texture":"#waypost"},"up":{"uv":[14.5,2.0,14.75,2.75],"texture":"#waypost"},"down":{"uv":[14.5,2.0,14.75,2.75],"texture":"#waypost"}}},
+    {"name":"Tusk wedge","from":[4,15,7.5],"to":[5,23,8.5],"faces":{"north":{"uv":[0.25,1.0,0.5,3.0],"texture":"#waypost"},"south":{"uv":[0.25,1.0,0.5,3.0],"texture":"#waypost"},"east":{"uv":[0.25,1.0,0.5,3.0],"texture":"#waypost"},"west":{"uv":[0.25,1.0,0.5,3.0],"texture":"#waypost"},"up":{"uv":[0.25,1.0,0.5,1.25],"texture":"#waypost"},"down":{"uv":[0.25,1.0,0.5,1.25],"texture":"#waypost"}}},
+    {"name":"Strut","from":[9.2,11.95,7.35],"to":[15.2083,13.25,8.65],"faces":{"north":{"uv":[4.5,0.75,6.0021,1.075],"texture":"#waypost"},"south":{"uv":[4.5,0.75,6.0021,1.075],"texture":"#waypost"},"east":{"uv":[8.0,0.0,8.325,0.325],"texture":"#waypost"},"west":{"uv":[8.0,0.0,8.325,0.325],"texture":"#waypost"},"up":{"uv":[4.5,0.75,6.0021,1.075],"texture":"#waypost"},"down":{"uv":[4.5,0.75,6.0021,1.075],"texture":"#waypost"}},"rotation":{"angle":45,"axis":"z","origin":[9.7,12.6,8]}},
+    {"name":"Staple","from":[15,15,7],"to":[17,16,9],"faces":{"north":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"south":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"east":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"west":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"up":{"uv":[8.25,3.0,8.75,3.5],"texture":"#waypost"},"down":{"uv":[8.25,3.0,8.75,3.5],"texture":"#waypost"}}},
+    {"name":"Staple","from":[24,15,7],"to":[26,16,9],"faces":{"north":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"south":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"east":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"west":{"uv":[8.25,3.0,8.75,3.25],"texture":"#waypost"},"up":{"uv":[8.25,3.0,8.75,3.5],"texture":"#waypost"},"down":{"uv":[8.25,3.0,8.75,3.5],"texture":"#waypost"}}}
+  ]
+}

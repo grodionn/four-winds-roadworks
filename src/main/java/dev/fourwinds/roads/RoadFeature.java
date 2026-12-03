@@ -37,6 +37,15 @@ final class RoadFeature {
     static boolean place(net.minecraft.world.level.WorldGenLevel world) {
         if (!(world instanceof WorldGenRegion level) || level.getLevel().dimension() != Level.OVERWORLD) return false;
         var chunk = level.getCenter();
+        // An error here would fail the whole chunk, so a road that cannot be built is left out instead.
+        try { return build(level,chunk); }
+        catch (RuntimeException | LinkageError e) {
+            RoadLog.failed("The road in chunk "+RoadGame.chunkX(chunk)+", "+RoadGame.chunkZ(chunk),e);
+            return false;
+        }
+    }
+
+    private static boolean build(WorldGenRegion level,net.minecraft.world.level.ChunkPos chunk) {
         var owner=level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk));
         var survey=RoadData.SURFACE.get(owner);
         if (RoadGame.boolOf(survey,"roadsPlaced")) return false;

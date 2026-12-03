@@ -1,0 +1,35 @@
+{
+  "credit": "Four Winds Roadworks",
+  "textures": {
+    "particle": "minecraft:block/oak_planks",
+    "waypost": "fourwindsroadworks:block/waypost"
+  },
+  "groups": [
+    {
+      "name": "Hanging plaque",
+      "origin": [
+        8,
+        0,
+        8
+      ],
+      "children": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "elements": [
+    {"name":"Chain link","from":[15.5,14,7.5],"to":[16.5,15,8.5],"faces":{"north":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"south":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"east":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"west":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"up":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"down":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"}}},
+    {"name":"Chain link","from":[15,13,7.5],"to":[17,14,8.5],"faces":{"north":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"south":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"east":{"uv":[12.25,4.25,12.5,4.5],"texture":"#waypost"},"west":{"uv":[12.25,4.25,12.5,4.5],"texture":"#waypost"},"up":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"down":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"}}},
+    {"name":"Chain link","from":[24.5,14,7.5],"to":[25.5,15,8.5],"faces":{"north":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"south":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"east":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"west":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"up":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"},"down":{"uv":[12.0,4.0,12.25,4.25],"texture":"#waypost"}}},
+    {"name":"Chain link","from":[24,13,7.5],"to":[26,14,8.5],"faces":{"north":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"south":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"east":{"uv":[12.25,4.25,12.5,4.5],"texture":"#waypost"},"west":{"uv":[12.25,4.25,12.5,4.5],"texture":"#waypost"},"up":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"},"down":{"uv":[12.25,4.25,12.75,4.5],"texture":"#waypost"}}},
+    {"name":"Plaque","from":[14,6,7],"to":[27,13,9],"faces":{"north":{"uv":[0.25,10.5,3.5,12.25],"texture":"#waypost"},"south":{"uv":[0.25,10.5,3.5,12.25],"texture":"#waypost"},"east":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"west":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"up":{"uv":[4.0,10.5,7.25,11.0],"texture":"#waypost"},"down":{"uv":[4.0,10.5,7.25,11.0],"texture":"#waypost"}}},
+    {"name":"Plaque, left rim","from":[13,7,7],"to":[14,12,9],"faces":{"north":{"uv":[0.0,10.75,0.25,12.0],"texture":"#waypost"},"south":{"uv":[0.0,10.75,0.25,12.0],"texture":"#waypost"},"east":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"west":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"up":{"uv":[4.0,10.5,4.25,11.0],"texture":"#waypost"},"down":{"uv":[4.0,10.5,4.25,11.0],"texture":"#waypost"}}},
+    {"name":"Plaque, right rim","from":[27,7,7],"to":[28,12,9],"faces":{"north":{"uv":[3.5,10.75,3.75,12.0],"texture":"#waypost"},"south":{"uv":[3.5,10.75,3.75,12.0],"texture":"#waypost"},"east":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"west":{"uv":[4.0,10.5,4.5,11.0],"texture":"#waypost"},"up":{"uv":[4.0,10.5,4.25,11.0],"texture":"#waypost"},"down":{"uv":[4.0,10.5,4.25,11.0],"texture":"#waypost"}}}
+  ]
+}
