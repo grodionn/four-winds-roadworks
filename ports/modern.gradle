@@ -20,6 +20,7 @@ if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) {
     tasks.named('processResources') {
         eachFile { entry ->
             entry.path = entry.path.replace('/tags/block/', '/tags/blocks/').replace('/tags/fluid/', '/tags/fluids/')
+                    .replace('/advancement/', '/advancements/')
             if (minecraftVersion == '1.18.2') entry.path = entry.path.replace('/tags/worldgen/structure/', '/tags/worldgen/configured_structure_feature/')
         }
         filesMatching('pack.mcmeta') {

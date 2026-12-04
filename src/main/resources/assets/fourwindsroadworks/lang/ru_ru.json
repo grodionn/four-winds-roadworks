@@ -15,5 +15,11 @@
   "sign.fourwindsroadworks.igloo":"Иглу",
   "sign.fourwindsroadworks.mansion":"Особняк",
   "sign.fourwindsroadworks.landmark":"Руины",
-  "sign.fourwindsroadworks.distance":"≈ %s блок."
+  "sign.fourwindsroadworks.distance":"≈ %s блок.",
+  "advancements.fourwindsroadworks.road.wayfarer.title":"Путник",
+  "advancements.fourwindsroadworks.road.wayfarer.description":"Пройдите или проедьте 100 блоков по дороге",
+  "advancements.fourwindsroadworks.road.long_road.title":"Долгая дорога",
+  "advancements.fourwindsroadworks.road.long_road.description":"Пройдите или проедьте 2000 блоков по дорогам",
+  "advancements.fourwindsroadworks.road.four_winds.title":"На все четыре стороны",
+  "advancements.fourwindsroadworks.road.four_winds.description":"Пройдите или проедьте 10 000 блоков по дорогам"
 }
