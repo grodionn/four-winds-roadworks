@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "dev.fourwinds.roads.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["BaseHeightMemoMixin", "ChunkStatusTasksMixin", "LakeFeatureMixin", "StructurePaletteMixin"],
-  "client": ["client.SignRenderStateMixin", "client.SignRendererMixin"],
+  "mixins": ["BaseHeightMemoMixin", "ChunkStatusTasksMixin", "LakeFeatureMixin", "StructurePaletteMixin", "RoadPaceMixin"],
+  "client": ["client.SignRenderStateMixin", "client.SignRendererMixin", "client.RoadPaceFovMixin"],
   "injectors": { "defaultRequire": 1 }
 }

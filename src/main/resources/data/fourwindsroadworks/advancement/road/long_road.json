@@ -1,0 +1,43 @@
+{
+  "parent": "fourwindsroadworks:road/wayfarer",
+  "display": {
+    "icon": {
+      "item": "minecraft:leather_boots",
+      "id": "minecraft:leather_boots"
+    },
+    "title": {
+      "translate": "advancements.fourwindsroadworks.road.long_road.title",
+      "fallback": "The Long Road"
+    },
+    "description": {
+      "translate": "advancements.fourwindsroadworks.road.long_road.description",
+      "fallback": "Walk or ride 2,000 blocks along the roads"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "100": {"trigger": "minecraft:impossible"},
+    "200": {"trigger": "minecraft:impossible"},
+    "300": {"trigger": "minecraft:impossible"},
+    "400": {"trigger": "minecraft:impossible"},
+    "500": {"trigger": "minecraft:impossible"},
+    "600": {"trigger": "minecraft:impossible"},
+    "700": {"trigger": "minecraft:impossible"},
+    "800": {"trigger": "minecraft:impossible"},
+    "900": {"trigger": "minecraft:impossible"},
+    "1000": {"trigger": "minecraft:impossible"},
+    "1100": {"trigger": "minecraft:impossible"},
+    "1200": {"trigger": "minecraft:impossible"},
+    "1300": {"trigger": "minecraft:impossible"},
+    "1400": {"trigger": "minecraft:impossible"},
+    "1500": {"trigger": "minecraft:impossible"},
+    "1600": {"trigger": "minecraft:impossible"},
+    "1700": {"trigger": "minecraft:impossible"},
+    "1800": {"trigger": "minecraft:impossible"},
+    "1900": {"trigger": "minecraft:impossible"},
+    "2000": {"trigger": "minecraft:impossible"}
+  }
+}

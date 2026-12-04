@@ -15,5 +15,11 @@
   "sign.fourwindsroadworks.igloo":"Igloo",
   "sign.fourwindsroadworks.mansion":"Mansion",
   "sign.fourwindsroadworks.landmark":"Ruins",
-  "sign.fourwindsroadworks.distance":"≈ %s blocks"
+  "sign.fourwindsroadworks.distance":"≈ %s blocks",
+  "advancements.fourwindsroadworks.road.wayfarer.title":"Wayfarer",
+  "advancements.fourwindsroadworks.road.wayfarer.description":"Walk or ride 100 blocks along a road",
+  "advancements.fourwindsroadworks.road.long_road.title":"The Long Road",
+  "advancements.fourwindsroadworks.road.long_road.description":"Walk or ride 2,000 blocks along the roads",
+  "advancements.fourwindsroadworks.road.four_winds.title":"To the Four Winds",
+  "advancements.fourwindsroadworks.road.four_winds.description":"Walk or ride 10,000 blocks along the roads"
 }

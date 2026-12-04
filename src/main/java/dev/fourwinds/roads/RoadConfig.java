@@ -71,6 +71,18 @@ final class RoadConfig {
 
     // ---- gameplay: add keys below ----
 
+    /** Extra speed on the roads, as a share of the speed off them; see {@link RoadPace}. */
+    static final Decimal ROAD_SPEED=decimal("roadSpeedBonus",0.15,0,1,
+            "Walking on the road, or riding a horse, donkey, mule, camel, pig or strider along it, is this much faster: "
+          + "0.15 is 15 % faster, a little less than a Speed I potion. It holds on the tiles this mod laid, from its "
+          + "first version that keeps them (0.4.0): an older road, a village street or a path a player made gives "
+          + "none. The server decides, so it also works for players without the mod. 0 turns it off.");
+
+    /** The advancements for travelling along the roads; see {@link RoadPace}. */
+    static final Flag ROAD_ADVANCEMENTS=flag("roadAdvancements",true,
+            "Advancements for the distance walked or ridden along the roads (100, 2,000 and 10,000 blocks), in the "
+          + "Adventure tab. They count only the roads this mod built from 0.4.0 on. false stops awarding them.");
+
     /** True when the new road styles are built. Every look added in 0.4 checks this first. */
     static boolean styles() { return STYLES.get(); }
 
