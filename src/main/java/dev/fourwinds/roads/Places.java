@@ -23,7 +23,8 @@ import static dev.fourwinds.roads.RoadLayout.*;
  * gets the odd crossroads. Nothing here reads a generated chunk.
  */
 final class Places {
-    enum Kind { VILLAGE, PIXIES, LANDMARK, WAYPOINT }
+    /** RUIN, last, is never one of the network's places: only a forgotten road leads to one ({@link #ruins}). */
+    enum Kind { VILLAGE, PIXIES, LANDMARK, WAYPOINT, RUIN }
 
     /** A place on the network. Its streets and buildings are laid out only when a road actually reaches it. */
     record Hub(long key,Kind kind,Point center,String label,ChunkPos start,Holder<?> structure) {
@@ -46,6 +47,7 @@ final class Places {
     private final Cache<Long,List<Hub>> sites=CacheBuilder.newBuilder().maximumSize(4096).build();
     private final Cache<Long,Optional<Hub>> waypoints=CacheBuilder.newBuilder().maximumSize(4096).build();
     private final Cache<Hub,Layout> layouts=CacheBuilder.newBuilder().maximumSize(1024).build();
+    private final Cache<Long,List<Hub>> ruinSites=CacheBuilder.newBuilder().maximumSize(4096).build();
 
     Places(ServerLevel level,GroundSurvey ground) {
         world=new WorldRef(level);
@@ -134,6 +136,66 @@ final class Places {
         return List.copyOf(result);
     }
 
+    // ---- ruins -------------------------------------------------------------------------------------------
+
+    /** How far below the ground a ruin may start and still show: trail ruins start 15 below and stand up through it. */
+    private static final int BURIED=18;
+
+    /**
+     * Every ruin of the {@code fourwindsroadworks:ruins} tag within a radius of a point that shows above the ground:
+     * trail ruins, and ruined portals on the surface or partly buried rather than deep underground. Predicted from the
+     * structure placements like the villages, only when a forgotten road is looked for. Never part of {@link #hubs}.
+     */
+    List<Hub> ruins(Point around,int radius) {
+        var result=new ArrayList<Hub>();
+        long r2=(long)radius*radius;
+        for (int cx=Math.floorDiv(around.x()-radius,CELL);cx<=Math.floorDiv(around.x()+radius,CELL);cx++)
+            for (int cz=Math.floorDiv(around.z()-radius,CELL);cz<=Math.floorDiv(around.z()+radius,CELL);cz++) {
+                int x=cx,z=cz;
+                for (Hub h:Caches.once(ruinSites,RoadGame.chunkKey(cx,cz),()->predictRuins(x,z)))
+                    if (distance2(h.center(),around)<=r2) result.add(h);
+            }
+        return result;
+    }
+
+    private List<Hub> predictRuins(int cx,int cz) {
+        var level=world.get();
+        if (!VillageAccess.enabled(level)) return List.of();
+        var registry=RoadApi.registry(level.registryAccess(),RoadApi.STRUCTURE);
+        var tag=RoadApi.tag(registry,VillageAccess.RUINS);
+        if (tag.isEmpty()) return List.of();
+        var result=new ArrayList<Hub>();
+        int size=CELL/16,minX=cx*size,minZ=cz*size;
+        var claimed=new HashSet<Long>();
+        for (var target:tag.get()) {
+            var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
+            for (var placement:VillageAccess.placementsOf(level,target)) {
+                if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
+                int step=spread.spacing();
+                for (int x=Math.floorDiv(minX,step)*step;x<minX+size;x+=step)
+                    for (int z=Math.floorDiv(minZ,step)*step;z<minZ+size;z+=step) {
+                        ChunkPos pos=VillageAccess.potential(spread,seed,x,z);
+                        int px=RoadGame.chunkX(pos),pz=RoadGame.chunkZ(pos);
+                        if (px<minX || px>=minX+size || pz<minZ || pz>=minZ+size) continue;
+                        long chunk=RoadGame.chunkKey(pos);
+                        if (claimed.contains(chunk) || !VillageAccess.isStart(level,placement,pos)) continue;
+                        int surface=ground.estimate(pos.getMiddleBlockX(),pos.getMiddleBlockZ());
+                        if (Column.wet(surface)) continue;
+                        int y=Column.top(surface);
+                        BlockPos at;
+                        try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
+                        catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
+                        if (at==null || at.getY()<Column.top(ground.estimate(at.getX(),at.getZ()))-BURIED) continue;
+                        claimed.add(chunk);
+                        long key=mix(mix(seed^chunk^0x52a1e5L)^(id==null?0:id.hashCode()));
+                        result.add(new Hub(key,Kind.RUIN,new Point(at.getX(),at.getZ()),id==null?"ruins":id.getPath(),pos,target));
+                    }
+            }
+        }
+        result.sort(Comparator.comparingLong(Hub::key));
+        return List.copyOf(result);
+    }
+
     /** The streets and buildings of a place, assembled the first time a road is planned to it. */
     Layout layout(Hub hub) {
         return Caches.once(layouts,hub,()->{
@@ -148,7 +210,7 @@ final class Places {
             try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
             catch (RuntimeException | LinkageError e) { RoadLog.failed("Laying out a "+hub.label(),e); start=null; }
             if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
-            return hub.kind()==Kind.VILLAGE?village(start,center):landmark(start);
+            return hub.kind()==Kind.VILLAGE?village(start,center):hub.kind()==Kind.RUIN?ruin(start):landmark(start);
         });
     }
 
@@ -175,6 +237,16 @@ final class Places {
         var box=BoundingBox.encapsulatingBoxes(start.getPieces().stream().map(p->p.getBoundingBox()).toList()).orElseThrow();
         var center=new Point(box.getCenter().getX(),box.getCenter().getZ());
         // A track stops a couple of blocks short of the walls, at the middle of the nearest side.
+        var doors=List.of(new Point(box.minX()-3,center.z()),new Point(box.maxX()+3,center.z()),
+                new Point(center.x(),box.minZ()-3),new Point(center.x(),box.maxZ()+3));
+        return new Layout(doors,List.of(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),false)));
+    }
+
+    // An old road leads to the remains that show above the ground: the first piece, which is the tower of trail ruins
+    // or the portal itself, not the buried rooms and paths that spread round it.
+    private static Layout ruin(StructureStart start) {
+        var box=start.getPieces().get(0).getBoundingBox();
+        var center=new Point(box.getCenter().getX(),box.getCenter().getZ());
         var doors=List.of(new Point(box.minX()-3,center.z()),new Point(box.maxX()+3,center.z()),
                 new Point(center.x(),box.minZ()-3),new Point(center.x(),box.maxZ()+3));
         return new Layout(doors,List.of(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),false)));

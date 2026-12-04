@@ -47,9 +47,9 @@ final class SearchGround {
             // points on the fine lattice, water puts this point on the shore, where crossings are priced block
             // by block.
             int half=spacing/2;
-            if (!wet && spacing==RouteSearch.LATTICE && (ground.wet(x+half,z) || ground.wet(x,z+half) || ground.wet(x+half,z+half))) f|=SHORE;
+            if (!wet && spacing<=RouteSearch.LATTICE && (ground.wet(x+half,z) || ground.wet(x,z+half) || ground.wet(x+half,z+half))) f|=SHORE;
             // Buildings are a detail for the fine lattice; the coarse one only looks for water and sea.
-            if (!wet && spacing==RouteSearch.LATTICE) occupied[k]=ground.occupied(x,z,height[k]);
+            if (!wet && spacing<=RouteSearch.LATTICE) occupied[k]=ground.occupied(x,z,height[k]);
         }
         flags[k]=f|=KNOWN;
         return f;
@@ -58,7 +58,7 @@ final class SearchGround {
     // Water beside a lattice point puts it on the shore, where the waterline may run between lattice points.
     private byte flags(int k) {
         byte f=known(k);
-        if ((f&(SOUNDED|WET|OUTSIDE))!=0 || spacing!=RouteSearch.LATTICE) return f;
+        if ((f&(SOUNDED|WET|OUTSIDE))!=0 || spacing>RouteSearch.LATTICE) return f;
         int i=k%w,j=k/w;
         for (int dj=-1;dj<=1 && (f&SHORE)==0;dj++) for (int di=-1;di<=1;di++) {
             int ii=i+di,jj=j+dj;

@@ -20,6 +20,9 @@ final class VillageAccess {
             TagKey.create(RoadApi.STRUCTURE, FourWinds.id("destinations"));
     static final TagKey<Structure> LANDMARKS =
             TagKey.create(RoadApi.STRUCTURE, FourWinds.id("landmarks"));
+    /** Ruins an old forgotten road leads to (road styles). */
+    static final TagKey<Structure> RUINS =
+            TagKey.create(RoadApi.STRUCTURE, FourWinds.id("ruins"));
 
     static boolean enabled(ServerLevel level) { return level.structureManager().shouldGenerateStructures(); }
     static Structure type(StructureStart start) { return start.getStructure(); }

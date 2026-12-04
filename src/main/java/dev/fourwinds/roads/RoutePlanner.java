@@ -44,7 +44,7 @@ final class RoutePlanner {
         }
     }
 
-    private static final int STEP=8;
+    static final int STEP=8;
     private static final int LONGEST_CROSSING=96, DEEPEST_CUT=10, HIGHEST_BANK=8;
 
     private RoutePlanner() {}
@@ -71,7 +71,16 @@ final class RoutePlanner {
         if (line==null) return null;
         line=RouteLine.pull(line,land);
         line=RouteLine.meander(line,salt,land);
-        line=RouteLine.round(line);
+        return lay(RouteLine.round(line),b,width,heightA,heightB,land,ground,false);
+    }
+
+    /**
+     * Lays a drawn line from {@code a} to {@code b} as legs: off the shore, square across rivers, ended on a trunk road
+     * it meets, graded, and judged. Null where the result is no road anyone would build. {@code landings} lays every
+     * short leg between two bends level ({@link Switchbacks}); an ordinary road has none.
+     */
+    static List<Plan> lay(List<Point> line,Point b,int width,int heightA,int heightB,SearchGround land,Ground ground,
+            boolean landings) {
         List<Point> chain=RouteCrossings.straightenCrossings(RouteCrossings.keepAshore(RouteLine.raster(line),land),land);
         // A side road ends where it first reaches the trunk road it was heading for, rather than running beside it to
         // the crossroads. Near the crossroads itself the roads meet anyway.
@@ -110,6 +119,10 @@ final class RoutePlanner {
         }
         if (total>Math.max(48,n*12/100)) return fail("water "+total+" of "+n);
         int[] elevations=profile(stations,levels,water,heightA,heightB,width>=5?3:4);
+        if (landings) {
+            elevations=Switchbacks.landings(chain,stations,elevations,width>=5?3:4);
+            if (elevations==null) return fail("switchback landings");
+        }
         if (!walkable(stations,levels,water,elevations)) return fail("grade");
         return legs(chain,stations,elevations);
     }
@@ -146,7 +159,7 @@ final class RoutePlanner {
      * Cuts the chain wherever it turns past a diagonal, so every leg runs along one axis without turning back. Two
      * legs share the block where they meet, and the grade is planned over the whole chain, so they meet level.
      */
-    private static List<Plan> legs(List<Point> chain,int[] stations,int[] elevations) {
+    static List<Plan> legs(List<Point> chain,int[] stations,int[] elevations) {
         var plans=new ArrayList<Plan>();
         int n=chain.size(),s=0,sign=0;
         Boolean ew=null;

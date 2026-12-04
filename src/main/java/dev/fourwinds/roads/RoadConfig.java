@@ -84,6 +84,13 @@ final class RoadConfig {
 
     // ---- routing: add keys below ----
 
+    static final Flag SWITCHBACKS=flag("switchbacks",true,
+            "Mountain roads: a village or landmark that no road could reach because the only way up is too steep gets a "
+          + "narrow road that winds or zigzags up the slope. Other roads are not changed.");
+    static final Decimal FORGOTTEN_ROADS=decimal("forgottenRoads",0.35,0,1,
+            "The share of ruins (trail ruins, ruined portals above ground) that an old overgrown road leads to from the "
+          + "nearest village or crossroads. 0 turns forgotten roads off.");
+
     // ---- gameplay: add keys below ----
 
     /** Extra speed on the roads, as a share of the speed off them; see {@link RoadPace}. */

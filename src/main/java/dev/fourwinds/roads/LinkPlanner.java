@@ -33,19 +33,48 @@ final class LinkPlanner {
         // A side road is laid from its own end toward the crossroads, so it can stop where it meets a trunk road.
         if (a.kind()==Kind.WAYPOINT && b.kind()!=Kind.WAYPOINT) { var swap=a; a=b; b=swap; }
         var trunks=b.kind()==Kind.WAYPOINT && a.kind()!=Kind.WAYPOINT?network.trunks(b):List.<Route>of();
+        return plan(a,b,trunks,Line.ORDINARY);
+    }
+
+    /**
+     * A mountain road between two places the ordinary planner could not join: it may climb the slope in zigzags
+     * ({@link Switchbacks}). Never wider than a lane. It may also end where it first meets one of {@code roads}.
+     */
+    List<Route> climb(Hub a,Hub b,List<Route> roads) {
+        if (a.kind()==Kind.WAYPOINT && b.kind()!=Kind.WAYPOINT) { var swap=a; a=b; b=swap; }
+        var trunks=new ArrayList<Route>(b.kind()==Kind.WAYPOINT && a.kind()!=Kind.WAYPOINT?network.trunks(b):List.of());
+        trunks.addAll(roads);
+        return plan(a,b,trunks,Line.CLIMB);
+    }
+
+    /**
+     * A forgotten road from ruins to a settlement: an old track that ends where it first meets one of {@code roads},
+     * or at the settlement itself. Its head is the ruins ({@link Route.End#RUIN}).
+     */
+    List<Route> forgotten(Hub ruin,Hub home,List<Route> roads) {
+        return plan(ruin,home,roads,Line.FORGOTTEN);
+    }
+
+    private enum Line { ORDINARY, CLIMB, FORGOTTEN }
+
+    private List<Route> plan(Hub a,Hub b,List<Route> trunks,Line kind) {
         var layoutA=places.layout(a);
         var layoutB=places.layout(b);
         Point from=door(layoutA,b.center()),to=door(layoutB,a.center());
         double direct=Math.sqrt(Places.distance2(from,to));
         var tier=tier(a,b,direct);
+        if (kind==Line.CLIMB && tier==Route.Tier.TRUNK) tier=Route.Tier.LANE;
         int yFrom=deck(from),yTo=deck(to);
         long salt=Places.mix(network.seed^Places.mix(a.key())^b.key());
+        if (kind!=Line.ORDINARY) salt=Places.mix(salt^(kind==Line.CLIMB?0x5e7a9b1cL:0xf0e6077eL));
         // The two ends know their buildings. Any other village is kept at a respectful distance from its centre.
         var others=new ArrayList<Point>();
         for (Hub h:places.hubs(new Point((from.x()+to.x())/2,(from.z()+to.z())/2),(int)(direct*0.85)+64))
             if (h.kind()==Kind.VILLAGE && h.key()!=a.key() && h.key()!=b.key()) others.add(h.center());
-        var land=new LinkGround(from,to,List.of(layoutA,layoutB),others,trunks);
-        var legs=RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,land);
+        var land=new LinkGround(from,to,List.of(layoutA,layoutB),others,trunks,kind!=Line.ORDINARY);
+        RoutePlanner.REFUSAL.set("line");
+        var legs=kind==Line.CLIMB?Switchbacks.plan(from,to,tier.width,yFrom,yTo,land)
+                :RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,land);
         if (legs==null) return List.of();
         var head=terminal(a,from,yFrom);
         var tail=terminal(b,to,yTo);
@@ -84,6 +113,7 @@ final class LinkPlanner {
             case PIXIES -> Route.End.PIXIES;
             case LANDMARK -> Route.End.LANDMARK;
             case WAYPOINT -> Route.End.WAYPOINT;
+            case RUIN -> Route.End.RUIN;
         };
         return new Route.Terminal(kind,at,height,hub.center(),hub.label());
     }
@@ -112,13 +142,15 @@ final class LinkPlanner {
         private final List<Layout> ends;
         private final List<Point> others;
         private final List<Route> trunks;
+        private final boolean added;
 
-        LinkGround(Point from,Point to,List<Layout> ends,List<Point> others,List<Route> trunks) {
+        LinkGround(Point from,Point to,List<Layout> ends,List<Point> others,List<Route> trunks,boolean added) {
             this.from=from;
             this.to=to;
             this.ends=ends;
             this.others=others;
             this.trunks=trunks;
+            this.added=added;
         }
 
         @Override public int height(int x,int z) { return Math.max(Column.top(ground.estimate(x,z)),floor); }
@@ -145,6 +177,9 @@ final class LinkPlanner {
                 // Never on a bridge or its approach.
                 boolean clear=true;
                 for (int d=-12;d<=12 && clear;d+=4) clear=!lane.raised(t+d);
+                // A road added by the road styles keeps its trodden mouth off dressed stone as well: the approach of a
+                // stone deck or culvert, or a crossroads.
+                for (int d=-8;d<=8 && clear && added;d++) clear=lane.quality(t+d)<(DRESSED_STONE-1)*FADE;
                 if (clear) return lane.grade(t);
             }
             return RoutePlanner.UNKNOWN;
