@@ -17,9 +17,14 @@ final class Route implements Path {
 
     /**
      * What is at an end of a route. A JUNCTION is only the bend where the next leg of the same road begins. A TEE is
-     * where a side road meets a trunk road and ends on it.
+     * where a side road meets a trunk road and ends on it. New kinds go at the end, so the existing ones keep their
+     * ordinals.
      */
-    enum End { WAYPOINT, VILLAGE, PIXIES, JUNCTION, LANDMARK, TEE }
+    enum End {
+        WAYPOINT, VILLAGE, PIXIES, JUNCTION, LANDMARK, TEE,
+        /** Ruins at the end of a forgotten road; set by the routing package. Such a road is {@link RouteImportance#ANCIENT}. */
+        RUIN
+    }
 
     /**
      * Where a route stops. {@code point} is the end of the centre line. {@code target} is what a signpost
@@ -37,8 +42,16 @@ final class Route implements Path {
     private final int[] stations, elevations;
     private final Terminal first, last;
     private final int minX, minZ, maxX, maxZ;
+    private final RouteChain chain;
 
+    /** A route that is a whole road on its own. */
     Route(int id,Tier tier,boolean eastWest,int start,int[] centers,int[] stations,int[] elevations,Terminal first,Terminal last) {
+        this(id,tier,eastWest,start,centers,stations,elevations,first,last,null);
+    }
+
+    /** One leg of a road: the caller adds it to {@code chain} in the order of travel. */
+    Route(int id,Tier tier,boolean eastWest,int start,int[] centers,int[] stations,int[] elevations,Terminal first,Terminal last,
+            RouteChain chain) {
         this.id=id;
         this.tier=tier;
         this.eastWest=eastWest;
@@ -53,6 +66,7 @@ final class Route implements Path {
         int end=start+centers.length-1;
         minX=eastWest?start:lo; maxX=eastWest?end:hi;
         minZ=eastWest?lo:start; maxZ=eastWest?hi:end;
+        this.chain=chain!=null?chain:RouteChain.solo(this);
     }
 
     Tier tier() { return tier; }
@@ -64,6 +78,8 @@ final class Route implements Path {
     int length() { return centers.length; }
     Terminal first() { return first; }
     Terminal last() { return last; }
+    /** The whole road this route is a leg of, with the real ends of the link it was planned for. */
+    RouteChain chain() { return chain; }
     /** Distance along the route to the nearer of its two ends. */
     int fromEnd(int t) { return Math.min(Math.abs(t-start),Math.abs(t-end())); }
 

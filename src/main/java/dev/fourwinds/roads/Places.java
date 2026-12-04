@@ -223,6 +223,11 @@ final class Places {
         return high-low<=4;
     }
 
+    /** The generator's biome at a block, from the biome source alone: no chunk needs to exist. */
+    Holder<net.minecraft.world.level.biome.Biome> biome(int x,int y,int z) {
+        return RoadGame.biome(world.get().getChunkSource(),x>>2,y>>2,z>>2);
+    }
+
     boolean ocean(int x,int y,int z) {
         return RoadGame.biome(world.get().getChunkSource(),x>>2,y>>2,z>>2).is(RoadBlocks.SEA);
     }

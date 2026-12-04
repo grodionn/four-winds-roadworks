@@ -70,6 +70,9 @@ final class RoadTerrain {
     /** The route's own survey: crossings, grade and finish, shared by every chunk it passes. */
     RouteSurvey survey(Route route) { return network.survey(route); }
 
+    /** The route's style, area character and importance, row by row, shared by every chunk it passes. */
+    RouteCharacter character(Route route) { return RouteCharacter.of(network,route); }
+
     /** The undecorated ground at a point, a packed {@link Column}. */
     int surveyed(Point p) { return groundSurvey.surface(p.x(),p.z()); }
     String quarry(Point p) { return groundSurvey.quarry(p.x(),p.z()); }

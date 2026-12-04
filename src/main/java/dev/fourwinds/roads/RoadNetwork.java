@@ -52,6 +52,8 @@ final class RoadNetwork {
     private final Cache<Long,Optional<Hub>> rescues=CacheBuilder.newBuilder().maximumSize(4096).build();
 
     private RoadNetwork(ServerLevel level) {
+        // A world just loaded reads the settings afresh, so a change applies to the next world opened.
+        RoadConfig.load();
         seed=level.getSeed();
         ground=GroundSurvey.of(level);
         tfc=RoadMaterials.isTfc(level);

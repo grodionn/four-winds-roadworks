@@ -53,14 +53,17 @@ final class LinkPlanner {
         Point end=lastLeg.far();
         if (!end.equals(to)) tail=new Route.Terminal(Route.End.TEE,end,lastLeg.height(end),b.center(),b.label());
         var routes=new ArrayList<Route>();
+        var road=new RouteChain(head,tail,tier);
         for (int i=0;i<legs.size();i++) {
             var leg=legs.get(i);
             // In the order of travel from a to b: where this leg starts and where it ends.
             var enter=i==0?head:junction(leg,leg.near(),head);
             var leave=i==legs.size()-1?tail:junction(leg,leg.far(),tail);
             int id=(int)(i==0?salt^(salt>>>32):Places.mix(salt+i));
-            routes.add(new Route(id,tier,leg.eastWest(),leg.start(),leg.centers(),leg.stations(),leg.elevations(),
-                    leg.reversed()?leave:enter,leg.reversed()?enter:leave));
+            var route=new Route(id,tier,leg.eastWest(),leg.start(),leg.centers(),leg.stations(),leg.elevations(),
+                    leg.reversed()?leave:enter,leg.reversed()?enter:leave,road);
+            road.add(route,leg.reversed());
+            routes.add(route);
         }
         return List.copyOf(routes);
     }

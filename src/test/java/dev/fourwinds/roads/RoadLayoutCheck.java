@@ -34,6 +34,7 @@ public class RoadLayoutCheck {
         checkDiagonalTracks();
         checkRoutePlanner();
         RouteStabilityCheck.check();
+        RoadStyleCheck.check();
         checkGroundFollowing();
         checkFinishFade();
         checkFloodplainRoute();

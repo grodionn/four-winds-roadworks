@@ -1,0 +1,21 @@
+{"values":[
+  "minecraft:badlands",
+  "minecraft:eroded_badlands",
+  "minecraft:wooded_badlands",
+  {"id":"#minecraft:is_badlands","required":false},
+  {"id":"#c:is_badlands","required":false},
+  {"id":"#c:badlands","required":false},
+  {"id":"#c:mesa","required":false},
+  {"id":"#biomeswevegone:badlands","required":false},
+  {"id":"terralith:bryce_canyon","required":false},
+  {"id":"terralith:painted_mountains","required":false},
+  {"id":"terralith:warped_mesa","required":false},
+  {"id":"terralith:white_mesa","required":false},
+  {"id":"terralith:savanna_badlands","required":false},
+  {"id":"terralith:red_oasis","required":false},
+  {"id":"tfc:badlands","required":false},
+  {"id":"tfc:inverted_badlands","required":false},
+  {"id":"tfc:mesas","required":false},
+  {"id":"tfc:buttes","required":false},
+  {"id":"tfc:hoodoos","required":false}
+]}

@@ -106,6 +106,12 @@ final class RoadMaterials {
 
     boolean usesLanterns() { return this == VANILLA; }
 
+    /**
+     * True when this palette can place the block: always in a vanilla world; in TerraFirmaCraft only the blocks bound
+     * above, since {@link #state} refuses any other. Check it before placing a block that has no binding.
+     */
+    boolean supports(Block block) { return this == VANILLA || blocks.containsKey(block); }
+
     String localSoil(BlockState ground) { return this==VANILLA?null:soil(ground); }
 
     static String soil(BlockState ground) {

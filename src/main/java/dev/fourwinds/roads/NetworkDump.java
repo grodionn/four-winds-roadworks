@@ -12,7 +12,7 @@ import static dev.fourwinds.roads.RoadLayout.Point;
  * Development aid: -Dfourwinds.dumpNetwork=x1,z1,x2,z2,file writes the planned network and a coarse map of the
  * undecorated ground for that square, without generating any chunk. -Dfourwinds.dumpSpans marks the bridged rows,
  * -Dfourwinds.dumpShore adds the ground beside each of them, and -Dfourwinds.dumpProbe=x,z,radius lists the estimated
- * and the exact ground along the roads near a point.
+ * and the exact ground along the roads near a point. -Dfourwinds.dumpStyles writes the style runs ({@link StyleDump}).
  */
 final class NetworkDump {
     private static final String AREA=System.getProperty("fourwinds.dumpNetwork"), PROBE=System.getProperty("fourwinds.dumpProbe");
@@ -28,10 +28,12 @@ final class NetworkDump {
 
     /** Writes the network the first time a road is asked for, when the aid is turned on. */
     void write() {
-        if (AREA==null || written) return;
+        if (written || AREA==null && !StyleDump.wanted()) return;
         synchronized (this) {
             if (written) return;
             written=true;
+            if (StyleDump.wanted()) StyleDump.write(network);
+            if (AREA==null) return;
             String[] part=AREA.split(",",5);
             int x1=Integer.parseInt(part[0]),z1=Integer.parseInt(part[1]),x2=Integer.parseInt(part[2]),z2=Integer.parseInt(part[3]);
             try (var out=new PrintWriter(Files.newBufferedWriter(Path.of(part[4])))) {
