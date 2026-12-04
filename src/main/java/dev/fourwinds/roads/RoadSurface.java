@@ -38,6 +38,8 @@ final class RoadSurface {
     private final int t,offset;
     /** The style of this tile, blended with the next style near a style boundary. */
     final RoadStyle style;
+    // The same for the whole row, for a surface that is laid row by row (logs).
+    private final RoadStyle rowStyle;
     final RouteImportance importance;
     private final RegionCharacter area;
     private final boolean vanilla,overgrown,kept;
@@ -52,12 +54,15 @@ final class RoadSurface {
         t=c.t();
         offset=c.offset();
         var own=rows.style(t);
+        var row=own;
         int boundary=rows.toStyleBoundary(t);
         if (boundary<BLEND) {
             var other=rows.otherStyle(t);
             if (other!=null && blotch(salt+499,t,offset)*BLEND<50*(BLEND-boundary)) own=other;
+            if (other!=null && blotch(salt+499,t,0)*BLEND<50*(BLEND-boundary)) row=other;
         }
         style=own;
+        rowStyle=row;
         importance=rows.importance;
         area=rows.region(t);
         vanilla=terrain.materials.usesLanterns();
@@ -143,10 +148,10 @@ final class RoadSurface {
         Way way=Way.PLAIN;
         if (c.rise()!=0) step(sand,sandy,bareRock,track);
         else {
-            way=way(level,fill,stoneBed);
+            way=way(level,stoneBed);
             switch (way) {
                 case RUINED -> ruined(level>=PAVED);
-                case CORDUROY -> corduroy();
+                case CORDUROY -> logs();
                 case WINTER -> winter(level);
                 case CARAVAN -> caravan(level,bareRock,leftRut);
                 case STEPPE -> steppe(leftRut);
@@ -191,22 +196,16 @@ final class RoadSurface {
 
     private boolean sandCountry() { return style==RoadStyle.DESERT || style==RoadStyle.BADLANDS; }
 
-    private Way way(int level,int fill,boolean stoneBed) {
+    private Way way(int level,boolean stoneBed) {
         // A road below standing water runs in a masonry tunnel, whatever the country above it.
         if (c.headroom()>0) return Way.PLAIN;
-        if (importance==RouteImportance.ANCIENT && !c.junction()) return Way.RUINED;
-        if (style==RoadStyle.JUNGLE && !c.junction()) {
-            // The old paving shows more and more often the nearer the road comes to the temple.
-            int temple=rows.toLandmark(t,"jungle");
-            if (temple<TEMPLE && blotch(salt+361,t,offset)<95*(TEMPLE-temple)/TEMPLE) return Way.RUINED;
-        }
+        if (ruin(offset)) return Way.RUINED;
         if (sandCountry()) return level>=PAVED || rows.imperial?Way.PLAIN:Way.CARAVAN;
-        if (rows.imperial || level>=PAVED) return Way.PLAIN;
+        if (rows.imperial) return Way.PLAIN;
+        if (corduroy()) return Way.CORDUROY;
+        if (level>=PAVED) return Way.PLAIN;
         if (style==RoadStyle.SNOWY) return terrain.materials.supports(Blocks.SNOW_BLOCK)?Way.WINTER:Way.PLAIN;
-        if (c.junction() || !apron()) return Way.PLAIN;
-        boolean wet=style==RoadStyle.WETLAND
-                || (style==RoadStyle.TEMPERATE || style==RoadStyle.CHERRY) && rows.lowland(t);
-        if (wet) return fill>=-1 && fill<=1 && !c.ground().water() && !stoneBed?Way.CORDUROY:Way.PLAIN;
+        if (c.junction() || !apron(offset)) return Way.PLAIN;
         return switch (style) {
             case SAVANNA -> stoneBed?Way.PLAIN:Way.STEPPE;
             case DEEP_FOREST -> Way.FOREST;
@@ -215,8 +214,28 @@ final class RoadSurface {
         };
     }
 
-    // A country's own surface fades out over the last few blocks before a crossroads, a village or another road.
-    private boolean apron() {
+    // An ancient road is a ruin from end to end; near a jungle temple the old paving shows more and more often, tile by
+    // tile, or a whole row at a time for offset 0 (a step).
+    private boolean ruin(int at) {
+        if (c.junction()) return false;
+        if (importance==RouteImportance.ANCIENT) return true;
+        if (style!=RoadStyle.JUNGLE) return false;
+        int temple=rows.toLandmark(t,"jungle");
+        return temple<TEMPLE && blotch(salt+361,t,at)<95*(TEMPLE-temple)/TEMPLE;
+    }
+
+    // Logs are laid across a swamp road a whole row at a time, where the row lies at the level of the bog
+    // (RoadFinish.Rows#logs), and stop a few rows before a crossroads or a village.
+    private boolean corduroy() {
+        if (c.junction()) return false;
+        boolean wet=rowStyle==RoadStyle.WETLAND
+                || (rowStyle==RoadStyle.TEMPERATE || rowStyle==RoadStyle.CHERRY) && rows.lowland(t);
+        return wet && rows.logs(t) && apron(0);
+    }
+
+    // A country's own surface fades out over the last few blocks before a crossroads, a village or another road:
+    // tile by tile, or a whole row at a time for offset 0.
+    private boolean apron(int at) {
         var route=c.route();
         int d=Integer.MAX_VALUE;
         for (boolean first:new boolean[]{true,false}) {
@@ -224,7 +243,7 @@ final class RoadSurface {
             if (kind==Route.End.JUNCTION || kind==Route.End.LANDMARK || kind==Route.End.RUIN) continue;
             d=Math.min(d,Math.abs(t-(first?route.start():route.end())));
         }
-        return d>=APRON || blotch(salt+503,t,offset)*APRON<d*100;
+        return d>=APRON || blotch(salt+503,t,at)*APRON<d*100;
     }
 
     // ---- the ways ----
@@ -324,9 +343,9 @@ final class RoadSurface {
         Block smooth=red?Blocks.SMOOTH_RED_SANDSTONE:Blocks.SMOOTH_SANDSTONE;
         int firm=field(salt+301,t,0,37,1);
         boolean line=straight(c.route(),t) && (offset==leftRut || offset==leftRut+2);
-        int v=blotch(salt+307,t,offset)+(firm-50)/2+(level>=GRAVELLED?12:0)+(line?10:0)-(c.edgeTile()?15:0);
+        int v=blotch(salt+307,t,offset)+(firm-50)*3/4+(level>=GRAVELLED?10:0)+(line?22:c.edgeTile()?-30:0);
         if (bareRock) v+=30;
-        paving=v>92?smooth:v>68?stone:sand;
+        paving=v>94?smooth:v>60?stone:sand;
     }
 
     // A winter road: packed snow from verge to verge, with the odd patch of gravel or frozen earth showing through.
@@ -338,11 +357,11 @@ final class RoadSurface {
 
     // A swamp road of logs laid across it side by side, each row one log or two, the odd one rotted away to mud or
     // stopping short of the verge, stripped and plain logs mixed, and moss growing over some.
-    private void corduroy() {
+    private void logs() {
         int split=roll(salt+367,t,0,4);
         int piece=split==0?0:offset<split-2?0:1;
         boolean missing=roll(salt+371,t,piece,100)<11;
-        boolean shortLog=c.edgeTile() && roll(salt+373,t,offset,100)<18;
+        boolean shortLog=c.edgeTile() && c.width()>=4 && roll(salt+373,t,offset,100)<18;
         if (missing || shortLog) {
             int g=roll(salt+379,t,offset,100);
             Block mud=BlockIds.block("minecraft:mud"),packed=BlockIds.block("minecraft:packed_mud");
@@ -448,8 +467,9 @@ final class RoadSurface {
     private void ruined(boolean anchored) {
         int share;
         if (importance==RouteImportance.ANCIENT) {
+            // Long stretches of turf, and even the best kept stretch has lost a quarter of its stones.
             int stretch=field(salt+401,t,0,23,1);
-            share=Math.max(0,(stretch-22)*2)+(anchored?15:0);
+            share=clamp((stretch-25)*3/2,0,72)+(anchored?10:0);
         } else {
             int temple=rows.toLandmark(t,"jungle");
             share=40+45*Math.max(0,TEMPLE-temple)/TEMPLE;
@@ -480,14 +500,16 @@ final class RoadSurface {
         int uphill=survey.grade(t+c.rise());
         grade=terrain.finish.level(route,t,0);
         boolean landing=uphill==c.y();
-        boolean ruin=importance==RouteImportance.ANCIENT;
         if (sand && style==RoadStyle.BADLANDS) paving=landing?Blocks.RED_SANDSTONE_SLAB:Blocks.RED_SANDSTONE_STAIRS;
         else if (sandy) paving=landing?Blocks.SANDSTONE_SLAB:Blocks.SANDSTONE_STAIRS;
-        else if (ruin) paving=landing?Blocks.MOSSY_STONE_BRICK_SLAB:Blocks.MOSSY_COBBLESTONE_STAIRS;
+        else if (ruin(0)) paving=landing?Blocks.MOSSY_STONE_BRICK_SLAB:Blocks.MOSSY_COBBLESTONE_STAIRS;
+        // A log road climbs on timber steps.
+        else if (!rows.imperial && corduroy()) paving=landing?Blocks.SPRUCE_SLAB:Blocks.SPRUCE_STAIRS;
         else if (grade>=DRESSED_STONE) paving=landing?Blocks.STONE_BRICK_SLAB:Blocks.STONE_BRICK_STAIRS;
-        else if (grade>=GRAVELLED || !track || bareRock) {
-            // A step of laid stones, some of them mossy, so the row across the road does not read as a kerb.
-            boolean mossy=blotch(salt+229,t,offset)>(overgrown?50:70);
+        else if (grade>=GRAVELLED || !track || bareRock || style==RoadStyle.SNOWY) {
+            // A step of laid stones, some of them mossy, so the row across the road does not read as a kerb. A winter
+            // road climbs on stone too, never on earth.
+            boolean mossy=style!=RoadStyle.SNOWY && blotch(salt+229,t,offset)>(overgrown?50:70);
             paving=landing?(mossy?Blocks.MOSSY_COBBLESTONE_SLAB:Blocks.COBBLESTONE_SLAB)
                     :(mossy?Blocks.MOSSY_COBBLESTONE_STAIRS:Blocks.COBBLESTONE_STAIRS);
         }

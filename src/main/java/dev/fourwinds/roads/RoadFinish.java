@@ -92,6 +92,14 @@ final class RoadFinish {
         return false;
     }
 
+    /**
+     * True where an imperial highway's dry ditch is dug at a point beside the route ({@link Rows#ditched}). Anything
+     * placed beside a road (posts, plants, stops) keeps out of these columns. Always false with road styles off.
+     */
+    boolean ditchedAt(Route route,Point p) {
+        return styled && rows(route).ditched(route.along(p),row(route).offset(p));
+    }
+
     /** Families whose own way of building replaces gravel and setts away from bridges and crossroads. */
     static boolean rustic(RoadStyle style) {
         return style!=RoadStyle.TEMPERATE && style!=RoadStyle.CHERRY;
@@ -116,7 +124,7 @@ final class RoadFinish {
         private final byte[] styles,others;
         private final int[] boundaries;
         private final RegionCharacter[] regions;
-        private final byte[] ditches,lowlands;
+        private final byte[] ditches,lowlands,logs;
 
         Rows(Route route) {
             this.route=route;
@@ -137,6 +145,7 @@ final class RoadFinish {
             regions=new RegionCharacter[n];
             ditches=new byte[2*n];
             lowlands=new byte[n];
+            logs=new byte[n];
         }
 
         private int index(int t) {
@@ -307,20 +316,59 @@ final class RoadFinish {
             return wet;
         }
 
+        /**
+         * True where a swamp road is laid with logs across row t: the row and enough rows around it lie at the level of
+         * the undecorated ground or water over the whole carriageway, away from bridges and from the paving near them.
+         * The whole row makes the same choice, and no row of logs stands alone.
+         */
+        boolean logs(int t) {
+            int i=index(t);
+            if (i>=0 && logs[i]!=0) return logs[i]>0;
+            boolean before=atGrade(t-1),here=atGrade(t),after=atGrade(t+1);
+            boolean laid=(here || before && after) && (before || after);
+            if (i>=0) logs[i]=(byte)(laid?1:-1);
+            return laid;
+        }
+
+        private boolean atGrade(int t) {
+            if (!route.contains(t) || survey.raised(t) || quality(t)>GRAVELLED*FADE) return false;
+            int y=survey.grade(t);
+            for (int o=edge(route,t,-1);o<=edge(route,t,1);o++) {
+                if (Math.abs(y-Column.top(terrain.surveyed(survey.point(t,o))))>1) return false;
+            }
+            return true;
+        }
+
         // ---- ditches ----
 
         /**
-         * The column a dry ditch runs in beside row t, or {@code Integer.MIN_VALUE} where there is none. Only imperial
-         * highways have ditches: one block deep, one column past the verge ({@code laneEdge+2}), where the road runs
-         * straight and at grade over dry ground well away from water, bridges, other roads, stops and villages. A ditch
-         * runs in stretches of a dozen to thirty blocks with ragged ends, never shorter than five.
+         * True where an imperial highway has its dry ditch: one block deep, one column past the verge
+         * ({@code laneEdge+2}), where the road runs at grade over dry ground well away from water, bridges, other
+         * roads, stops and villages. A ditch runs in stretches of a dozen to thirty blocks with ragged ends, never
+         * shorter than five. Where the road steps sideways the ditch takes the verge column of the outer row as well,
+         * so it runs on unbroken and never only corner to corner. Planned from the route and the undecorated ground,
+         * so every chunk agrees; anything placed beside an imperial highway keeps out of these columns.
          */
-        int ditch(int t,int side) {
-            if (!imperial || !ditchRow(t,side)) return Integer.MIN_VALUE;
+        boolean ditched(int t,int offset) {
+            int side=Integer.signum(offset);
+            if (!imperial || side==0 || !ditchRun(t,side)) return false;
+            int at=ditchOffset(t,side);
+            if (offset==at) return true;
+            if (offset!=at-side) return false;
+            // The corner where the ditch of the next row lies one column further in.
+            int inner=survey.center(t)+at-side;
+            for (int n=t-1;n<=t+1;n+=2) if (ditchRun(n,side) && survey.center(n)+ditchOffset(n,side)==inner) return true;
+            return false;
+        }
+
+        private int ditchOffset(int t,int side) { return terrain.finish.laneEdge(route,t,side)+2*side; }
+
+        private boolean ditchRun(int t,int side) {
+            if (!ditchRow(t,side)) return false;
             int run=1;
             for (int d=1;d<MIN_DITCH && ditchRow(t-d,side);d++) run++;
             for (int d=1;d<MIN_DITCH && run<MIN_DITCH && ditchRow(t+d,side);d++) run++;
-            return run>=MIN_DITCH?terrain.finish.laneEdge(route,t,side)+2*side:Integer.MIN_VALUE;
+            return run>=MIN_DITCH;
         }
 
         private static final int MIN_DITCH=5, DITCH_CELL=28;
@@ -343,19 +391,23 @@ final class RoadFinish {
             int phase=roll(salt,route.route(),side,DITCH_CELL);
             int cell=Math.floorDiv(t+phase,DITCH_CELL),at=Math.floorMod(t+phase,DITCH_CELL);
             if (at<roll(salt+13,cell,side,8) || at>DITCH_CELL-1-roll(salt+17,cell,side,8) || roll(salt+7,cell,side,100)>=78) return false;
-            // A straight row: the ditch of the next row lies right beside this one, never only corner to corner.
-            int center=survey.center(t);
-            for (int d=1;d<=2;d++) if (survey.center(t-d)!=center || survey.center(t+d)!=center) return false;
+            // The ditch of the next row lies beside this one or one column across, never further.
+            int here=survey.center(t)+ditchOffset(t,side);
+            for (int d=-1;d<=1;d+=2) {
+                if (!route.contains(t+d) || Math.abs(survey.center(t+d)+ditchOffset(t+d,side)-here)>1) return false;
+            }
             for (int d=-8;d<=8;d++) if (survey.raised(t+d) || survey.surveyedWet(t+d)) return false;
             for (int station:RoadsideStop.stations(seed,route,t)) if (Math.abs(t-station)<=16) return false;
             int grade=survey.grade(t),edge=terrain.finish.laneEdge(route,t,side);
-            // At grade: the carriageway's edge, the verge, the ditch and the field beyond all lie at the road's level.
+            // At grade: the carriageway's edge, the verge and the ditch lie at the road's level, the field beyond at it
+            // or a block above.
             for (int off=0;off<=3;off++) {
                 int ground=terrain.surveyed(survey.point(t,edge+off*side));
-                if (Column.wet(ground) || Column.top(ground)!=grade) return false;
+                int rise=Column.top(ground)-grade;
+                if (Column.wet(ground) || rise<0 || rise>(off==3?1:0)) return false;
             }
             int beyond=terrain.surveyed(survey.point(t,edge+4*side));
-            if (Column.wet(beyond) || Math.abs(Column.top(beyond)-grade)>1) return false;
+            if (Column.wet(beyond) || Column.top(beyond)-grade<-1 || Column.top(beyond)-grade>2) return false;
             // Never beside water.
             for (int d=-2;d<=2;d++) for (int off=1;off<=5;off++)
                 if (Column.wet(terrain.surveyed(survey.point(t+d,edge+off*side)))) return false;

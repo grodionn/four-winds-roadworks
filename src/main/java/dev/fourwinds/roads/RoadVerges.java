@@ -125,14 +125,14 @@ final class RoadVerges {
 
     /**
      * The ditch an imperial highway has at a point, or null. Where its ditch runs is planned along the road from the
-     * route and the undecorated ground ({@link RoadFinish.Rows#ditch}); here the point itself must be dry turf or earth
+     * route and the undecorated ground ({@link RoadFinish.Rows#ditched}); here the point itself must be dry turf or earth
      * on firm ground, with nothing standing on it but small plants or snow, and no water or hollow beside it.
      */
     private static Shoulder ditch(RoadTerrain terrain,Route route,Point p,RoadTerrain.RoadColumn ground,int deck) {
         var rows=terrain.finish.rows(route);
         if (!rows.imperial || ground.y()!=deck) return null;
         int t=route.along(p),offset=rows.survey.offset(p),side=Integer.signum(offset);
-        if (side==0 || rows.ditch(t,side)!=offset) return null;
+        if (!rows.ditched(t,offset)) return null;
         var state=ground.state();
         if (!RoadBlocks.softVerge(state) || state.is(BlockTags.SAND) || state.hasBlockEntity()) return null;
         var level=terrain.level;
