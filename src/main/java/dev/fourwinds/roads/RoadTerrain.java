@@ -313,13 +313,15 @@ final class RoadTerrain {
         }
     }
 
-    void faceBank(Point p,int low,int high) {
+    void faceBank(Point p,int low,int high) { faceBank(p,low,high,Blocks.COBBLESTONE); }
+
+    void faceBank(Point p,int low,int high,Block stone) {
         if (protectedAt(p,low,high,false)) return;
         var pos=new BlockPos.MutableBlockPos(p.x(),low,p.z());
         for (int y=low;y<=high;y++) {
             var state=level.getBlockState(pos.setY(y));
             if (RoadBlocks.looseBank(state) && !state.hasBlockEntity() && RoadApi.solid(level.getBlockState(pos.above())))
-                put(p,y,Blocks.COBBLESTONE);
+                put(p,y,stone);
         }
     }
 
