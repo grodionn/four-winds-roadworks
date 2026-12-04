@@ -561,8 +561,8 @@ final class RoadsideDressing {
         var lane=terrain.survey(route);
         for (int side=-1;side<=1;side+=2) {
             long salt=salt(route,side>0?0xfa1:0xfa2);
-            for (int cell=Math.floorDiv(from,16);cell<=Math.floorDiv(to,16);cell++) {
-                int t=cell*16+roll(salt,cell,0,16);
+            for (int cell=Math.floorDiv(from,12);cell<=Math.floorDiv(to,12);cell++) {
+                int t=cell*12+roll(salt,cell,0,12);
                 if (t<from || t>to || !route.contains(t)) continue;
                 boolean savanna=look.style(t)==RoadStyle.SAVANNA;
                 if (!savanna && toVillage(look,t)>160) continue;
@@ -570,7 +570,7 @@ final class RoadsideDressing {
                 if (!furniture.fenceAt(lane.point(t,fence))) continue;
                 int pick=roll(salt+1,cell,0,100);
                 if (pick<(savanna?30:22)) hay(route,t,side,fence,roll(salt+2,cell,0,100));
-                else if (pick<(savanna?50:34) && !tfc) trough(route,t,side,fence,1+roll(salt+3,cell,0,3));
+                else if (pick<(savanna?55:38) && !tfc) trough(route,t,side,fence,1+roll(salt+3,cell,0,3));
             }
         }
     }
