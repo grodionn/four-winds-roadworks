@@ -14,9 +14,9 @@ final class RoadsideCheck {
     // chunk; no leaf sits in the trunk; every leaf's distance is its real distance to the trunk and short enough that
     // it never decays; the crown has no leaf hanging at head height.
     private static void checkTrees() {
-        for (var wood:RoadsideFlora.Wood.values()) for (boolean young:new boolean[]{false,true}) for (int height=3;height<=8;height++)
+        for (var wood:RoadsideFlora.Wood.values()) for (boolean young:new boolean[]{false,true}) for (int pick=0;pick<6;pick++)
             for (long salt=0;salt<40;salt++) {
-                int reach=young?1:2,top=height;
+                int height=RoadsideTrees.height(wood,young,pick),reach=young?1:2,top=height;
                 var seen=new HashSet<Long>();
                 int[] leaves={0};
                 RoadsideTrees.grow(wood,young,height,salt*0x9e3779b97f4a7c15L,(dx,dy,dz,distance)->{

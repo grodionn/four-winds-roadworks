@@ -409,8 +409,7 @@ final class RoadsideDressing {
         var wood=flora(trunk,ground).avenueWood(look.style(t),roll(salt+4,cell,5,100));
         if (wood==null) return;
         var parts=new ArrayList<Part>();
-        int height=young?3+roll(salt+5,cell,6,2):(wood==RoadsideFlora.Wood.SPRUCE?6+roll(salt+5,cell,6,3):5+roll(salt+5,cell,6,2));
-        if (wood==RoadsideFlora.Wood.BIRCH && !young) height++;
+        int height=RoadsideTrees.height(wood,young,roll(salt+5,cell,6,6));
         RoadsideTrees.grow(wood,young,height,salt+cell,(dx,dy,dz,distance)->{
             Point q=new Point(trunk.x()+dx,trunk.z()+dz);
             int y=ground+dy;

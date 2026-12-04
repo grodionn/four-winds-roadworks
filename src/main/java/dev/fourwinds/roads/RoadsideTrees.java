@@ -12,6 +12,16 @@ final class RoadsideTrees {
 
     private RoadsideTrees() {}
 
+    /** The number of logs in a tree of this wood and age; {@code pick} 0..5 chooses among them. */
+    static int height(RoadsideFlora.Wood wood,boolean young,int pick) {
+        if (young) return 3+pick%2;
+        return switch (wood) {
+            case SPRUCE -> 6+pick%3;
+            case BIRCH -> 6+pick%2;
+            default -> 5+pick%2;
+        };
+    }
+
     /** Grows a tree of {@code height} logs. A young tree has a crown one block across each way, a grown one two. */
     static void grow(RoadsideFlora.Wood wood,boolean young,int height,long salt,Block out) {
         for (int y=1;y<=height;y++) out.at(0,y,0,0);
