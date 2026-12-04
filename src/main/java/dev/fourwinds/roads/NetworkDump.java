@@ -54,6 +54,10 @@ final class NetworkDump {
         var seen=new HashSet<Long>();
         for (var h:network.places.hubs(new Point((x1+x2)/2,(z1+z2)/2),Math.max(x2-x1,z2-z1)))
             if (seen.add(h.key())) out.println("h "+h.kind()+" "+h.center().x()+" "+h.center().z()+" "+h.label());
+        // The ruins forgotten roads may lead to, only listed while they are built, so a dump with styles off stays as it was.
+        if (RoadConfig.styles() && RoadConfig.FORGOTTEN_ROADS.get()>0)
+            for (var h:network.places.ruins(new Point((x1+x2)/2,(z1+z2)/2),Math.max(x2-x1,z2-z1)))
+                if (seen.add(h.key())) out.println("h "+h.kind()+" "+h.center().x()+" "+h.center().z()+" "+h.label());
         out.flush();
     }
 

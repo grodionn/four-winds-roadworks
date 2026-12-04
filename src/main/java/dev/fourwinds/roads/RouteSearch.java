@@ -16,9 +16,9 @@ final class RouteSearch {
     // The search is told the way is a little dearer than a level road. It then settles on a good line far sooner, at
     // the price of now and then missing a slightly better one.
     private static final double HASTE=1.5, BUDGET=8, BUDGET_BASE=900, STRAY=256;
-    private static final int[][] MOVES={{1,0},{0,1},{-1,0},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1},
+    static final int[][] MOVES={{1,0},{0,1},{-1,0},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1},
             {2,1},{2,-1},{-2,1},{-2,-1},{1,2},{1,-2},{-1,2},{-1,-2}};
-    private static final int FREE=MOVES.length;
+    static final int FREE=MOVES.length;
     private static final double[] HEADING=new double[MOVES.length];
     static { for (int m=0;m<MOVES.length;m++) HEADING[m]=Math.toDegrees(Math.atan2(MOVES[m][1],MOVES[m][0])); }
 
@@ -155,7 +155,7 @@ final class RouteSearch {
     }
 
     /** A binary min-heap of search states keyed by their estimated total cost. */
-    private static final class Heap {
+    static final class Heap {
         private double[] keys=new double[1024];
         private int[] values=new int[1024];
         private int size;
@@ -187,7 +187,7 @@ final class RouteSearch {
         }
     }
 
-    private static double turn(int from,int to) {
+    static double turn(int from,int to) {
         double d=Math.abs(HEADING[from]-HEADING[to])%360;
         return Math.min(d,360-d);
     }

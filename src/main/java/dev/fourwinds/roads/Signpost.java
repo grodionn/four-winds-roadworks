@@ -21,6 +21,8 @@ record Signpost(Point p,int y,Route route,boolean toLast) {
         for (Route route:routes) for (boolean first:new boolean[]{true,false}) {
             var kind=(first?route.first():route.last()).kind();
             if (kind==Route.End.LANDMARK || kind==Route.End.PIXIES || kind==Route.End.JUNCTION) continue;
+            // A forgotten road (from ruins, routing package) is on no signpost.
+            if (route.chain().head().kind()==Route.End.RUIN) continue;
             if (route.point(first?route.start():route.end(),0).distanceTo(middle)>48) continue;
             var sign=site(terrain,route,first,routes);
             if (sign!=null) found.add(sign);

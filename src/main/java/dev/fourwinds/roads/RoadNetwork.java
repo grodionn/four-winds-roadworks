@@ -46,7 +46,13 @@ final class RoadNetwork {
     private final LinkPlanner planner;
     private final NetworkDump dump;
     private record Link(long a,long b) {}
-    private final Cache<Link,List<Route>> links=CacheBuilder.newBuilder().maximumSize(4096).build();
+    // A planned link, with why the planner refused it when it did.
+    private record Planned(List<Route> legs,String refusal) {}
+    private final Cache<Link,Planned> links=CacheBuilder.newBuilder().maximumSize(4096).build();
+    // Roads added by the road styles, each worked out once from the ordinary network alone: mountain roads to the
+    // places it could not reach (by the place's key), and forgotten roads (by the ruin's key).
+    private final Cache<Long,List<Route>> climbs=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,List<Route>> forgotten=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,List<Route>> tiles=CacheBuilder.newBuilder().maximumSize(8192).build();
     private final Cache<Route,RouteSurvey> surveys=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,Optional<Hub>> rescues=CacheBuilder.newBuilder().maximumSize(4096).build();
@@ -132,6 +138,7 @@ final class RoadNetwork {
             Hub home=nearestSettlement(landmark);
             if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->link(home,landmark));
         }
+        if (RoadConfig.styles()) additions(candidates,middle,minX,minZ,maxX,maxZ,work);
         // Each worker takes the links in its own order. Chunks round a new spawn all need the same links, so they plan
         // different ones side by side instead of queueing behind the first. Each link comes out the same either way.
         Collections.shuffle(work,ThreadLocalRandom.current());
@@ -209,10 +216,12 @@ final class RoadNetwork {
         return out;
     }
 
-    private Hub nearestSettlement(Hub landmark) {
+    private Hub nearestSettlement(Hub landmark) { return nearestSettlement(landmark,TRACK_LINK); }
+
+    private Hub nearestSettlement(Hub landmark,int reach) {
         Hub best=null;
-        long bestDistance=(long)TRACK_LINK*TRACK_LINK;
-        for (Hub h:places.hubs(landmark.center(),TRACK_LINK)) {
+        long bestDistance=(long)reach*reach;
+        for (Hub h:places.hubs(landmark.center(),reach)) {
             if (!h.settlement()) continue;
             long d=distance2(h,landmark);
             if (d<bestDistance || d==bestDistance && best!=null && h.key()<best.key()) { best=h; bestDistance=d; }
@@ -220,7 +229,9 @@ final class RoadNetwork {
         return best;
     }
 
-    private List<Route> link(Hub a,Hub b) {
+    private List<Route> link(Hub a,Hub b) { return planned(a,b).legs(); }
+
+    private Planned planned(Hub a,Hub b) {
         return Caches.once(links,new Link(a.key(),b.key()),()->{
             long started=System.nanoTime();
             RoutePlanner.REFUSAL.set("layout");
@@ -232,9 +243,118 @@ final class RoadNetwork {
                 RoadLog.failed("The road from "+a.center().x()+", "+a.center().z()+" to "+b.center().x()+", "+b.center().z(),e);
                 legs=List.of();
             }
+            String refusal=legs.isEmpty()?RoutePlanner.REFUSAL.get():null;
             if (TIMING) System.out.println("LINK "+a.center().x()+","+a.center().z()+" "+b.center().x()+","+b.center().z()
-                    +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+RoutePlanner.REFUSAL.get():""));
-            return legs;
+                    +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+refusal:""));
+            return new Planned(legs,refusal);
         });
+    }
+
+    // ---- roads added by the road styles -----------------------------------------------------------------
+    //
+    // Each is worked out from the ordinary network alone, which it never changes: an ordinary link is planned exactly as
+    // before, and only the additions read it. So a world keeps every road it had, and gains these.
+
+    private static final int FORGOTTEN_REACH=384, FORGOTTEN_SHORTEST=96, FORGOTTEN_ROWS=48, CLIMB_TRIES=2;
+    private static final long FORGOTTEN_SALT=0x0f0e6077e5a1eL;
+
+    private void additions(List<Hub> candidates,Point middle,int minX,int minZ,int maxX,int maxZ,List<Supplier<List<Route>>> work) {
+        if (RoadConfig.SWITCHBACKS.get()) {
+            for (Hub v:candidates) {
+                if (v.kind()!=Kind.VILLAGE) continue;
+                for (Hub b:candidates)
+                    if (b.settlement() && b.key()!=v.key() && distance2(v,b)<=(long)MAX_LINK*MAX_LINK
+                            && boxTouches(v.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->climb(v)); break; }
+            }
+            for (Hub landmark:places.hubs(middle,TRACK_LINK+RouteSearch.wander(TRACK_LINK)+TILE)) {
+                if (landmark.settlement()) continue;
+                Hub home=nearestSettlement(landmark);
+                if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->climb(home,landmark));
+            }
+        }
+        double share=RoadConfig.FORGOTTEN_ROADS.get();
+        if (share<=0) return;
+        for (Hub ruin:places.ruins(middle,FORGOTTEN_REACH+RouteSearch.wander(FORGOTTEN_REACH)+TILE)) {
+            if (roll(seed^FORGOTTEN_SALT,ruin.center().x(),ruin.center().z(),1000)>=share*1000) continue;
+            Hub home=nearestSettlement(ruin,FORGOTTEN_REACH);
+            if (home!=null && boxTouches(ruin.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->forgotten(ruin,home));
+        }
+    }
+
+    // The ordinary road between two settlements, as routesFor lays it: the one with the lower key first.
+    private List<Route> built(Hub a,Hub b) { return a.key()<b.key()?link(a,b):link(b,a); }
+    private Planned builtPlan(Hub a,Hub b) { return a.key()<b.key()?planned(a,b):planned(b,a); }
+
+    // A link refused for its climb rather than for water: the search ran out of budget, or the grade it found would
+    // need too deep a cutting or too high a bank.
+    private static boolean steep(String refusal) {
+        return refusal!=null && (refusal.equals("grade") || refusal.contains("search budget") || refusal.contains("search limit"));
+    }
+
+    // True when no ordinary road reaches a settlement: every link it would have was refused.
+    private boolean stranded(Hub v) {
+        var near=settlementsNear(v);
+        for (Hub b:near) if (linked(v,b) && !built(v,b).isEmpty()) return false;
+        for (Hub b:near) if (!linked(v,b) && wanted(v,b) && !built(v,b).isEmpty()) return false;
+        return true;
+    }
+
+    /** The mountain road to a village no ordinary road reaches, toward its nearest neighbour that a climb can join. */
+    private List<Route> climb(Hub v) {
+        return Caches.once(climbs,v.key(),()->{
+            if (!stranded(v)) return List.of();
+            int tries=0;
+            for (Hub b:settlementsNear(v)) {
+                if (!linked(v,b) || !steep(builtPlan(v,b).refusal())) continue;
+                var legs=timed("CLIMB",v,b,()->v.key()<b.key()?planner.climb(v,b):planner.climb(b,v));
+                if (!legs.isEmpty() || ++tries>=CLIMB_TRIES) return legs;
+            }
+            return List.of();
+        });
+    }
+
+    /** The mountain road to a landmark whose track was refused for its climb. */
+    private List<Route> climb(Hub home,Hub landmark) {
+        return Caches.once(climbs,landmark.key(),()->steep(planned(home,landmark).refusal())
+                ?timed("CLIMB",home,landmark,()->planner.climb(home,landmark)):List.of());
+    }
+
+    /**
+     * The forgotten road from a ruin: to the nearest settlement, ending where it first meets one of that settlement's
+     * ordinary roads. Dropped when it would be no more than a stub.
+     */
+    private List<Route> forgotten(Hub ruin,Hub home) {
+        return Caches.once(forgotten,ruin.key(),()->{
+            if (distance2(ruin,home)<(long)FORGOTTEN_SHORTEST*FORGOTTEN_SHORTEST) return List.of();
+            var roads=new ArrayList<Route>();
+            for (Hub b:settlementsNear(home))
+                if (linked(home,b) && corridorsMeet(ruin.center(),home.center(),home.center(),b.center())) roads.addAll(built(home,b));
+            var legs=timed("FORGOTTEN",ruin,home,()->planner.forgotten(ruin,home,roads));
+            int rows=0;
+            for (Route r:legs) rows+=r.length();
+            return rows<FORGOTTEN_ROWS?List.of():legs;
+        });
+    }
+
+    // Whether the areas two links may wander over overlap at all.
+    private static boolean corridorsMeet(Point a,Point b,Point c,Point d) {
+        int m=RouteSearch.wander(Math.sqrt(Places.distance2(a,b)))+RouteSearch.wander(Math.sqrt(Places.distance2(c,d)));
+        return Math.max(a.x(),b.x())+m>=Math.min(c.x(),d.x()) && Math.min(a.x(),b.x())-m<=Math.max(c.x(),d.x())
+                && Math.max(a.z(),b.z())+m>=Math.min(c.z(),d.z()) && Math.min(a.z(),b.z())-m<=Math.max(c.z(),d.z());
+    }
+
+    private static List<Route> timed(String what,Hub a,Hub b,Supplier<List<Route>> plan) {
+        long started=System.nanoTime();
+        RoutePlanner.REFUSAL.set("layout");
+        List<Route> legs;
+        try { legs=plan.get(); }
+        catch (CancellationException e) { throw e; }
+        catch (RuntimeException | LinkageError e) {
+            RoadLog.failed("The road from "+a.center().x()+", "+a.center().z()+" to "+b.center().x()+", "+b.center().z(),e);
+            legs=List.of();
+        }
+        if (TIMING) System.out.println(what+" "+a.center().x()+","+a.center().z()+" "+b.center().x()+","+b.center().z()
+                +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+RoutePlanner.REFUSAL.get():""));
+        return legs;
     }
 }

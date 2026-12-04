@@ -71,7 +71,14 @@ final class RoutePlanner {
         if (line==null) return null;
         line=RouteLine.pull(line,land);
         line=RouteLine.meander(line,salt,land);
-        line=RouteLine.round(line);
+        return lay(RouteLine.round(line),b,width,heightA,heightB,land,ground);
+    }
+
+    /**
+     * Lays a drawn line from {@code a} to {@code b} as legs: off the shore, square across rivers, ended on a trunk road
+     * it meets, graded, and judged. Null where the result is no road anyone would build.
+     */
+    static List<Plan> lay(List<Point> line,Point b,int width,int heightA,int heightB,SearchGround land,Ground ground) {
         List<Point> chain=RouteCrossings.straightenCrossings(RouteCrossings.keepAshore(RouteLine.raster(line),land),land);
         // A side road ends where it first reaches the trunk road it was heading for, rather than running beside it to
         // the crossroads. Near the crossroads itself the roads meet anyway.
