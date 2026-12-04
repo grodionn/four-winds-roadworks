@@ -335,7 +335,8 @@ final class RoadsideFurniture {
     // Keep clear of every carriageway, its sign and the next route's verge.
     boolean crowded(Route owner,Point p) {
         for (Route route:routes)
-            if (route.mayReach(p,8) && terrain.onRoad(route,p,route==owner?0:2)) return true;
+            if (route.mayReach(p,8) && (terrain.onRoad(route,p,route==owner?0:2) || terrain.finish.ditchedAt(route,p)))
+                return true;  // an imperial ditch (styles on only) can reach the first verge column on a diagonal
         return false;
     }
 
