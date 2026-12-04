@@ -75,7 +75,7 @@ record RoadCell(Point p,Route route,int t,int offset,int width,boolean edgeTile,
             else if (next < y && prev >= y) rise = -1;
             // Let the outer wheel track and grass meet the downhill verge at its own level. Paving stays level.
             if (!bridge && !arcade && prev==y && next==y && selected.width()>=4 && bestDepth==0
-                    && survey.quality(t)<PAVED*FADE
+                    && terrain.finish.quality(selected,t)<PAVED*FADE
                     && ground.y()==y-1 && !ground.water() && RoadBlocks.softVerge(ground.state())) y--;
         }
         int width=bridge && !span.timber() ? 5 : bridge || arcade ? selected.width() : survey.width(t);

@@ -32,7 +32,9 @@ public final class RoadClearance {
     void record(WorldGenRegion level, BlockPos floor,int headroom,boolean rim) {
         var deck=level.getBlockState(floor);
         var above=level.getBlockState(floor.above());
-        int upper=rim || above.getBlock() instanceof StairBlock ? index(above)+1 : 0;
+        // A styled road keeps the snow, moss or plants it laid on its own tiles (RoadSurface).
+        boolean cover=!above.isAir() && RoadSurface.isCover(above) && RoadConfig.styles();
+        int upper=rim || above.getBlock() instanceof StairBlock || cover ? index(above)+1 : 0;
         int pos=key(level,floor);
         lanes.add(headroom>0?~pos:pos); lanes.add(index(deck)); lanes.add(upper);
         headrooms.add((byte)(headroom>0?headroom:6));

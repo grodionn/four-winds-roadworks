@@ -17,11 +17,13 @@ final class RoadPaving {
     /** Lays one tile. Returns false where the natural ground is left as it was. */
     static boolean build(RoadTerrain terrain,RoadCell c) {
         long seed=terrain.level.getSeed();
+        // With road styles on, the surface follows the road's style, importance and area (RoadSurface).
+        var look=terrain.finish.styled && !c.raised()?new RoadSurface(terrain,c):null;
         int clearance=c.headroom();
         boolean track=c.route().width()<5 && !c.raised() && clearance==0 && !c.ground().water();
         int level=c.raised()?DRESSED_STONE:terrain.finish.level(c.route(),c.t(),c.offset());
         boolean worn=track && level<=TRODDEN;
-        Tread tread=worn?track(seed,c.route(),c.t(),c.offset(),c.edgeTile()?0:1):null;
+        Tread tread=!worn?null:look!=null?look.tread(c.edgeTile()?0:1):track(seed,c.route(),c.t(),c.offset(),c.edgeTile()?0:1);
         // Keep the plants, roots and original cross-slope on an unworn verge. A shoulder on the
         // downhill side of a rock shelf does not need a column of imported stone under it.
         int fill=c.y()-c.ground().y();
@@ -32,6 +34,7 @@ final class RoadPaving {
             if (fill>=2 && fill<=4 && grassy) terrain.blendShoulder(c.p(),c.ground(),c.y()-1);
             return false;
         }
+        boolean snowed=look!=null && look.snowed();
         if (!terrain.clear(c.p(),c.y(),c.ground().y(),clearance)) return false;
         if (clearance>0) {
             terrain.bed(c.p(),c.y(),c.t());
@@ -48,10 +51,12 @@ final class RoadPaving {
                     && nativeFloor.isFaceSturdy(terrain.level,floor,Direction.UP)) return true;
         }
         Block footing = c.ground().state().is(BlockTags.SAND) ? Blocks.SANDSTONE : Blocks.COBBLESTONE;
+        if (look!=null) footing=look.footing(footing);
         if (fill>=5 && terrain.crossesAboveStreet(c.p(),c.ground().y(),c.y())) {
             // The village street passes under the embankment. Keep its right of way open.
             terrain.put(c.p(),c.y()-1,Blocks.STONE_BRICKS);
         } else terrain.foundation(c.p(),c.ground(),c.y(),footing,track || bank);
+        if (look!=null) return look.pave(level,track,worn,tread,footing,snowed);
         long salt=salt(seed,c.route());
         int patch=field(salt,c.t(),c.offset(),13,4);
         double drift=(field(salt+51,c.t(),0,21,4)-50)/110.0;
