@@ -170,8 +170,10 @@ final class BridgeDress {
         var board=planks(palette).defaultBlockState();
         int roof=roofAt(o);
         if (wall) {
-            // A window is a gap at eye height, in runs of a few blocks, never in a portal frame.
-            boolean window=!portal && t!=coverFrom+1 && t!=coverTo-1 && blotch(salt+(o<0?11:13),t,0)>40;
+            // A window is a gap at eye height, never in a portal frame.
+            // A stud every fourth row splits the openings into windows of up to three blocks.
+            boolean window=!portal && t!=coverFrom+1 && t!=coverTo-1 && Math.floorMod(t-coverFrom,4)!=0
+                    && blotch(salt+(o<0?11:13),t,0)>40;
             for (int h=1;h<=4;h++) if (h!=2 || !window) set(terrain,c.p(),y+h,board,palette);
         } else if (portal) {
             for (int h=y+5;h<roof;h++) set(terrain,c.p(),h,board,palette);
@@ -391,15 +393,14 @@ final class BridgeDress {
     }
 
     /**
-     * A plank hut on log corner posts, its doorway toward the road, a window in the back and a gable roof along the
-     * road; a lantern hangs inside. It stands on its own floor laid at the ground, with a stone footing where the
-     * ground dips.
+     * A plank hut, its doorway toward the road, a window in the back and a gable roof along the road; a lantern hangs
+     * inside. It stands on its own floor laid at the ground, with a stone footing where the ground dips. It has no
+     * logs: felling a tree beside it, here or from the next chunk, follows logs and would take a log post with it.
      */
     private boolean buildBooth(RoadTerrain terrain,Route route,Booth booth,RoadMaterials palette) {
         boolean ew=route.eastWest(),placed=false;
         int f=booth.floor(),s=booth.side();
         var board=planks(palette).defaultBlockState();
-        var post=RoadBlocks.timber(Direction.Axis.Y);
         for (int a=0;a<BOOTH_ROWS;a++) for (int b=0;b<BOOTH_DEPTH;b++) {
             Point p=boothPoint(route,booth,a,b);
             if (!terrain.owns(p)) continue;
@@ -422,7 +423,7 @@ final class BridgeDress {
             boolean door=b==0 && a==1, inside=a==1 && b==1;
             for (int h=1;h<=3;h++) {
                 BlockState state=null;
-                if (corner) state=post;
+                if (corner) state=board;
                 else if (door) state=h==3?board:null;
                 else if (!inside) {
                     // A window in the back wall and in one gable end.
