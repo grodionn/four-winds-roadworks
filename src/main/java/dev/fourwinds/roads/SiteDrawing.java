@@ -75,6 +75,11 @@ final class SiteDrawing {
         Part(int u,int v,int h,Piece piece) { this(u,v,h,piece,Facing.NONE); }
         /** True for a part placed on the natural ground of its own column rather than at the site's level. */
         boolean yard() { return piece==Piece.PATH || piece==Piece.YARD_FENCE || piece==Piece.FLOWER || piece==Piece.DOORSTEP || piece==Piece.LEAD; }
+        /**
+         * True for a part that lies flat on the ground: a path, its lead to the road or a flower. Only these may lie in
+         * the next chunk, so a chunk never builds a step or a rail for a building its neighbour had to skip.
+         */
+        boolean loose() { return piece==Piece.PATH || piece==Piece.FLOWER || piece==Piece.LEAD; }
     }
 
     /** Pieces that take fire or burn. An open flame may not stand next to any of them. */

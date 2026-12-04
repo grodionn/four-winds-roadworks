@@ -397,7 +397,7 @@ final class RoadFinish {
                 if (!route.contains(t+d) || Math.abs(survey.center(t+d)+ditchOffset(t+d,side)-here)>1) return false;
             }
             for (int d=-8;d<=8;d++) if (survey.raised(t+d) || survey.surveyedWet(t+d)) return false;
-            for (int station:RoadsideStop.stations(seed,route,t)) if (Math.abs(t-station)<=16) return false;
+            for (int station:RoadsideStop.stations(seed,terrain.network.tfc,route,t)) if (Math.abs(t-station)<=16) return false;
             int grade=survey.grade(t),edge=terrain.finish.laneEdge(route,t,side);
             // At grade: the carriageway's edge, the verge and the ditch lie at the road's level, the field beyond at it
             // or a block above.

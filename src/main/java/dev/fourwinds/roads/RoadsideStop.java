@@ -37,7 +37,7 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
             for (int candidate:new int[]{t,crossroads(terrain.level.getSeed(),road,true),crossroads(terrain.level.getSeed(),road,false)}) {
                 if ((mid>>4)!=(candidate>>4) || !road.contains(candidate)) continue;
                 if (candidate==t && road.fromStop(t)<=40) continue;
-                if (RoadConfig.styles() && nearInn(terrain.level.getSeed(),road,candidate)) continue;
+                if (RoadConfig.styles() && nearInn(terrain.level.getSeed(),terrain.network.tfc,road,candidate)) continue;
                 var site=survey(terrain,road,candidate,Math.floorDiv(candidate,2*SPACING));
                 if (site!=null && terrain.owns(site.front) && site.suitable(terrain,routes)) return site.styled(terrain,road,candidate);
             }
@@ -57,10 +57,10 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
      * clear of each. With the road styles on this adds the rows of the inns, shrines, pass cairns and outpost warnings
      * of {@link RoadSites}.
      */
-    static int[] stations(long seed,Route road,int t) {
+    static int[] stations(long seed,boolean tfc,Route road,int t) {
         int[] stops=stopStations(seed,road,t);
         if (!RoadConfig.styles()) return stops;
-        int[] sites=RoadSites.reserved(seed,road);
+        int[] sites=RoadSites.reserved(seed,tfc,road);
         if (sites.length==0) return stops;
         int[] all=java.util.Arrays.copyOf(stops,stops.length+sites.length);
         System.arraycopy(sites,0,all,stops.length,sites.length);
@@ -74,8 +74,10 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
                 crossroads(seed,road,true),crossroads(seed,road,false)};
     }
 
-    // An inn may stand somewhere in this stretch; a shelter or steps here would crowd it.
-    private static boolean nearInn(long seed,Route road,int t) {
+    // An inn may stand somewhere in this stretch; a shelter or steps here would crowd it. Inns can be switched off,
+    // and TerraFirmaCraft worlds have none.
+    private static boolean nearInn(long seed,boolean tfc,Route road,int t) {
+        if (tfc || !RoadConfig.INNS.get()) return false;
         var chain=road.chain();
         int[] inn=RoadSites.innWindow(seed,chain);
         int i=chain.index(road);

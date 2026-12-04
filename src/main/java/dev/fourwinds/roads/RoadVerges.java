@@ -144,8 +144,12 @@ final class RoadVerges {
         var above=level.getBlockState(top.above());
         if (!above.isAir() && (above.hasBlockEntity() || above.is(BlockTags.LOGS) || above.is(BlockTags.LEAVES)
                 || !RoadBlocks.canClear(above))) return null;
+        // Water beside it: read in this chunk only. A neighbour may or may not have decorated yet (a spring, a
+        // waterlogged block), so a column there counts by the plan alone, which already keeps ditches off wet rows.
         for (var face:Direction.Plane.HORIZONTAL) {
-            for (int dy=-1;dy<=1;dy++) if (!level.getFluidState(top.relative(face).above(dy)).isEmpty()) return null;
+            var beside=top.relative(face);
+            if (!terrain.owns(new Point(beside.getX(),beside.getZ()))) continue;
+            for (int dy=-1;dy<=1;dy++) if (!level.getFluidState(beside.above(dy)).isEmpty()) return null;
         }
         // The banks of the ditch: the verge on one side and the field on the other stand firm at the road's level. A
         // bank that is part of the ditch itself (where the ditch steps sideways) is planned, not read, and a bank in

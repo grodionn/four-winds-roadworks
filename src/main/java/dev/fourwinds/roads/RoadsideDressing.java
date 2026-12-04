@@ -95,7 +95,7 @@ final class RoadsideDressing {
     }
 
     private boolean nearStation(Route route,int t,int rows) {
-        for (int station:RoadsideStop.stations(seed,route,t)) if (Math.abs(t-station)<=rows) return true;
+        for (int station:RoadsideStop.stations(seed,terrain.network.tfc,route,t)) if (Math.abs(t-station)<=rows) return true;
         return false;
     }
 

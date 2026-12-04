@@ -320,7 +320,7 @@ final class RoadsideFurniture {
         for (int d=-4;d<=4;d++) if (lane.raised(t+d)) return false;
         // Leave room for the signposts, the gate and the crossroads at either end, and for a wayside stop.
         if (route.fromStop(t)<=24) return false;
-        for (int station:RoadsideStop.stations(seed,route,t)) if (Math.abs(t-station)<=12) return false;
+        for (int station:RoadsideStop.stations(seed,terrain.network.tfc,route,t)) if (Math.abs(t-station)<=12) return false;
         return true;
     }
 

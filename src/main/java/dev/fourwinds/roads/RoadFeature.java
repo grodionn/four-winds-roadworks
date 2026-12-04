@@ -62,7 +62,9 @@ final class RoadFeature {
             if (!RoadPaving.build(terrain,cell) || signs.stream().anyMatch(sign->sign.p().equals(cell.p()))) continue;
             // Under a village gate the beam and its braces stay when the road is tidied before lighting.
             int room=roadside.gateway(cell.p())?3:cell.headroom();
-            terrain.clearance.record(level,new BlockPos(cell.p().x(),cell.y(),cell.p().z()),room,cell.parapet());
+            var floor=new BlockPos(cell.p().x(),cell.y(),cell.p().z());
+            terrain.clearance.record(level,floor,room,cell.parapet());
+            terrain.clearance.tread(level,floor);
         }
         holdBackLava(terrain,cells);
         for (var sign:signs) sign.clearSpace(terrain,routes);
@@ -72,7 +74,7 @@ final class RoadFeature {
         var stop=RoadsideStop.find(terrain,routes);
         RoadSites.plan(terrain,routes);
         terrain.clearance.save(level,stop);
-        RoadPace.record(level);
+        RoadPace.record(level,terrain.clearance.treads());
         status.putBoolean("roadsPlaced",true);
         return furnished || stop!=null || !cells.isEmpty() || !signs.isEmpty() || !shoulders.isEmpty();
     }

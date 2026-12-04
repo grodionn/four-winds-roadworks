@@ -24,6 +24,8 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 public final class RoadClearance {
     private final ArrayList<BlockState> states=new ArrayList<>();
     private final IntArrayList lanes=new IntArrayList();
+    // The floors of the road tiles among the lanes, for the speed bonus: not the ground cleared round a signpost.
+    private final IntArrayList treads=new IntArrayList();
     private final IntArrayList trails=new IntArrayList();
     private final IntArrayList soilFinishes=new IntArrayList();
     private final IntArrayList signArms=new IntArrayList();
@@ -40,6 +42,12 @@ public final class RoadClearance {
         lanes.add(headroom>0?~pos:pos); lanes.add(index(deck)); lanes.add(upper);
         headrooms.add((byte)(headroom>0?headroom:6));
     }
+
+    /** Marks a floor just recorded as a road tile someone may walk on ({@link RoadPace#record}). */
+    void tread(WorldGenRegion level,BlockPos floor) { treads.add(key(level,floor)); }
+
+    /** The floors marked with {@link #tread}, packed as in the lanes, in the order they were laid. */
+    int[] treads() { return treads.toIntArray(); }
 
     private int index(BlockState state) {
         int i=states.indexOf(state);

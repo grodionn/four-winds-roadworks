@@ -176,23 +176,17 @@ public final class RoadPace {
     private static final String FLOORS="floors";
 
     /**
-     * Keeps the floors of the road tiles just laid in the chunk being decorated. Called by {@link RoadFeature} right
-     * after {@link RoadClearance#save}, whose record holds them: its {@code lanes} are rows of three, the floor packed
-     * as height above the bottom of the world, z and x (inverted when the tile keeps a headroom), then two palette
-     * indices. Reads only; no block is touched.
+     * Keeps the floors of the road tiles just laid in the chunk being decorated. Called by {@link RoadFeature} after
+     * {@link RoadClearance#save}, with the floors the clearance marked as road ({@link RoadClearance#tread}), packed
+     * as height above the bottom of the world, z and x. The ground cleared round a signpost is not among them. Reads
+     * only; no block is touched.
      */
-    static void record(WorldGenRegion level) {
+    static void record(WorldGenRegion level,int[] treads) {
+        if (treads.length==0) return;
         var c=level.getCenter();
         ChunkAccess chunk=level.getChunk(RoadGame.chunkX(c),RoadGame.chunkZ(c));
-        if (!RoadData.PENDING.has(chunk)) return;
-        int[] lanes=RoadGame.intsOf(RoadData.PENDING.get(chunk),"lanes");
-        int[] floors=new int[lanes.length/3];
-        int n=0;
-        for (int i=0;i+2<lanes.length;i+=3) {
-            int key=lanes[i];
-            floors[n++]=key<0?~key:key;
-        }
-        if (n==0) return;
+        int[] floors=treads.clone();
+        int n=floors.length;
         Arrays.sort(floors,0,n);
         int kept=1;
         for (int i=1;i<n;i++) if (floors[i]!=floors[kept-1]) floors[kept++]=floors[i];

@@ -154,21 +154,22 @@ final class RoadSites {
     /**
      * Rows of a leg near which a site may stand, for {@link RoadsideStop#stations}: fences, walls and milestones stay
      * twelve rows clear of each. Worked out from the seed and the route plan alone, so they are the same in every chunk;
-     * an inn's whole search window is covered, whether or not the inn is built.
+     * an inn's whole search window is covered, whether or not the inn is built. A kind of site that is switched off,
+     * or that a TerraFirmaCraft world never gets, reserves nothing.
      */
-    static int[] reserved(long seed,Route leg) {
+    static int[] reserved(long seed,boolean tfc,Route leg) {
         if (!RoadConfig.styles()) return new int[0];
         var road=leg.chain();
         int i=road.index(leg);
         if (i<0) return new int[0];
         var rows=new ArrayList<Integer>();
         // Each row keeps twelve rows either side clear; the inn's candidates and their yards reach INN_REACH.
-        int[] inn=innWindow(seed,road);
+        int[] inn=tfc || !RoadConfig.INNS.get()?null:innWindow(seed,road);
         if (inn!=null) for (int d=-INN_REACH+12;d<INN_REACH;d+=20) addRow(rows,road,i,inn[0]+Math.min(d,INN_REACH-12));
-        int shrine=shrineCentre(seed,road);
+        int shrine=RoadConfig.SHRINES.get()?shrineCentre(seed,road):-1;
         if (shrine>=0) { addRow(rows,road,i,shrine-8); addRow(rows,road,i,shrine+8); }
-        for (int pass:passes(road)) { addRow(rows,road,i,pass-8); addRow(rows,road,i,pass+8); }
-        int warning=warningCentre(seed,road);
+        if (RoadConfig.PASS_CAIRNS.get()) for (int pass:passes(road)) { addRow(rows,road,i,pass-8); addRow(rows,road,i,pass+8); }
+        int warning=RoadConfig.OUTPOST_WARNINGS.get()?warningCentre(seed,road):-1;
         if (warning>=0) { addRow(rows,road,i,warning-6); addRow(rows,road,i,warning+6); }
         int[] out=new int[rows.size()];
         for (int k=0;k<out.length;k++) out[k]=rows.get(k);
@@ -404,10 +405,12 @@ final class RoadSites {
         for (var part:parts) if (part.piece()!=Piece.LEAD) columns.merge(Column.key(part.u(),part.v()),part.yard(),(a,b)->a && b);
         int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
         Point first=null;
-        // The building stands in one chunk; its yard may reach into the next.
-        for (var column:columns.entrySet()) {
-            Point p=site.point((int)(column.getKey()>>32),(int)(long)column.getKey());
-            if (column.getValue()) continue;
+        // The building, its doorstep and its hitching rail stand in one chunk; only the path, its lead and flowers may
+        // reach into the next. The building's chunk can still skip it when the real blocks do not allow it, and a
+        // neighbour that cannot know that must not leave a step or a rail standing in a field.
+        for (var part:parts) {
+            if (part.loose()) continue;
+            Point p=site.point(part.u(),part.v());
             if (first==null) first=p;
             if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return SiteDump.no("chunk");
         }
