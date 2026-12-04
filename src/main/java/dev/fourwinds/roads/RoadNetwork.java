@@ -413,9 +413,10 @@ final class RoadNetwork {
         return hit;
     }
 
+    // Within 48 blocks of a crossroads the roads meet anyway, as a side road heading for it does (RoutePlanner.lay).
     private static boolean meeting(Route.Terminal end,Point p) {
         int reach=switch (end.kind()) {
-            case WAYPOINT -> 32;
+            case WAYPOINT -> 48;
             case VILLAGE, PIXIES -> 24;
             case TEE -> 12;
             default -> -1;
