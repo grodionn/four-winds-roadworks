@@ -49,6 +49,13 @@ final class GroundSurvey {
     }
 
     /**
+     * The highest block that stops movement at one column, from the generator alone: the bed under standing water.
+     * A single column is costly, so this is only for the few columns of a crossing that may be a ford. A generator
+     * that gives one height for every heightmap (TerraFirmaCraft) answers the surface, so its water seems dry.
+     */
+    int bed(int x,int z) { return RoadGame.baseHeight(world.get(),x,z,Heightmap.Types.OCEAN_FLOOR_WG)-1; }
+
+    /**
      * The lie of the land, packed like {@link #surface}: the top of the generator's final density at one column,
      * with anything below sea level counted as water. It misses only lakes held up by aquifers.
      */

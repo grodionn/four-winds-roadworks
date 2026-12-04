@@ -10,13 +10,18 @@ final class BridgeSurvey {
     private static final int DRY=Integer.MIN_VALUE, APPROACH=48, LANDING=10, MAX_RIVER_WIDTH=112;
     private static final int GULLY_DEPTH=6, WIDEST_GULLY=20;
     private static final int TURN=24;
-    record Span(int y,int center,boolean timber,BridgeBay bay,RoadMaterials palette) {}
-    private record Crossing(BridgeAlignment deck,BridgeBay seats,int y,boolean timber,boolean singleArch,RoadMaterials palette) {
+    /** One row of a crossing. {@code dress} is how the builders dressed it when road styles are on, else null. */
+    record Span(int y,int center,boolean timber,BridgeBay bay,RoadMaterials palette,BridgeDress dress) {
+        Span(int y,int center,boolean timber,BridgeBay bay,RoadMaterials palette) { this(y,center,timber,bay,palette,null); }
+    }
+    private record Crossing(BridgeAlignment deck,BridgeBay seats,int y,boolean timber,boolean singleArch,RoadMaterials palette,
+                            BridgeDress dress) {
         Span row(int t) {
+            if (dress!=null && !dress.carries(t)) return null;
             BridgeBay bay=null;
             if (seats!=null && t>=seats.left() && t<=seats.right())
                 bay=singleArch?seats:BridgeBay.at(t,seats.left(),seats.right(),true,timber,0);
-            return new Span(y,deck.center(t),timber,bay,palette);
+            return new Span(y,deck.center(t),timber,bay,palette,dress);
         }
     }
     private final RoadNetwork world;
@@ -165,7 +170,123 @@ final class BridgeSurvey {
         String stone=!world.tfc?"andesite":quarry(seat);
         boolean singleArch=!timber && y-waterY>=8 && deck.right()-deck.left()<=30;
         BridgeBay seats=timber?deck.timberBanks(route.width(),y,this::original):new BridgeBay(deck.left(),deck.right());
-        return new Crossing(deck,seats,y,timber,singleArch,stone(stone));
+        var crossing=new Crossing(deck,seats,y,timber,singleArch,stone(stone),null);
+        if (!RoadConfig.styles() && !BridgeDress.dumping()) return crossing;
+        var styled=restyle(crossing,left,right,waterY,junction,bankGrade);
+        return RoadConfig.styles()?styled:crossing;
+    }
+
+    // ---- the builders' choice (road styles) ------------------------------------------------------------------
+
+    // A ford: water this many rows wide at most, a creek or a broad shallow reach, one block deep, between banks the
+    // road comes down to without a cutting deeper than FORD_CUT. A trestle: a deck this high over a stream this narrow, in a ravine this long. A
+    // covered bridge: no higher than this over the water, no longer than these, and roofed over at least COVER_MIN rows.
+    private static final int FORD_WIDTH=20, FORD_REACH=10, FORD_CUT=2;
+    private static final int TRESTLE_HEIGHT=6, TRESTLE_STREAM=8, TRESTLE_LENGTH=28;
+    private static final int COVER_HEIGHT=9, COVER_TIMBER=20, COVER_STONE=32, COVER_MIN=6;
+    private static final int BOOTH_LENGTH=24;
+
+    /**
+     * The crossing as the builders of this road would make it: a ford or a trestle on a lesser road, a covered bridge in
+     * snowy country or deep forest, and a keeper's booth by a long bridge on a main road. The deck's line and seats stay
+     * as surveyed; a ford keeps only the water rows and lies at the water surface. Null dress: built as in 0.3.
+     */
+    private Crossing restyle(Crossing plain,int left,int right,int waterY,int junction,int bankGrade) {
+        var look=RouteCharacter.of(world,route);
+        var deck=plain.deck();
+        int mid=Math.floorDiv(deck.left()+deck.right(),2),length=deck.right()-deck.left(),stream=right-left-1;
+        var style=look.style(mid);
+        var importance=look.importance();
+        boolean lesser=importance==RouteImportance.ORDINARY || importance==RouteImportance.MINOR;
+        boolean clear=junction<left-LANDING || junction>right+LANDING;
+        long salt=world.seed^(route.route()*0x9e3779b97f4a7c15L)^(mid*0xc2b2ae3d27d4eb4fL)^0x5b1d6e0fL;
+        var wood=look.region(mid).timber();
+        Crossing chosen=plain;
+        String why="";
+        int depth=lesser && clear && style!=RoadStyle.SNOWY && stream<=FORD_WIDTH && bankGrade<=waterY+3?fordDepth(deck,left,right,waterY):-1;
+        if (depth==1) {
+            chosen=new Crossing(deck,new BridgeBay(left+1,right-1),waterY,true,false,plain.palette(),
+                    BridgeDress.ford(left+1,right-1,waterY,salt));
+        } else if (lesser && !plain.timber() && plain.y()-waterY>=TRESTLE_HEIGHT && stream<=TRESTLE_STREAM && length<=TRESTLE_LENGTH) {
+            var seats=deck.timberBanks(route.width(),plain.y(),this::original);
+            if (seats!=null) chosen=new Crossing(deck,seats,plain.y(),true,false,plain.palette(),
+                    BridgeDress.trestle(deck.left(),deck.right(),plain.y(),deck.line().skew()==0,wood,salt));
+            else why="no trestle seats";
+        } else if ((style==RoadStyle.SNOWY || style==RoadStyle.DEEP_FOREST) && look.style(deck.left())==style
+                && look.style(deck.right())==style && plain.seats()!=null) {
+            int width=plain.timber()?route.width():5;
+            int[] run=coverRun(deck,plain.seats(),plain.y(),width,mid);
+            if (route.width()<4) why="track too narrow to cover";
+            else if (deck.line().skew()!=0) why="skewed deck";
+            else if (!clear) why="junction";
+            else if (plain.y()-waterY>COVER_HEIGHT) why="too high to cover";
+            else if (length>(plain.timber()?COVER_TIMBER:COVER_STONE)) why="too long to cover";
+            else if (run==null) why="banks in the way of a roof";
+            else chosen=new Crossing(deck,plain.seats(),plain.y(),plain.timber(),plain.singleArch(),plain.palette(),
+                    BridgeDress.covered(deck.left(),deck.right(),plain.y(),run[0],run[1],deck.center(mid),width,
+                            wood==RegionCharacter.Wood.BIRCH?RegionCharacter.Wood.SPRUCE:wood,false,salt));
+        }
+        if (importance==RouteImportance.MAIN && length>=BOOTH_LENGTH && chosen.dress()==null)
+            chosen=new Crossing(deck,plain.seats(),plain.y(),plain.timber(),plain.singleArch(),plain.palette(),
+                    BridgeDress.classic(deck.left(),deck.right(),plain.y(),salt));
+        else if (importance==RouteImportance.MAIN && length>=BOOTH_LENGTH && chosen.dress().kind==BridgeDress.Kind.COVERED)
+            chosen=new Crossing(deck,chosen.seats(),chosen.y(),chosen.timber(),chosen.singleArch(),chosen.palette(),chosen.dress().withBooth());
+        if (BridgeDress.dumping()) {
+            Point a=route.point(deck.left(),deck.center(deck.left())-route.center(deck.left()));
+            Point b=route.point(deck.right(),deck.center(deck.right())-route.center(deck.right()));
+            var d=chosen.dress();
+            BridgeDress.dump(route.route()+":"+deck.left()+":"+deck.right(),"bridge route="+route.route()+" "+route.tier()+" "+importance
+                    +" style="+style+" kind="+(d==null?(plain.timber()?"TIMBER":"STONE"):d.kind+(d.kind==BridgeDress.Kind.CLASSIC?(plain.timber()?"-TIMBER":"-STONE"):""))
+                    +(d!=null && d.booth?"+booth":"")+" from="+a.x()+","+a.z()+" to="+b.x()+","+b.z()+" length="+length+" stream="+stream
+                    +" water="+waterY+" deck="+plain.y()+" banks="+bankGrade+" depth="+(depth<0?fordDepth(deck,left,right,waterY):depth)
+                    +" skew="+deck.line().skew()+" singleArch="+plain.singleArch()+" junction="+(clear?"clear":"near")
+                    +(d!=null && d.kind==BridgeDress.Kind.COVERED?" cover="+d.coverFrom+".."+d.coverTo:"")+(why.isEmpty()?"":" note="+why.replace(' ','_')));
+        }
+        return chosen;
+    }
+
+    /**
+     * How deep the stream is across the deck's line: the deepest water over the bed at the centre and the two edges, or
+     * 0 where it cannot be told, or -1 where the water is not one surface between low banks the road can come down to.
+     */
+    private int fordDepth(BridgeAlignment deck,int left,int right,int waterY) {
+        if (world.tfc) return 0;
+        for (int side:new int[]{-1,1}) for (int d=0;d<=FORD_REACH;d++) {
+            int t=side<0?left-d:right+d;
+            if (!route.contains(t)) continue;
+            int ground=original(t,route.center(t));
+            if (!Column.wet(ground) && Column.top(ground)>waterY+BridgeAlignment.availableRise(d+1)+FORD_CUT) return -1;
+        }
+        int deepest=0;
+        for (int t=left+1;t<right;t++) for (int off=-1;off<=1;off++) {
+            if (off!=0 && (t-left)%2!=0) continue;
+            int c=deck.center(t)+off;
+            int top=original(t,c);
+            if (!Column.wet(top)) { if (Column.top(top)>waterY+1) return -1; continue; }
+            if (Column.top(top)!=waterY) return -1;
+            Point p=route.eastWest()?new Point(t,c):new Point(c,t);
+            deepest=Math.max(deepest,waterY-world.ground.bed(p.x(),p.z()));
+            if (deepest>1) return deepest;
+        }
+        return deepest;
+    }
+
+    /**
+     * The rows a roof can cover, around the middle of the deck: every column from eave to eave stands over ground or
+     * water no higher than the deck, so neither walls nor eaves meet a bank. Null when fewer than COVER_MIN rows qualify.
+     */
+    private int[] coverRun(BridgeAlignment deck,BridgeBay seats,int y,int width,int mid) {
+        int lo=mid,hi=mid;
+        if (!roofClear(deck,mid,y,width)) return null;
+        while (lo-1>=Math.max(deck.left(),seats.left()) && roofClear(deck,lo-1,y,width)) lo--;
+        while (hi+1<=Math.min(deck.right(),seats.right()) && roofClear(deck,hi+1,y,width)) hi++;
+        return hi-lo+1>=COVER_MIN?new int[]{lo,hi}:null;
+    }
+
+    private boolean roofClear(BridgeAlignment deck,int t,int y,int width) {
+        for (int off=RoadLayout.edge(width,-1)-1;off<=RoadLayout.edge(width,1)+1;off++)
+            if (Column.top(original(t,deck.center(t)+off))>y) return false;
+        return true;
     }
 
     // Two nearby rivers share a dry point on the original road so their approaches always meet.
