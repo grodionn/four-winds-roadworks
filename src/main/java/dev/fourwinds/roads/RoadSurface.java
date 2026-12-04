@@ -345,7 +345,7 @@ final class RoadSurface {
         boolean line=straight(c.route(),t) && (offset==leftRut || offset==leftRut+2);
         int v=blotch(salt+307,t,offset)+(firm-50)*3/4+(level>=GRAVELLED?10:0)+(line?22:c.edgeTile()?-30:0);
         if (bareRock) v+=30;
-        paving=v>94?smooth:v>60?stone:sand;
+        paving=v>100?smooth:v>60?stone:sand;
     }
 
     // A winter road: packed snow from verge to verge, with the odd patch of gravel or frozen earth showing through.

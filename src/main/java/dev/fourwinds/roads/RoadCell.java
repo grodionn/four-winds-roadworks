@@ -21,7 +21,7 @@ record RoadCell(Point p,Route route,int t,int offset,int width,boolean edgeTile,
         BridgeSurvey.Span span=null;
         int bestDepth=Integer.MIN_VALUE, hits = 0, selectedOffset = 0;
         boolean arcade=false;
-        int bestStructure=-1;
+        int bestStructure=-1, bestRank=-1;
         for (Route route:routes) {
             int t=route.along(p);
             if (!route.contains(t) || !route.mayReach(p,4)) continue;
@@ -44,8 +44,11 @@ record RoadCell(Point p,Route route,int t,int offset,int width,boolean edgeTile,
             hits++;
             // A side lane can open the parapet, but the main deck continues through the turning.
             int structure=crossing!=null?(crossing.timber()?2:3):elevated?1:0;
-            if (structure>bestStructure || structure==bestStructure && remaining>bestDepth) {
-                bestStructure=structure; bestDepth=remaining; selected=route; selectedOffset=off; span=crossing; arcade=elevated;
+            // With road styles on, an imperial highway keeps every tile it covers, so a lane running along it does not
+            // break its paving.
+            int rank=terrain.finish.styled && terrain.finish.rows(route).imperial?1:0;
+            if (structure>bestStructure || structure==bestStructure && (rank>bestRank || rank==bestRank && remaining>bestDepth)) {
+                bestStructure=structure; bestRank=rank; bestDepth=remaining; selected=route; selectedOffset=off; span=crossing; arcade=elevated;
             }
         }
         if (selected == null) return null;

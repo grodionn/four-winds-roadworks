@@ -147,11 +147,14 @@ final class RoadVerges {
         for (var face:Direction.Plane.HORIZONTAL) {
             for (int dy=-1;dy<=1;dy++) if (!level.getFluidState(top.relative(face).above(dy)).isEmpty()) return null;
         }
-        // The banks of the ditch: the verge on one side and the field on the other stand firm at the road's level.
+        // The banks of the ditch: the verge on one side and the field on the other stand firm at the road's level. A
+        // bank that is part of the ditch itself (where the ditch steps sideways) is planned, not read, and a bank in
+        // another chunk was checked by the plan alone, since that chunk may already have dug its own part.
         var across=RoadBlocks.direction(!route.eastWest(),1);
         for (int s=-1;s<=1;s+=2) {
             var bank=top.relative(across,s);
-            if (!terrain.reachable(bank) || level.getBlockState(bank).isAir() || !level.getFluidState(bank).isEmpty()) return null;
+            if (rows.ditched(t,offset+s) || !terrain.owns(new Point(bank.getX(),bank.getZ()))) continue;
+            if (level.getBlockState(bank).isAir() || !level.getFluidState(bank).isEmpty()) return null;
         }
         if (terrain.protectedAt(p,ground.y()-2,ground.y()+2,false)) return null;
         boolean coarse=blotch(terrain.level.getSeed()^(route.route()*0x9e3779b97f4a7c15L)^(side>0?6271L:8191L),t,0)>68;
