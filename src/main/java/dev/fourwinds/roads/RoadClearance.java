@@ -28,6 +28,7 @@ public final class RoadClearance {
     private final IntArrayList soilFinishes=new IntArrayList();
     private final IntArrayList signArms=new IntArrayList();
     private final ByteArrayList headrooms=new ByteArrayList();
+    private final ListTag sites=new ListTag();
 
     void record(WorldGenRegion level, BlockPos floor,int headroom,boolean rim) {
         var deck=level.getBlockState(floor);
@@ -58,6 +59,8 @@ public final class RoadClearance {
     }
 
     void signSpace(WorldGenRegion level,BlockPos board) { signArms.add(key(level,board)); }
+    /** A roadside site this chunk builds before it is lit; see {@link RoadSites#finish}. */
+    void site(CompoundTag site) { sites.add(site); }
     /** Packs a block of this chunk into one int: its height above the bottom of the world, then z and x. */
     private static int key(WorldGenRegion level,BlockPos p) {
         return ((p.getY()-RoadGame.minY(level))<<8) | ((p.getZ()&15)<<4) | (p.getX()&15);
@@ -69,7 +72,7 @@ public final class RoadClearance {
     }
 
     void save(WorldGenRegion level,RoadsideStop stop) {
-        if (lanes.isEmpty() && trails.isEmpty() && signArms.isEmpty() && stop==null) return;
+        if (lanes.isEmpty() && trails.isEmpty() && signArms.isEmpty() && stop==null && sites.isEmpty()) return;
         var tag=new CompoundTag();
         var palette=new ListTag();
         for (var state:states) palette.add(NbtUtils.writeBlockState(state));
@@ -80,6 +83,7 @@ public final class RoadClearance {
         if (!signArms.isEmpty()) tag.putIntArray("signArms",signArms.toIntArray());
         tag.putByteArray("headrooms",headrooms.toByteArray());
         if (stop!=null) tag.put("stop",stop.save());
+        if (!sites.isEmpty()) tag.put("sites",sites);
         var c=level.getCenter();
         RoadData.PENDING.set(level.getChunk(RoadGame.chunkX(c),RoadGame.chunkZ(c)),tag);
     }
@@ -158,6 +162,7 @@ public final class RoadClearance {
             RoadGame.setBlock(chunk,floor,tread);
         }
         if (data.contains("stop")) RoadsideStop.load(RoadGame.compoundOf(data,"stop")).finish(level,chunk);
+        if (data.contains("sites")) RoadSites.finish(level,chunk,RoadGame.compoundsOf(data,"sites"));
         for (int key:RoadGame.intsOf(data,"signArms")) {
             var board=position(chunk,key);
             for (int h=0;h<=1;h++) {

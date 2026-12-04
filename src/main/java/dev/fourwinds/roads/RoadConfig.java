@@ -62,6 +62,16 @@ final class RoadConfig {
     // ---- roadside: add keys below ----
 
     // ---- stops and sites: add keys below ----
+    static final Flag INNS=flag("roadsideInns",true,
+            "Roadside inns halfway along long roads between villages and crossroads: a small timber house with a stable "
+          + "and a well. In the desert a caravan camp with a sandstone well stands there instead.");
+    static final Flag CROSSROADS_WELLS=flag("crossroadsWells",true,"A well and a stone trough beside about one crossroads in three.");
+    static final Flag NOTICE_BOARDS=flag("noticeBoards",true,"A notice board at most crossroads where three or more roads meet.");
+    static final Flag SHRINES=flag("waysideShrines",true,"A small stone shrine with a candle on some long, lonely roads.");
+    static final Flag PASS_CAIRNS=flag("passCairns",true,"A cairn and a bench where a road tops a mountain pass.");
+    static final Flag CARAVAN_CAMPS=flag("caravanCamps",true,
+            "In deserts and savannas a roadside shelter is a caravan camp: an awning, barrels and a campfire.");
+    static final Flag OUTPOST_WARNINGS=flag("outpostWarnings",true,"A warning sign on the road to a pillager outpost.");
 
     // ---- bridges: add keys below ----
 

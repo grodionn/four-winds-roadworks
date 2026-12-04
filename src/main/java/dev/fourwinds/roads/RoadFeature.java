@@ -69,6 +69,7 @@ final class RoadFeature {
         for (var sign:signs) if (terrain.owns(sign.p())) sign.build(terrain);
         boolean furnished=roadside.build();
         var stop=RoadsideStop.find(terrain,routes);
+        RoadSites.plan(terrain,routes);
         terrain.clearance.save(level,stop);
         status.putBoolean("roadsPlaced",true);
         return furnished || stop!=null || !cells.isEmpty() || !signs.isEmpty() || !shoulders.isEmpty();
