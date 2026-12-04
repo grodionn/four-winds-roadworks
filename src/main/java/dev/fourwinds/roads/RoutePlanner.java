@@ -76,11 +76,8 @@ final class RoutePlanner {
 
     /**
      * Lays a drawn line from {@code a} to {@code b} as legs: off the shore, square across rivers, ended on a trunk road
-     * it meets, graded, and judged. Null where the result is no road anyone would build.
-     */
-    /**
-     * Lays a line found on the lattice: crossings, the meeting with a trunk road, the planned grade and the legs.
-     * {@code landings} levels every short leg between two bends ({@link Switchbacks}); an ordinary road has none.
+     * it meets, graded, and judged. Null where the result is no road anyone would build. {@code landings} lays every
+     * short leg between two bends level ({@link Switchbacks}); an ordinary road has none.
      */
     static List<Plan> lay(List<Point> line,Point b,int width,int heightA,int heightB,SearchGround land,Ground ground,
             boolean landings) {
