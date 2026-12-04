@@ -221,18 +221,26 @@ final class RoadsideDressing {
         return ground==null || furniture.crowded(route,p)?null:p;
     }
 
-    // A small pile of sandstone: a block or a wall capped with a slab, or a block with a fallen slab beside it.
+    // A small pile of sandstone, waist to chest high so it shows against the sand: a block capped with a slab, a
+    // block with a narrower stone on it, a wall capped with a slab, or a block with a fallen slab beside it.
     private void cairn(Route route,int t,int side,Point p,int ground,boolean red,int shape) {
         var palette=terrain.materials;
         Block block=red?Blocks.RED_SANDSTONE:Blocks.SANDSTONE,slab=red?Blocks.RED_SANDSTONE_SLAB:Blocks.SANDSTONE_SLAB;
         Block wall=red?Blocks.RED_SANDSTONE_WALL:Blocks.SANDSTONE_WALL;
         if (!palette.supports(slab)) { block=Blocks.SANDSTONE; slab=Blocks.SANDSTONE_SLAB; }
-        if (!palette.supports(wall) && shape>=45 && shape<75) shape=0;
+        if (!palette.supports(wall) && shape>=40 && shape<85) shape=0;
         var parts=new ArrayList<Part>();
         var feet=new ArrayList<Foot>();
         feet.add(new Foot(p,ground,false,false));
-        if (shape<75) {
-            parts.add(new Part(p,ground+1,shape<45?block.defaultBlockState():wall.defaultBlockState().setValue(WallBlock.UP,true),palette,false));
+        var post=wall.defaultBlockState().setValue(WallBlock.UP,true);
+        if (shape<40) {
+            parts.add(new Part(p,ground+1,block.defaultBlockState(),palette,false));
+            parts.add(new Part(p,ground+2,slab.defaultBlockState(),palette,false));
+        } else if (shape<65) {
+            parts.add(new Part(p,ground+1,block.defaultBlockState(),palette,false));
+            parts.add(new Part(p,ground+2,post,palette,false));
+        } else if (shape<85) {
+            parts.add(new Part(p,ground+1,post,palette,false));
             parts.add(new Part(p,ground+2,slab.defaultBlockState(),palette,false));
         } else {
             Point beside=terrain.survey(route).point(t,terrain.survey(route).offset(p)+side);
@@ -326,14 +334,27 @@ final class RoadsideDressing {
     void nameBoard(Route spur,boolean first,int gateSet) {
         if (spur.length()<14+gateSet) return;
         int out=first?1:-1;
-        int t=(first?spur.start():spur.end())+out*(gateSet+2);
-        if (raised(spur,t,2)) return;
-        int side=roll(seed^0x4e414d45L,spur.route(),first?1:2,2)==0?-1:1;
+        int preferred=roll(seed^0x4e414d45L,spur.route(),first?1:2,2)==0?-1:1;
         var lane=terrain.survey(spur);
-        Point p=lane.point(t,terrain.finish.edge(spur,t,side)+2*side);
-        if (!owns(p) || !free(p) || nearSign(p,1)) return;
-        Integer ground=furniture.level(p,furniture.grade(spur,t));
-        if (ground==null || furniture.crowded(spur,p)) return;
+        // The first spot that suits, from the plan alone, so every chunk picks the same one; the chunk it lies in
+        // builds it.
+        for (int row=gateSet+2;row<=gateSet+6;row++) {
+            int t=(first?spur.start():spur.end())+out*row;
+            if (!spur.contains(t) || raised(spur,t,2)) continue;
+            for (int side:new int[]{preferred,-preferred}) for (int k:new int[]{2,1,3}) {
+                int across=terrain.finish.edge(spur,t,side)+k*side;
+                if (across==furniture.boundaryColumn(spur,t,side)) continue;
+                Point p=lane.point(t,across);
+                if (furniture.boundaryAt(p) || nearSign(p,1)) continue;
+                Integer ground=furniture.level(p,furniture.grade(spur,t));
+                if (ground==null || furniture.crowded(spur,p)) continue;
+                if (owns(p) && free(p)) board(spur,first,t,p,ground,out);
+                return;
+            }
+        }
+    }
+
+    private void board(Route spur,boolean first,int t,Point p,int ground,int out) {
         var look=terrain.character(spur);
         var timber=timber(look,t);
         Direction facing=RoadBlocks.direction(spur.eastWest(),out);
