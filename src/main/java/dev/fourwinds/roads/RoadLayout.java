@@ -1,8 +1,10 @@
 package dev.fourwinds.roads;
 
+import java.util.Objects;
+import java.util.function.IntUnaryOperator;
+
 final class RoadLayout {
     static final int SPACING = 176;
-    static final int START_RADIUS = 8;
     static final int MAX_BEND = 23;
 
     static final class Point {
@@ -73,7 +75,7 @@ final class RoadLayout {
     enum Tread { TURF, PATH, EARTH, GRAVEL }
 
     // A road's finish is measured in tenths of a grade: a worn track, gravel, setts or dressed stone.
-    // A bridge, tunnel or crossroads raises it, and it falls by at most one grade every FADE blocks.
+    // A bridge or crossroads raises it (a tunnel too, on 1.16.5 and older), and it falls by at most one grade every FADE blocks.
     static final int FADE=10, WIDTH_TAPER=6;
     static final int TRODDEN=1, GRAVELLED=2, PAVED=3, DRESSED_STONE=4;
 
@@ -154,7 +156,8 @@ final class RoadLayout {
         return clamp(50+(2*coarse+fine-148)*3/5,0,99);
     }
 
-    private static long salt(long seed,Path path) {
+    /** A seed of its own for each route, for the wear and patches of its surface. */
+    static long salt(long seed,Path path) {
         return seed ^ (path.route()*0x9e3779b97f4a7c15L) ^ (path.eastWest()?4637L:7607L);
     }
 
@@ -175,23 +178,11 @@ final class RoadLayout {
         return natural;
     }
 
-    static int stopStation(Road road,int group) {
-        long salt=road.seed()^(road.eastWest()?14387L:19471L);
-        int half=roll(salt,road.index(),group,2);
-        return group*2*SPACING+half*SPACING+(3+roll(salt+89,road.index(),group,5))*16+7;
-    }
-
-    static boolean sustainedCover(int t,java.util.function.IntPredicate cover) {
-        if (!cover.test(t)) return false;
-        int length=1;
-        for (int sign:new int[]{-1,1})
-            for (int d=1;length<4 && cover.test(t+sign*d);d++) length++;
-        return length>=4;
-    }
-
-    // Depth is measured inward from the edge of the open road. Negative depths are the side walks.
-    static int vaultClearance(int depth,boolean betweenRibs) {
-        return 7+RoadLayout.clamp(depth,-3,1)+(betweenRibs?1:0);
+    /** One wayside stop candidate per two hundred blocks or so of road, at the same rows for every chunk. */
+    static int stopStation(long seed,Path road,int group) {
+        long salt=seed^(road.eastWest()?14387L:19471L);
+        int half=roll(salt,road.route(),group,2);
+        return group*2*SPACING+half*SPACING+(3+roll(salt+89,road.route(),group,5))*16+7;
     }
 
     private static final class Knot {
@@ -210,9 +201,9 @@ final class RoadLayout {
         private final long seed;
         private final boolean eastWest;
         private final int index;
-        private final java.util.function.IntUnaryOperator course;
+        private final IntUnaryOperator course;
 
-        Road(long seed, boolean eastWest, int index, java.util.function.IntUnaryOperator course) {
+        Road(long seed, boolean eastWest, int index, IntUnaryOperator course) {
             this.seed = seed;
             this.eastWest = eastWest;
             this.index = index;
@@ -230,14 +221,14 @@ final class RoadLayout {
             return seed == rhs.seed
                 && eastWest == rhs.eastWest
                 && index == rhs.index
-                && java.util.Objects.equals(course, rhs.course);
+                && Objects.equals(course, rhs.course);
         }
 
         @Override public int hashCode() {
             int hash = Long.hashCode(seed);
             hash = 31 * hash + Boolean.hashCode(eastWest);
             hash = 31 * hash + index;
-            hash = 31 * hash + java.util.Objects.hashCode(course);
+            hash = 31 * hash + Objects.hashCode(course);
             return hash;
         }
 
@@ -321,7 +312,7 @@ final class RoadLayout {
                 && end == rhs.end
                 && across == rhs.across
                 && bend == rhs.bend
-                && java.util.Objects.equals(village, rhs.village)
+                && Objects.equals(village, rhs.village)
                 && pixies == rhs.pixies;
         }
 
@@ -331,7 +322,7 @@ final class RoadLayout {
             hash = 31 * hash + end;
             hash = 31 * hash + across;
             hash = 31 * hash + bend;
-            hash = 31 * hash + java.util.Objects.hashCode(village);
+            hash = 31 * hash + Objects.hashCode(village);
             hash = 31 * hash + Boolean.hashCode(pixies);
             return hash;
         }

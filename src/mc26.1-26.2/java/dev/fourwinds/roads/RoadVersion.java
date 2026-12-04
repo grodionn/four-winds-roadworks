@@ -1,30 +1,27 @@
 package dev.fourwinds.roads;
 
+import dev.fourwinds.roads.mixin.NoiseFillInvoker;
+import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.blending.Blender;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 
 final class RoadVersion {
-    static final ChunkStatus CARVERS = ChunkStatus.CARVERS;
-    static final ChunkStatus STRUCTURE_STARTS = ChunkStatus.STRUCTURE_STARTS;
     static final String DEFAULT_SOIL = "entisol";
     static final Block SHORT_GRASS = Blocks.SHORT_GRASS;
 
@@ -32,15 +29,10 @@ final class RoadVersion {
         return path;
     }
 
-    static boolean full(ChunkAccess chunk) { return chunk.getPersistedStatus() == ChunkStatus.FULL; }
     static boolean lit(ChunkAccess chunk) { return chunk.getPersistedStatus().isOrAfter(ChunkStatus.LIGHT); }
-    static StructurePlaceSettings dry(StructurePlaceSettings settings) { return settings.setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING); }
     static CompoundTag saveEntity(BlockEntity entity, WorldGenRegion level) { return entity.saveWithFullMetadata(level.registryAccess()); }
-    static CompoundTag saveStack(ItemStack stack, WorldGenRegion level) {
-        return (CompoundTag)ItemStack.CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
-    }
 
-    static Tag signText(WorldGenRegion level, java.util.List<Component> lines) {
+    static Tag signText(WorldGenRegion level, List<Component> lines) {
         var text = new SignText();
         for (int i = 0; i < lines.size(); i++) text = text.setMessage(i, lines.get(i));
         return SignText.DIRECT_CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), text).getOrThrow();
@@ -68,7 +60,7 @@ final class RoadVersion {
                 settings, fluids, blender));
         var shape = settings.noiseSettings().clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
         int cell = shape.getCellHeight(), cells = Math.floorDiv(shape.height(), cell);
-        if (cells > 0) ((dev.fourwinds.roads.mixin.NoiseFillInvoker) (Object) noise).fourwinds$fill(blender, level.structureManager(), source.randomState(), chunk, Math.floorDiv(shape.minY(), cell), cells);
+        if (cells > 0) ((NoiseFillInvoker) (Object) noise).fourwinds$fill(blender, level.structureManager(), source.randomState(), chunk, Math.floorDiv(shape.minY(), cell), cells);
         return true;
     }
 

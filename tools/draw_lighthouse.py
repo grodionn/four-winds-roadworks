@@ -1,4 +1,4 @@
-"""Rebuild the two Java Edition structure templates with Python and nbtlib.
+"""Rebuild the coastal lighthouse templates of the 1.16.5 and 1.12.2 generators with Python and nbtlib.
 
 Coordinates run seaward (s), across the quay (u), and up from its deck (h).
 The generator supplies the tide-dependent foundations, gangway and timber deck.
@@ -15,13 +15,13 @@ TOWER = (10, 3)
 MIN_U, MAX_U = -12, 12
 GALLERY = 20
 HEIGHT = 34
-OUTPUT = Path(__file__).resolve().parents[1] / "src/main/resources/data/fourwindsroadworks/structure"
+ROOT = Path(__file__).resolve().parents[1]
 blocks = {}
 faces = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
 opposite = {"east": "west", "west": "east", "south": "north", "north": "south"}
 left_of = {"east": "north", "north": "west", "west": "south", "south": "east"}
 
-# CoastalPier continues the andesite plinth down to the seabed.
+# The pier continues the andesite plinth down to the seabed.
 materials = {
     "rubble": ("cobblestone", "rock/cobble/andesite"),
     "wet": ("mossy_cobblestone", "rock/mossy_cobble/andesite"),
@@ -330,14 +330,6 @@ def save(tfc, version):
         name = ("tfc:" if tfc else "minecraft:")+materials[mat][int(tfc)]
         if mat=="line":props={"facing":"south"} if tfc else {"axis":"y"}
         if mat=="belay":props={"facing":"north"} if tfc else {"type":"bottom"}
-        if tfc and version in ("1.18.2", "1.20.1"):
-            if name.startswith(("tfc:wood/fence/", "tfc:wood/trapdoor/")):
-                _, kind, timber = name.split("/")
-                name = f"tfc:wood/planks/{timber}_{kind}"
-            elif mat == "line":
-                name, props = "tfc:wood/planks/pine_fence", {}
-            elif mat == "belay":
-                name, props = "tfc:rock/bricks/andesite_slab", {"type": "bottom"}
         if version == "1.12.2":
             name, props = classic_state(mat, props, tfc)
         elif version == "1.16.5":
@@ -353,12 +345,10 @@ def save(tfc, version):
                 state["Properties"]=nbt.Compound({k:nbt.String(v) for k,v in props.items()})
             palette.append(state)
         entries.append(nbt.Compound({"pos":nbt.List[nbt.Int]([s,h-1,u-MIN_U]),"state":nbt.Int(indexes[key])}))
-    structure=nbt.File({"DataVersion":nbt.Int({"1.21.1": 3955, "1.20.1": 3465, "1.19.2": 3120, "1.18.2": 2975, "1.16.5": 2586, "1.12.2": 1343}[version]),"size":nbt.List[nbt.Int]([17,HEIGHT,MAX_U-MIN_U+1]),
+    structure=nbt.File({"DataVersion":nbt.Int({"1.16.5": 2586, "1.12.2": 1343}[version]),"size":nbt.List[nbt.Int]([17,HEIGHT,MAX_U-MIN_U+1]),
                         "palette":nbt.List[nbt.Compound](palette),"blocks":nbt.List[nbt.Compound](entries),
                         "entities":nbt.List[nbt.Compound]()})
-    folder = OUTPUT if version == "1.21.1" else Path(__file__).resolve().parents[1] / f"src/mc{version}/resources/data/fourwindsroadworks/structures"
-    if version == "1.12.2":
-        folder = Path(__file__).resolve().parents[1] / "src/mc1.12.2/resources/assets/fourwindsroadworks/structures"
+    folder = ROOT / ("src/mc1.12.2/resources/assets" if version == "1.12.2" else "src/mc1.16.5/resources/data") / "fourwindsroadworks/structures"
     dest=folder/("tfc/coastal_lighthouse.nbt" if tfc else "coastal_lighthouse.nbt")
     dest.parent.mkdir(parents=True,exist_ok=True)
     raw=io.BytesIO()
@@ -384,7 +374,8 @@ if __name__=="__main__":
                 anchored.add(neighbor)
                 queue.append(neighbor)
     assert anchored==blocks.keys(),set(blocks)-anchored
-    for version in ("1.21.1", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.12.2"):
-        for tfc in ((False,) if version in ("1.19.2", "1.16.5") else (False, True)):
+    # Only the older generators build piers and lighthouses. 1.12.2 also has a TerraFirmaCraft Classic palette.
+    for version in ("1.16.5", "1.12.2"):
+        for tfc in ((False, True) if version == "1.12.2" else (False,)):
             save(tfc, version)
     print(len(blocks),"placed blocks in each structure")

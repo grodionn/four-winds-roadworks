@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- **Older loaders on Minecraft 26.x.** The 26.3, 26.2 and 26.1.2 builds asked for the newest NeoForge, Forge, Fabric Loader and Fabric API of the day they were built, so a modpack on a slightly older loader could not load them. They now start on the first stable NeoForge and the first Forge of each Minecraft release, and on the first Fabric API made for it. The [build table](ports/README.md) lists the oldest versions.
+- **The same roads as 0.3.0.** A seed gives the same roads as before, so an existing world can be updated without seams where old and new chunks meet. Every build now checks that the route planner still lays the same lines, so a patch release cannot move roads by accident.
+- **Tidier code.** The code was reorganised to be easier to work on. The 1.18.2 and later builds no longer carry the lighthouse drawings and a biome tag they never used. The lighthouses stay on 1.16.5 and 1.12.2. Nothing changes in the game.
+
 ## 0.3.0
 
 - **Minecraft 26.2 and 26.1.2.** New builds for NeoForge, Forge and Fabric.

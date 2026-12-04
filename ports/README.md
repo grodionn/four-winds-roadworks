@@ -18,6 +18,9 @@ These are the versions each build is made and tested with. The builds below also
 
 | Minecraft | Forge | NeoForge | Fabric Loader | Fabric API |
 | --- | --- | --- | --- | --- |
+| 26.3 | 66.0.0 | 26.3.0.76 | 0.19.3 | 0.160.6+26.3 |
+| 26.2 | 65.0.0 | 26.2.0.57 | 0.18.4 | 0.152.2+26.2 |
+| 26.1.2 | 64.0.0 | 26.1.2.71 | 0.18.4 | 0.146.0+26.1.2 |
 | 1.21.1 | 52.1.0 | 21.1.1 | 0.16.0 | 0.102.0+1.21.1 |
 | 1.20.1 | 47.1.0 | — | 0.15.6 | 0.92.0+1.20.1 |
 | 1.19.2 | 43.2.0 | — | 0.15.0 | 0.68.0+1.19.2 |
@@ -33,6 +36,8 @@ The root project builds NeoForge 1.21.1. For Forge or Fabric, select the project
 
 Run the root wrapper on JDK 21. Also install JDK 17 for 1.18.2–1.20.1 or JDK 8 for 1.16.5 and Legacy Fabric 1.12.2. If Gradle cannot find a toolchain, pass `-Porg.gradle.java.installations.paths=/path/to/jdk`. Forge 1.12.2 has its own wrapper. Run `./gradlew build` from `ports/forge-1.12.2` with JDK 8.
 
+The 1.18.2–1.21.1 projects take the shared sources from `src/main`, then the layers that fit their version. `src/mc1.19-plus` and `src/mc1.20-plus` hold code for that version and newer, `src/mc1.19-minus` and `src/mc1.20-minus` code for that version and older, and `src/mc<minecraft>` code for one version. 1.16.5 also uses the two `minus` layers. These layers add to each other, so a class may live in only one layer that a project uses; two copies do not compile. The 26.x projects work differently: a later layer replaces a file of the same name.
+
 Minecraft 26.x needs JDK 25 and Gradle 9, so its NeoForge, Forge and Fabric projects build with the wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/forge-26.2 build`. They share `ports/modern26.gradle`, which takes the shared sources from `src/main` and then a list of override directories set in each project's `build.gradle`. A file in an override directory replaces the file at the same path in `src/main` and in the directories before it:
 
 - `src/mc26` for every 26.x release;
@@ -42,7 +47,7 @@ Minecraft 26.x needs JDK 25 and Gradle 9, so its NeoForge, Forge and Fabric proj
 
 A `dropped.txt` in an override directory lists shared files that those releases leave out.
 
-To try another loader, pass `-PloaderVersion`, and `-PapiVersion` for Fabric API. For example, `./gradlew -p ports/fabric-1.20.1 -PloaderVersion=0.15.6 -PapiVersion=0.92.0 runServer` starts a server on the oldest accepted pair. Lower a minimum in the mod's descriptor only after a server has started on it and loaded a new world.
+To try another loader, pass `-PloaderVersion`, and `-PapiVersion` for Fabric API. For example, `./gradlew -p ports/fabric-1.20.1 -PloaderVersion=0.15.6 -PapiVersion=0.92.0 runServer` starts a server on the oldest accepted pair. The 26.x projects take the same properties, run with the Gradle 9 wrapper. Lower a minimum in the mod's descriptor only after a server has started on it and loaded a new world.
 
 ## Field checks
 

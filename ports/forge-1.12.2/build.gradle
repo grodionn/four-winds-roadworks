@@ -32,9 +32,4 @@ processResources {
 jar.finalizedBy 'reobfJar'
 
 sourceSets.test.java.srcDir('../legacy-common/src/test/java')
-task checkRoads(type: JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    main = 'dev.fourwinds.roads.LegacyRoadsCheck'
-}
-check.dependsOn checkRoads
+apply from: '../../gradle/checks.gradle'

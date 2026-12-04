@@ -1,5 +1,6 @@
 package dev.fourwinds.roads;
 
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -21,7 +22,7 @@ public final class ClassicWaypostClient extends TileEntitySpecialRenderer<Classi
     }
     @Override public void render(ClassicWaypostTile tile,double x,double y,double z,float partial,int destroy,float alpha) {
         if(tile.getWorld()==null) return;
-        net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
+        IBlockState state=tile.getWorld().getBlockState(tile.getPos());
         if(!(state.getBlock() instanceof ClassicWaypost))return;
         EnumFacing face=state.getValue(ClassicWaypost.FACING);
         GlStateManager.pushMatrix();GlStateManager.translate(x+.5,y,z+.5);

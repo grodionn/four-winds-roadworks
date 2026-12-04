@@ -1,7 +1,9 @@
 package dev.fourwinds.roads;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +37,11 @@ final class LegacyRoads {
     private final Map<Path,Map<Integer,Integer>> contours = new HashMap<>();
     private final Map<Path,Map<Integer,BridgeBay>> drySpans = new HashMap<>();
 
+    // Depth is measured inward from the edge of the open road. Negative depths are the side walks.
+    static int vaultClearance(int depth,boolean betweenRibs) {
+        return 7+clamp(depth,-3,1)+(betweenRibs?1:0);
+    }
+
     private static long pair(int x, int z) { return ((long)x << 32) | (z & 0xffffffffL); }
     private static int grade(Land land, int x, int z) {
         return land.wet(x,z) ? Math.max(land.bed(x,z),land.sea()+1) : land.bed(x,z);
@@ -52,7 +59,7 @@ final class LegacyRoads {
         final int s=span;
         return (road.eastWest()?east:north).computeIfAbsent(pair(road.index(),s), k ->
                 new RoadSection(road,junction(land,road,s),junction(land,road,s+1),land.sea(),(a,b)->grade(land,a,b),
-                        java.util.Collections.emptyList(),(a,b)->land.wet(a,b)?1:0));
+                        Collections.emptyList(),(a,b)->land.wet(a,b)?1:0));
     }
     private int center(Land land, Path path, int t) {
         return path instanceof Road ? section(land,(Road)path,t).center((Road)path,t) : path.center(t);
@@ -103,7 +110,7 @@ final class LegacyRoads {
         drySpans.clear();
         Point middle=new Point(minX+8,minZ+8);
         Road ew=band(land.seed(),true,middle), ns=band(land.seed(),false,middle);
-        java.util.ArrayList<Path> paths=new java.util.ArrayList<>();
+        ArrayList<Path> paths=new ArrayList<>();
         if (Math.abs(middle.z()-ew.index()*SPACING)<=74) paths.add(ew);
         if (Math.abs(middle.x()-ns.index()*SPACING)<=74) paths.add(ns);
         for (Point village:land.villages(middle.x(),middle.z())) {

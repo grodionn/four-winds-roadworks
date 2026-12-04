@@ -1,16 +1,26 @@
 package dev.fourwinds.roads;
 
+import dev.fourwinds.roads.client.WaypostSway;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiPredicate;
+import java.util.function.IntBinaryOperator;
+import java.util.function.IntUnaryOperator;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 public class RoadLayoutCheck {
     // Somebody walks through a waypost's plaque: it gives way, swings back past the middle and comes to rest.
     private static void checkWaypostSway() {
-        var sway=dev.fourwinds.roads.client.WaypostSway.village();
+        var sway=WaypostSway.village();
         double z=-0.8,most=0,least=0;
         boolean knocked=false;
         for (int tick=0;tick<600;tick++) {
-            var heads=new java.util.ArrayList<dev.fourwinds.roads.client.WaypostSway.Head>();
-            if (tick<14) heads.add(new dev.fourwinds.roads.client.WaypostSway.Head(1.28,0.55,z,1.28,0.55,z+=0.216,0.25));
+            var heads=new ArrayList<WaypostSway.Head>();
+            if (tick<14) heads.add(new WaypostSway.Head(1.28,0.55,z,1.28,0.55,z+=0.216,0.25));
             knocked|=sway.tick(heads)>1;
             most=Math.max(most,sway.swing(1));
             least=Math.min(least,sway.swing(1));
@@ -23,6 +33,7 @@ public class RoadLayoutCheck {
         checkCountryTracks();
         checkDiagonalTracks();
         checkRoutePlanner();
+        RouteStabilityCheck.check();
         checkGroundFollowing();
         checkFinishFade();
         checkFloodplainRoute();
@@ -41,34 +52,16 @@ public class RoadLayoutCheck {
             assert bankHeight(d,70,74,false)==70;
             lastBank=bank;
         }
-        checkPiers();
         checkBridgeBays();
         checkBridgeSeats();
-        for (int width:new int[]{3,4,5}) {
-            for (boolean between:new boolean[]{false,true}) {
-                int left=edge(width,-1),right=edge(width,1);
-                assert right+2-(left-2)+1==width+4;
-                assert vaultClearance(0,between)>=7 && vaultClearance(1,between)>=8;
-                for (int off=left-2;off<=right+2;off++) {
-                    int h=vaultClearance(depth(width,off),between);
-                    assert h==vaultClearance(depth(width,left+right-off),between) && h>=5;
-                    assert Math.abs(h-vaultClearance(depth(width,off+1),between))<=1;
-                }
-            }
-        }
-        for (int start=-20;start<21;start++) for (int length=0;length<12;length++) {
-            int from=start,until=start+length;
-            for (int i=from-1;i<=until;i++)
-                assert sustainedCover(i,t->t>=from && t<until)==(i>=from && i<until && length>=4);
-        }
         for (long seed : new long[]{-91, 0, 97, Long.MAX_VALUE}) {
             for (int i = -5; i <= 5; i++) {
                 for (boolean eastWest : new boolean[]{true, false}) {
                     Road road = new Road(seed, eastWest, i);
                     for (int group=-64;group<=64;group++) {
-                        int t=stopStation(road,group),phase=Math.floorMod(t,SPACING);
+                        int t=stopStation(seed,road,group),phase=Math.floorMod(t,SPACING);
                         assert Math.floorDiv(t,2*SPACING)==group && Math.min(phase,SPACING-phase)>=55;
-                        assert Math.floorMod(t,16)==7 && t-stopStation(road,group-1)>=112;
+                        assert Math.floorMod(t,16)==7 && t-stopStation(seed,road,group-1)>=112;
                     }
                     assert road.width() == (Math.floorMod(i,3) == 0 ? 5 : 4);
                     assert edge(road.width(),1) - edge(road.width(),-1) + 1 == road.width();
@@ -104,14 +97,14 @@ public class RoadLayoutCheck {
     // straight line, and goes round a hill rather than over it.
     private static void checkRoutePlanner() {
         class Ground implements RoutePlanner.Ground {
-            final java.util.function.BiPredicate<Integer,Integer> water;
-            final java.util.function.IntBinaryOperator hill;
-            Ground(java.util.function.BiPredicate<Integer,Integer> water,java.util.function.IntBinaryOperator hill) { this.water=water; this.hill=hill; }
+            final BiPredicate<Integer,Integer> water;
+            final IntBinaryOperator hill;
+            Ground(BiPredicate<Integer,Integer> water,IntBinaryOperator hill) { this.water=water; this.hill=hill; }
             public int height(int x,int z) { return wet(x,z)?62:hill.applyAsInt(x,z); }
             public boolean wet(int x,int z) { return water.test(x,z); }
             public boolean sea(int x,int z) { return false; }
         }
-        var flat=(java.util.function.IntBinaryOperator)(x,z)->70;
+        var flat=(IntBinaryOperator)(x,z)->70;
         // A river beside the direct line is never followed.
         var along=new Ground((x,z)->x>=-10 && x<=30 && z>=200 && z<=400,flat);
         var line=walk(RoutePlanner.plan(new Point(5,0),new Point(10,600),4,12345L,70,70,along),new Point(5,0),new Point(10,600));
@@ -150,18 +143,18 @@ public class RoadLayoutCheck {
 
     // The legs of a planned route, joined into one line of blocks from a to b. Every leg runs along its axis without
     // turning back, steps at most one block across per block, and starts where the last one ended.
-    private static java.util.List<Point> walk(java.util.List<RoutePlanner.Plan> legs,Point a,Point b) {
+    private static List<Point> walk(List<RoutePlanner.Plan> legs,Point a,Point b) {
         assert legs!=null && !legs.isEmpty() : "no route";
-        var line=new java.util.ArrayList<Point>();
+        var line=new ArrayList<Point>();
         for (var leg:legs) {
             assert leg.stations().length>=2 && leg.stations()[0]==leg.start() && leg.stations()[leg.stations().length-1]==leg.end();
             for (int t=leg.start()+1;t<=leg.end();t++) assert Math.abs(leg.centers()[t-leg.start()]-leg.centers()[t-1-leg.start()])<=1;
-            var part=new java.util.ArrayList<Point>();
+            var part=new ArrayList<Point>();
             for (int t=leg.start();t<=leg.end();t++) {
                 int c=leg.centers()[t-leg.start()];
                 part.add(leg.eastWest()?new Point(t,c):new Point(c,t));
             }
-            if (leg.reversed()) java.util.Collections.reverse(part);
+            if (leg.reversed()) Collections.reverse(part);
             if (!line.isEmpty()) {
                 assert line.get(line.size()-1).equals(part.get(0)) : "legs part at "+part.get(0);
                 part.remove(0);
@@ -173,12 +166,12 @@ public class RoadLayoutCheck {
     }
 
     private static void checkCountryTracks() {
-        var tufts=java.util.EnumSet.noneOf(Tread.class);
+        var tufts=EnumSet.noneOf(Tread.class);
         for (boolean ew:new boolean[]{false,true}) {
             Road lane=new Road(117,ew,-2);
             Spur spur=new Spur(ew,-80,60,11,-7,new Point(60,11),false);
             for (Path path:new Path[]{lane,spur}) {
-                var seen=java.util.EnumSet.noneOf(Tread.class);
+                var seen=EnumSet.noneOf(Tread.class);
                 int[] previous=null;
                 int[] run=new int[5];
                 Tread[] last=new Tread[5];
@@ -214,7 +207,7 @@ public class RoadLayoutCheck {
                 // Over a longer run a lane passes both rutted and open stretches.
                 for (int t=-600;t<=600 && path.width()>3;t++) if (rutted(117,path,t)) anyRutted=true; else anyOpen=true;
                 assert path.width()==3 || anyRutted && anyOpen;
-                assert seen.containsAll(java.util.EnumSet.of(Tread.PATH,Tread.EARTH,Tread.GRAVEL));
+                assert seen.containsAll(EnumSet.of(Tread.PATH,Tread.EARTH,Tread.GRAVEL));
                 tufts.addAll(seen);
             }
         }
@@ -238,7 +231,7 @@ public class RoadLayoutCheck {
                 public int width() { return width; }
                 public int route() { return 41+width; }
             };
-            java.util.Map<Point,Tread> ground=new java.util.HashMap<>();
+            Map<Point,Tread> ground=new HashMap<>();
             for (int t=-400;t<=400;t++)
                 for (int off=edge(width,-1);off<=edge(width,1);off++) ground.put(diagonal.point(t,off),track(117,diagonal,t,off));
             int windows=0,chequers=0;
@@ -259,14 +252,14 @@ public class RoadLayoutCheck {
     // The grade dips into a hollow and over a knoll by about half their depth, follows a broad valley, and
     // never departs from the planned line faster than the planner allows.
     private static void checkGroundFollowing() {
-        java.util.function.IntUnaryOperator flat=t->0;
+        IntUnaryOperator flat=t->0;
         assert RoutePlanner.follow(flat,0)==0;
         assert RoutePlanner.follow(t->RoutePlanner.UNKNOWN,0)==0;
-        java.util.function.IntUnaryOperator pit=t->t>=0 && t<6?-12:0;
-        java.util.function.IntUnaryOperator valley=t->Math.abs(t)<=60?-8:0;
-        java.util.function.IntUnaryOperator knoll=t->t>=0 && t<4?9:0;
-        java.util.function.IntUnaryOperator river=t->t>=-10 && t<10?RoutePlanner.UNKNOWN:t<0?-2:3;
-        for (var ground:java.util.List.of(pit,valley,knoll,river)) {
+        IntUnaryOperator pit=t->t>=0 && t<6?-12:0;
+        IntUnaryOperator valley=t->Math.abs(t)<=60?-8:0;
+        IntUnaryOperator knoll=t->t>=0 && t<4?9:0;
+        IntUnaryOperator river=t->t>=-10 && t<10?RoutePlanner.UNKNOWN:t<0?-2:3;
+        for (var ground:List.of(pit,valley,knoll,river)) {
             for (int t=-200;t<200;t++) {
                 double step=Math.abs(RoutePlanner.follow(ground,t+1)-RoutePlanner.follow(ground,t));
                 assert step<=RoutePlanner.FOLLOW_RISE/(double)RoutePlanner.FOLLOW_RUN+1e-9 : "grade departs by "+step+" at "+t;
@@ -316,13 +309,13 @@ public class RoadLayoutCheck {
     private static void checkFloodplainRoute() {
         for (boolean ew:new boolean[]{true,false}) {
             Road road=new Road(21,ew,1);
-            java.util.function.IntBinaryOperator pool=(x,z)->{
+            IntBinaryOperator pool=(x,z)->{
                 int t=ew?x:z,c=ew?z:x;
                 return t>=36 && t<=132 && Math.abs(c-road.seedCenter(t))<=8?1:0;
             };
             var first=new RoadSection.Junction(road.point(0,0),64);
             var last=new RoadSection.Junction(road.point(SPACING,0),64);
-            var section=new RoadSection(road,first,last,62,(x,z)->64,java.util.List.of(),pool);
+            var section=new RoadSection(road,first,last,62,(x,z)->64,List.of(),pool);
             int wet=0;
             for (int t=0;t<=SPACING;t++) {
                 int c=section.center(road,t);
@@ -335,7 +328,7 @@ public class RoadLayoutCheck {
 
     private static void checkWaysideStops() {
         for (boolean shelter:new boolean[]{true,false}) {
-            var blocks=new java.util.HashMap<String,WaysidePlan.Piece>();
+            var blocks=new HashMap<String,WaysidePlan.Piece>();
             WaysidePlan.draw(shelter,(u,v,h,p)->{
                 assert Math.abs(u)<=WaysidePlan.half(shelter) && v>=0 && v<=WaysidePlan.back(shelter);
                 assert h>0 && h<=WaysidePlan.headroom(shelter,v);
@@ -383,7 +376,7 @@ public class RoadLayoutCheck {
             }
             Road path=new Road(17,ew,0,t->sign*RoadLayout.clamp(t/3,-8,8));
             // Five dry rows on either bank are still far below the road. The outer corner seats last.
-            var terrain=(java.util.function.IntBinaryOperator)(t,c)->{
+            var terrain=(IntBinaryOperator)(t,c)->{
                 if (Math.abs(t)<=4) return 62*2+1;
                 return Math.min(84,63+2*(Math.abs(t)-4)-Math.floorMod(c,3))*2;
             };
@@ -430,7 +423,7 @@ public class RoadLayoutCheck {
     }
     private static void checkVillageBypass() {
         var corner=new RoadSection.Parcel(-8,-8,8,8,60,80,false);
-        var junction=RoadSection.survey(0,0,62,(x,z)->65,java.util.List.of(corner));
+        var junction=RoadSection.survey(0,0,62,(x,z)->65,List.of(corner));
         assert !corner.intersects(junction.point().x()-3,junction.point().z()-3,junction.point().x()+3,junction.point().z()+3);
         for (boolean ew:new boolean[]{false,true}) {
             Road road=new Road(38473917L,ew,0);
@@ -438,7 +431,7 @@ public class RoadLayoutCheck {
             var town=ew?new RoadSection.Parcel(from,-18,to,18,60,80,false):new RoadSection.Parcel(-18,from,18,to,60,80,false);
             var first=new RoadSection.Junction(road.point(0,0),65);
             var last=new RoadSection.Junction(road.point(SPACING,0),65);
-            var section=new RoadSection(road,first,last,62,(x,z)->65,java.util.List.of(town));
+            var section=new RoadSection(road,first,last,62,(x,z)->65,List.of(town));
             for (int t=1;t<SPACING;t++) {
                 int c=section.center(road,t);
                 assert Math.abs(c-section.center(road,t-1))<=1;
@@ -452,7 +445,7 @@ public class RoadLayoutCheck {
             Road road=new Road(98147L,eastWest,-2);
             for (int start : new int[]{-2*SPACING,0,SPACING}) {
                 RoadSection plain=new RoadSection(road,start,62,75,75,(x,z)->75);
-                var ridge=(java.util.function.IntBinaryOperator)(x,z)->{
+                var ridge=(IntBinaryOperator)(x,z)->{
                     int t=eastWest?x:z, across=eastWest?z:x;
                     int along=Math.max(0,30-Math.abs(t-start-88));
                     return 75+Math.min(along,Math.max(0,18-Math.abs(across-road.seedCenter(t))));
@@ -485,7 +478,7 @@ public class RoadLayoutCheck {
     }
     private static void checkHillsideJunction() {
         // A flat summit has four drops. The lower bench has room to enter and leave in both axes.
-        java.util.function.IntBinaryOperator hill=(x,z)->82+Math.max(0,23-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-4)*2);
+        IntBinaryOperator hill=(x,z)->82+Math.max(0,23-Math.max(0,Math.max(Math.abs(x),Math.abs(z))-4)*2);
         var shared=RoadSection.survey(0,0,62,hill);
         assert shared.y()==82 && shared.point().distanceTo(new Point(0,0))<=RoadSection.JUNCTION_SHIFT;
         for (boolean ew:new boolean[]{false,true}) {
@@ -498,45 +491,6 @@ public class RoadLayoutCheck {
             for (int t=-SPACING;t<SPACING-12;t++) {
                 int before=(t<cross?left:right).elevation(t),after=(t+12<cross?left:right).elevation(t+12);
                 assert Math.abs(after-before)<=4;
-            }
-        }
-    }
-
-    private static void checkPiers() {
-        java.util.function.IntPredicate sea=d->d>=0, land=d->d<0;
-        java.util.function.IntFunction<PierLayout.Outlet> ocean=d->d>=20?PierLayout.Outlet.OPEN_SEA:PierLayout.Outlet.COAST;
-        java.util.function.IntUnaryOperator bed=d->d<0?65:54;
-        assert PierLayout.suitableShore(62,64,sea,land,bed,ocean);
-        assert PierLayout.suitableShore(62,68,sea,land,bed,ocean);
-        assert !PierLayout.suitableShore(62,69,sea,land,bed,ocean); // cliff
-        assert !PierLayout.suitableShore(62,64,sea,land,bed,d->PierLayout.Outlet.COAST); // inland lake
-        assert !PierLayout.suitableShore(62,64,sea,land,bed,d->d==32?PierLayout.Outlet.PACK_ICE:ocean.apply(d)); // ice across the outlet
-        assert !PierLayout.suitableShore(62,64,d->false,land,bed,ocean); // freshwater inlet
-        assert !PierLayout.suitableShore(62,64,sea,land,d->d==28?62:bed.applyAsInt(d),ocean); // opposite bank
-        assert !PierLayout.suitableShore(62,64,d->sea.test(d) && d!=4,land,bed,ocean); // disconnected water
-        assert !PierLayout.suitableShore(62,64,d->true,d->false,d->54,ocean); // offshore
-        assert !PierLayout.suitableShore(62,64,sea,d->false,d->54,ocean); // no shore behind the road
-        assert !PierLayout.suitableShore(62,64,d->sea.test(d) || d==-6,land,bed,ocean); // narrow spit
-        assert !PierLayout.suitableShore(62,64,sea,land,d->d==-2?60:d==-8?61:d==-16?62:bed.applyAsInt(d),ocean); // exposed tidal boulder
-        assert PierLayout.suitableShore(62,64,sea,land,d->d==-2?60:bed.applyAsInt(d),ocean); // supported land behind a shallow bay
-        // Two approaches compete for one cove on the server seed, regardless of the order chunks open.
-        assert PierLayout.hasHarbourPriority(new Road(20261121L,false,9),1790,-1);
-        assert !PierLayout.hasHarbourPriority(new Road(20261121L,true,10),1612,-1);
-        for (int x=-16;x<16;x++) for (int z=-16;z<16;z++) {
-            for (boolean eastWest:new boolean[]{true,false}) for (int sign:new int[]{-1,1}) {
-                for (int side:new int[]{-1,1}) for (int rise=-2;rise<=4;rise++) {
-                    var pier=new PierLayout(new Point(x,z),eastWest,sign,side,62,64+rise);
-                    assert pier.floor(0)==64+rise && pier.floor(6)==64;
-                    for (int s=0;s<=PierLayout.LENGTH;s++) {
-                        assert Math.abs(pier.floor(s+1)-pier.floor(s))<=1;
-                        assert pier.platform(s,0);
-                        for (int u:new int[]{PierLayout.MIN_SIDE,PierLayout.MAX_SIDE}) {
-                            var p=pier.point(s,u);
-                            assert Math.abs((p.x()>>4)-(x>>4))<=1 && Math.abs((p.z()>>4)-(z>>4))<=1;
-                        }
-                    }
-                    assert pier.point(0,0).equals(pier.shore());
-                }
             }
         }
     }

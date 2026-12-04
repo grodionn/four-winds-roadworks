@@ -3,6 +3,7 @@ package dev.fourwinds.roads;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLog;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -10,10 +11,16 @@ import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.gen.structure.MapGenStructureData;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
+import net.minecraft.world.gen.structure.template.PlacementSettings;
+import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
 import static dev.fourwinds.roads.RoadLayout.*;
@@ -67,7 +74,7 @@ final class ClassicWorld implements LegacyRoads.Land {
     @Override public int bed(int x,int z) { return survey.at(x,z)>>1; }
     @Override public boolean wet(int x,int z) { return (survey.at(x,z)&1)!=0; }
     @Override public boolean ocean(int x,int z) {
-        return net.minecraftforge.common.BiomeDictionary.hasType(world.getBiomeProvider().getBiome(pos.setPos(x,sea(),z)),net.minecraftforge.common.BiomeDictionary.Type.OCEAN);
+        return BiomeDictionary.hasType(world.getBiomeProvider().getBiome(pos.setPos(x,sea(),z)),BiomeDictionary.Type.OCEAN);
     }
     @Override public boolean occupied(int x,int y,int z) {
         for(int[] box:envelopes)
@@ -158,25 +165,25 @@ final class ClassicWorld implements LegacyRoads.Land {
         IBlockState state=block(mat,x,z);
         if(state.getBlock() instanceof BlockStairs) state=state.withProperty(BlockStairs.FACING,
                 dx>0?EnumFacing.EAST:dx<0?EnumFacing.WEST:dz>0?EnumFacing.SOUTH:EnumFacing.NORTH);
-        if(mat==LegacyRoads.Material.BEAM && state.getPropertyKeys().contains(net.minecraft.block.BlockLog.LOG_AXIS))
-            state=state.withProperty(net.minecraft.block.BlockLog.LOG_AXIS,dx==0?net.minecraft.block.BlockLog.EnumAxis.X:net.minecraft.block.BlockLog.EnumAxis.Z);
+        if(mat==LegacyRoads.Material.BEAM && state.getPropertyKeys().contains(BlockLog.LOG_AXIS))
+            state=state.withProperty(BlockLog.LOG_AXIS,dx==0?BlockLog.EnumAxis.X:BlockLog.EnumAxis.Z);
         world.setBlockState(pos.setPos(x,y,z),state,18);
     }
     @Override public void lighthouse(PierLayout p, int tileX, int tileZ) {
-        net.minecraft.util.Rotation rotation = p.eastWest()
-                ? (p.outward() > 0 ? net.minecraft.util.Rotation.NONE : net.minecraft.util.Rotation.CLOCKWISE_180)
-                : (p.outward() > 0 ? net.minecraft.util.Rotation.CLOCKWISE_90 : net.minecraft.util.Rotation.COUNTERCLOCKWISE_90);
+        Rotation rotation = p.eastWest()
+                ? (p.outward() > 0 ? Rotation.NONE : Rotation.CLOCKWISE_180)
+                : (p.outward() > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90);
         EnumFacing side = p.eastWest() ? (p.side() > 0 ? EnumFacing.SOUTH : EnumFacing.NORTH)
                 : (p.side() > 0 ? EnumFacing.EAST : EnumFacing.WEST);
-        net.minecraft.util.Mirror mirror = rotation.rotate(EnumFacing.SOUTH) == side
-                ? net.minecraft.util.Mirror.NONE : net.minecraft.util.Mirror.LEFT_RIGHT;
-        net.minecraft.world.gen.structure.template.PlacementSettings settings =
-                new net.minecraft.world.gen.structure.template.PlacementSettings().setMirror(mirror).setRotation(rotation)
-                        .setIgnoreEntities(true).setBoundingBox(new net.minecraft.world.gen.structure.StructureBoundingBox(
+        Mirror mirror = rotation.rotate(EnumFacing.SOUTH) == side
+                ? Mirror.NONE : Mirror.LEFT_RIGHT;
+        PlacementSettings settings =
+                new PlacementSettings().setMirror(mirror).setRotation(rotation)
+                        .setIgnoreEntities(true).setBoundingBox(new StructureBoundingBox(
                                 tileX,1,tileZ,tileX+15,254,tileZ+15));
         Point start=p.point(0,PierLayout.MIN_SIDE);
         String template=survey.tfc ? "tfc/coastal_lighthouse" : "coastal_lighthouse";
-        net.minecraft.world.WorldServer server=(net.minecraft.world.WorldServer)world;
+        WorldServer server=(WorldServer)world;
         server.getStructureTemplateManager().getTemplate(server.getMinecraftServer(),
                 new ResourceLocation(ClassicRoadMod.ID,template)).addBlocksToWorld(world,
                         new BlockPos(start.x(),p.deck()+1,start.z()),settings,18);

@@ -72,7 +72,9 @@ def verify(jar, loader, game, version):
         translations = {lang_dir + path.stem + suffix for path in (ROOT / "src/main/resources" / lang_dir).glob("*.json")}
         require({n for n in names if n.startswith(lang_dir) and not n.endswith("/")} == translations,
                 "packaged languages differ from the source translations")
-        require(any(name.endswith("/coastal_lighthouse.nbt") for name in names), "missing lighthouse")
+        # Only the 1.16.5 and 1.12.2 generators build piers with lighthouses.
+        lighthouse = any(name.endswith("/coastal_lighthouse.nbt") for name in names)
+        require(lighthouse == (game in {"1.12.2", "1.16.5"}), "missing lighthouse" if not lighthouse else "unused lighthouse")
         for name in ("crossroads_waypost", "village_waypost"):
             require(f"assets/{MOD}/models/block/{name}.json" in names, f"missing {name} model")
         require(f"assets/{MOD}/textures/block/waypost.png" in names, "missing waypost texture")

@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 public final class LegacyRoadsCheck {
@@ -115,7 +118,22 @@ public final class LegacyRoadsCheck {
         }
     }
 
+    private static void checkVaults() {
+        for (int width:new int[]{3,4,5}) for (boolean between:new boolean[]{false,true}) {
+            int left=edge(width,-1),right=edge(width,1);
+            require(right+2-(left-2)+1==width+4,"side walks of the wrong width");
+            require(LegacyRoads.vaultClearance(0,between)>=7 && LegacyRoads.vaultClearance(1,between)>=8,"vault too low over the road");
+            for (int off=left-2;off<=right+2;off++) {
+                int h=LegacyRoads.vaultClearance(depth(width,off),between);
+                require(h==LegacyRoads.vaultClearance(depth(width,left+right-off),between) && h>=5,"lopsided vault");
+                require(Math.abs(h-LegacyRoads.vaultClearance(depth(width,off+1),between))<=1,"stepped vault");
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        checkVaults();
+        checkPiers();
         checkGravelBar();
         checkRavine(false);
         checkRavine(true);
@@ -155,5 +173,44 @@ public final class LegacyRoadsCheck {
             require(reserved.lights.size() == 1, "harbour overlapped a reserved structure");
         }
         System.out.println("Classic crossings, coasts, foundations, approaches, spacing and population order passed.");
+    }
+
+    private static void checkPiers() {
+        IntPredicate sea=d->d>=0, land=d->d<0;
+        IntFunction<PierLayout.Outlet> ocean=d->d>=20?PierLayout.Outlet.OPEN_SEA:PierLayout.Outlet.COAST;
+        IntUnaryOperator bed=d->d<0?65:54;
+        require(PierLayout.suitableShore(62,64,sea,land,bed,ocean), "pier layout");
+        require(PierLayout.suitableShore(62,68,sea,land,bed,ocean), "pier layout");
+        require(!PierLayout.suitableShore(62,69,sea,land,bed,ocean), "cliff");
+        require(!PierLayout.suitableShore(62,64,sea,land,bed,d->PierLayout.Outlet.COAST), "inland lake");
+        require(!PierLayout.suitableShore(62,64,sea,land,bed,d->d==32?PierLayout.Outlet.PACK_ICE:ocean.apply(d)), "ice across the outlet");
+        require(!PierLayout.suitableShore(62,64,d->false,land,bed,ocean), "freshwater inlet");
+        require(!PierLayout.suitableShore(62,64,sea,land,d->d==28?62:bed.applyAsInt(d),ocean), "opposite bank");
+        require(!PierLayout.suitableShore(62,64,d->sea.test(d) && d!=4,land,bed,ocean), "disconnected water");
+        require(!PierLayout.suitableShore(62,64,d->true,d->false,d->54,ocean), "offshore");
+        require(!PierLayout.suitableShore(62,64,sea,d->false,d->54,ocean), "no shore behind the road");
+        require(!PierLayout.suitableShore(62,64,d->sea.test(d) || d==-6,land,bed,ocean), "narrow spit");
+        require(!PierLayout.suitableShore(62,64,sea,land,d->d==-2?60:d==-8?61:d==-16?62:bed.applyAsInt(d),ocean), "exposed tidal boulder");
+        require(PierLayout.suitableShore(62,64,sea,land,d->d==-2?60:bed.applyAsInt(d),ocean), "supported land behind a shallow bay");
+        // Two approaches compete for one cove on the server seed, regardless of the order chunks open.
+        require(PierLayout.hasHarbourPriority(new Road(20261121L,false,9),1790,-1), "pier layout");
+        require(!PierLayout.hasHarbourPriority(new Road(20261121L,true,10),1612,-1), "pier layout");
+        for (int x=-16;x<16;x++) for (int z=-16;z<16;z++) {
+            for (boolean eastWest:new boolean[]{true,false}) for (int sign:new int[]{-1,1}) {
+                for (int side:new int[]{-1,1}) for (int rise=-2;rise<=4;rise++) {
+                    PierLayout pier=new PierLayout(new Point(x,z),eastWest,sign,side,62,64+rise);
+                    require(pier.floor(0)==64+rise && pier.floor(6)==64, "pier layout");
+                    for (int s=0;s<=PierLayout.LENGTH;s++) {
+                        require(Math.abs(pier.floor(s+1)-pier.floor(s))<=1, "pier layout");
+                        require(pier.platform(s,0), "pier layout");
+                        for (int u:new int[]{PierLayout.MIN_SIDE,PierLayout.MAX_SIDE}) {
+                            Point p=pier.point(s,u);
+                            require(Math.abs((p.x()>>4)-(x>>4))<=1 && Math.abs((p.z()>>4)-(z>>4))<=1, "pier layout");
+                        }
+                    }
+                    require(pier.point(0,0).equals(pier.shore()), "pier layout");
+                }
+            }
+        }
     }
 }

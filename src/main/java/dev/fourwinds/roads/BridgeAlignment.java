@@ -1,6 +1,7 @@
 package dev.fourwinds.roads;
 
 import java.util.function.IntBinaryOperator;
+import java.util.stream.IntStream;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 /** A straight deck between two full-width seats in the terrain. Coordinates are along and across the road. */
@@ -28,7 +29,7 @@ record BridgeAlignment(int left, int right, Line line) {
             // A planned route already crosses the water on a straight line. Try that bearing and its neighbours only.
             int run=Math.max(1,lastBank-firstBank);
             int own=RoadLayout.clamp(Math.round((path.center(lastBank)-path.center(firstBank))*8f/run),-8,8);
-            skews=java.util.stream.IntStream.of(own,own-2,own+2).filter(k->k>=-8 && k<=8).toArray();
+            skews=IntStream.of(own,own-2,own+2).filter(k->k>=-8 && k<=8).toArray();
             shift=6;
         }
         for (int skew:skews) {
@@ -68,9 +69,9 @@ record BridgeAlignment(int left, int right, Line line) {
             int cut=Math.min(t-left,right-t)<=1?7:4;
             for (int offset=line.edge(t,-1);offset<=line.edge(t,1);offset++) {
                 int ground=terrain.applyAsInt(t,c+offset);
-                if (ground==Integer.MIN_VALUE || (ground>>1)>deck+cut) return Integer.MAX_VALUE;
-                wet|=offset==0 && (ground&1)!=0;
-                cost+=Math.max(0,(ground>>1)-deck);
+                if (ground==Integer.MIN_VALUE || Column.top(ground)>deck+cut) return Integer.MAX_VALUE;
+                wet|=offset==0 && Column.wet(ground);
+                cost+=Math.max(0,Column.top(ground)-deck);
             }
         }
         return wet?cost:Integer.MAX_VALUE;
@@ -85,7 +86,7 @@ record BridgeAlignment(int left, int right, Line line) {
             boolean solid=true;
             for (int offset=line.edge(t,-1);offset<=line.edge(t,1);offset++) {
                 int ground=terrain.applyAsInt(t,c+offset);
-                if (ground==Integer.MIN_VALUE || (ground&1)!=0 || (ground>>1)<deck-3) { solid=false;break; }
+                if (ground==Integer.MIN_VALUE || Column.wet(ground) || Column.top(ground)<deck-3) { solid=false;break; }
             }
             if (solid && previous && (d>=1 || dryLanding(path,terrain,t-side,bank,side,line))) return t-side;
             previous=solid;
@@ -99,7 +100,7 @@ record BridgeAlignment(int left, int right, Line line) {
             int distance=Math.abs(t-end),c=approach(path.center(t),line.at(end),distance);
             for (int off=RoadLayout.edge(path.width(),-1);off<=RoadLayout.edge(path.width(),1);off++) {
                 int sample=terrain.applyAsInt(t,c+off);
-                if (sample==Integer.MIN_VALUE || (sample&1)!=0) return false;
+                if (sample==Integer.MIN_VALUE || Column.wet(sample)) return false;
             }
         }
         return true;
@@ -113,7 +114,7 @@ record BridgeAlignment(int left, int right, Line line) {
                 if (deckDepth(width,off,center(t-1),c,center(t+1))<0) continue;
                 int bed=terrain.applyAsInt(t,c+off);
                 if (bed==Integer.MIN_VALUE) return new BridgeBay(left,right);
-                if ((bed&1)!=0 || (bed>>1)<y-2) {
+                if (Column.wet(bed) || Column.top(bed)<y-2) {
                     first=Math.min(first,t);
                     last=t;
                     break;

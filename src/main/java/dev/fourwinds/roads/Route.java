@@ -55,7 +55,6 @@ final class Route implements Path {
         minZ=eastWest?lo:start; maxZ=eastWest?hi:end;
     }
 
-    int id() { return id; }
     Tier tier() { return tier; }
     @Override public boolean eastWest() { return eastWest; }
     @Override public int width() { return tier.width; }
@@ -75,6 +74,19 @@ final class Route implements Path {
         if (last.kind()!=End.JUNCTION) d=Math.min(d,Math.abs(t-end()));
         return d;
     }
+
+    /** True for the last stretch of a route that runs into a village street, where it may join the street. */
+    boolean entersStreet(int t) {
+        return first.opensIntoStreet() && Math.abs(t-start)<=16 || last.opensIntoStreet() && Math.abs(t-end())<=16;
+    }
+
+    int along(Point p) { return p.along(eastWest); }
+
+    /** True when the planned centre line passes within {@code margin} blocks of a point, measured across the road. */
+    boolean passes(Point p,int margin) { return Math.abs(p.across(eastWest)-center(p.along(eastWest)))<=margin; }
+
+    /** The same, allowing for how far a bridge may shift the road off its planned line. */
+    boolean mayReach(Point p,int margin) { return passes(p,BridgeAlignment.MAX_SHIFT+margin); }
 
     @Override public boolean contains(int t) { return t>=start && t<=end(); }
 
@@ -108,7 +120,6 @@ final class Route implements Path {
         int x=chunkX<<4,z=chunkZ<<4;
         return x+15>=minX-margin && x<=maxX+margin && z+15>=minZ-margin && z<=maxZ+margin;
     }
-
 
     @Override public boolean equals(Object other) {
         return other instanceof Route r && r.id==id && r.start==start && r.eastWest==eastWest && r.centers.length==centers.length;

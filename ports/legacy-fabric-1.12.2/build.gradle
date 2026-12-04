@@ -20,7 +20,7 @@ sourceSets.main.java.srcDir('../legacy-common/src/main/java')
 tasks.named('compileJava') {
     source fileTree('../../src/main/java') {
         include 'dev/fourwinds/roads/RoadLayout.java', 'dev/fourwinds/roads/RoadSection.java',
-                'dev/fourwinds/roads/BridgeBay.java', 'dev/fourwinds/roads/WaysidePlan.java', 'dev/fourwinds/roads/PierLayout.java'
+                'dev/fourwinds/roads/BridgeBay.java', 'dev/fourwinds/roads/WaysidePlan.java'
     }
 }
 processResources {
@@ -32,9 +32,4 @@ processResources {
 }
 
 sourceSets.test.java.srcDir('../legacy-common/src/test/java')
-tasks.register('checkRoads', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.fourwinds.roads.LegacyRoadsCheck'
-}
-check.dependsOn checkRoads
+apply from: '../../gradle/checks.gradle'

@@ -5,10 +5,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -21,12 +25,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.StructureFeature;
+import net.minecraft.world.level.levelgen.feature.structures.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.feature.structures.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.material.Material;
+import org.apache.logging.log4j.LogManager;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 public final class Roads116 implements LegacyRoads.Land {
@@ -72,10 +79,10 @@ public final class Roads116 implements LegacyRoads.Land {
         catch (RuntimeException | LinkageError e) { failed(e); }
     }
 
-    private static final java.util.concurrent.atomic.AtomicBoolean FAILED = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final AtomicBoolean FAILED = new AtomicBoolean();
 
     private static void failed(Throwable error) {
-        if (FAILED.compareAndSet(false, true)) org.apache.logging.log4j.LogManager.getLogger("Four Winds Roadworks")
+        if (FAILED.compareAndSet(false, true)) LogManager.getLogger("Four Winds Roadworks")
                 .error("A road failed and was left out. The game carries on; later failures are not logged.", error);
     }
 
@@ -92,7 +99,7 @@ public final class Roads116 implements LegacyRoads.Land {
             for (StructureStart<?> start : chunk.getAllStarts().values()) {
                 if (!start.isValid()) continue;
                 if (start.getFeature() == StructureFeature.VILLAGE && !start.getPieces().isEmpty()) {
-                    net.minecraft.core.Vec3i town = start.getPieces().get(0).getBoundingBox().getCenter();
+                    Vec3i town = start.getPieces().get(0).getBoundingBox().getCenter();
                     villages.add(town.getX());
                     villages.add(town.getZ());
                 }
@@ -101,7 +108,7 @@ public final class Roads116 implements LegacyRoads.Land {
                     if (!b.intersects(cx * 16 - 36, cz * 16 - 36, cx * 16 + 51, cz * 16 + 51)) continue;
                     if (piece instanceof PoolElementStructurePiece && ((PoolElementStructurePiece)piece).getElement().getProjection()
                             == StructureTemplatePool.Projection.TERRAIN_MATCHING) continue;
-                    boxes.add(new net.minecraft.nbt.IntArrayTag(new int[]{b.x0,b.y0,b.z0,b.x1,b.y1,b.z1}));
+                    boxes.add(new IntArrayTag(new int[]{b.x0,b.y0,b.z0,b.x1,b.y1,b.z1}));
                 }
             }
         }
@@ -209,15 +216,15 @@ public final class Roads116 implements LegacyRoads.Land {
         Direction side = p.eastWest() ? (p.side()>0 ? Direction.SOUTH : Direction.NORTH)
                 : (p.side()>0 ? Direction.EAST : Direction.WEST);
         Mirror mirror = rotation.rotate(Direction.SOUTH)==side ? Mirror.NONE : Mirror.LEFT_RIGHT;
-        net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings settings =
-                new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings().setMirror(mirror)
+        StructurePlaceSettings settings =
+                new StructurePlaceSettings().setMirror(mirror)
                         .setRotation(rotation).setKnownShape(true).setIgnoreEntities(true)
                         .setBoundingBox(new BoundingBox(tileX,1,tileZ,tileX+15,254,tileZ+15));
         Point start = p.point(0,PierLayout.MIN_SIDE);
         BlockPos origin = new BlockPos(start.x(),p.deck()+1,start.z());
-        net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate drawing =
+        StructureTemplate drawing =
                 region.getLevel().getStructureManager().get(FourWinds.id("coastal_lighthouse"));
-        if (drawing != null) drawing.placeInWorld(region,origin,origin,settings,new java.util.Random(origin.asLong()),18);
+        if (drawing != null) drawing.placeInWorld(region,origin,origin,settings,new Random(origin.asLong()),18);
     }
     @Override public void waypost(int x, int y, int z, Spur target) {
         BlockPos pos = new BlockPos(x,y+1,z);

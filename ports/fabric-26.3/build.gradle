@@ -6,8 +6,8 @@ repositories { mavenCentral() }
 
 dependencies {
     minecraft 'com.mojang:minecraft:26.3'
-    implementation 'net.fabricmc:fabric-loader:0.20.1'
-    implementation 'net.fabricmc.fabric-api:fabric-api:0.167.0+26.3'
+    implementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.20.1'}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.167.0'}+26.3"
 }
 
 ext.roadworks26 = [minecraftRange: '[26.3,26.4)', loaderRange: '', packFormat: '121', forgeMajors: '[66,67)', roots: ['src/mc26', 'ports/fabric26-common/src/main', 'src/mc26.3']]
@@ -15,7 +15,7 @@ apply from: '../modern26.gradle'
 
 processResources {
     exclude 'META-INF/neoforge.mods.toml', 'data/fourwindsroadworks/neoforge/**'
-    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '26.3', javaVersion: '25', apiVersion: '0.167.0') }
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '26.3', javaVersion: '25', apiVersion: '0.160.6', loaderVersion: '0.19.3') }
 }
 
 // Opens the world prepared for checking wayposts, when there is one.

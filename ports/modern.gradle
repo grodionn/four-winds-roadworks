@@ -6,23 +6,18 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(minecraftVersion == '1.2
 sourceSets.main.java.srcDir(new File(commonRoot, 'src/main/java'))
 if (minecraftVersion != '1.18.2') sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.19-plus/java'))
 if (minecraftVersion in ['1.21.1', '1.20.1']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.20-plus/java'))
+if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.20-minus/java'))
+if (minecraftVersion in ['1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.19-minus/java'))
 sourceSets.main.java.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/java"))
 sourceSets.main.resources.srcDir(new File(commonRoot, 'src/main/resources'))
 sourceSets.main.resources.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/resources"))
 sourceSets.test.java.srcDir(new File(commonRoot, 'src/test/java'))
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('processResources') { inputs.property('modVersion', project.version) }
-tasks.register('checkRoads', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.fourwinds.roads.RoadLayoutCheck'
-    enableAssertions = true
-}
-check.dependsOn checkRoads
+apply from: '../../gradle/checks.gradle'
 
 if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) {
     tasks.named('processResources') {
-        exclude 'data/fourwindsroadworks/structure/**'
         eachFile { entry ->
             entry.path = entry.path.replace('/tags/block/', '/tags/blocks/').replace('/tags/fluid/', '/tags/fluids/')
             if (minecraftVersion == '1.18.2') entry.path = entry.path.replace('/tags/worldgen/structure/', '/tags/worldgen/configured_structure_feature/')

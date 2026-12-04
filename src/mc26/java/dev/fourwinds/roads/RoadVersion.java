@@ -1,12 +1,12 @@
 package dev.fourwinds.roads;
 
+import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -17,13 +17,8 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 
 final class RoadVersion {
-    // Minecraft 26.x lays the noise terrain, the surface and the carvers in one step.
-    static final ChunkStatus CARVERS = ChunkStatus.TERRAIN;
-    static final ChunkStatus STRUCTURE_STARTS = ChunkStatus.STRUCTURE_STARTS;
     static final String DEFAULT_SOIL = "entisol";
     static final Block SHORT_GRASS = Blocks.SHORT_GRASS;
 
@@ -31,15 +26,10 @@ final class RoadVersion {
         return path;
     }
 
-    static boolean full(ChunkAccess chunk) { return chunk.getPersistedStatus() == ChunkStatus.FULL; }
     static boolean lit(ChunkAccess chunk) { return chunk.getPersistedStatus().isOrAfter(ChunkStatus.LIGHT); }
-    static StructurePlaceSettings dry(StructurePlaceSettings settings) { return settings.setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING); }
     static CompoundTag saveEntity(BlockEntity entity, WorldGenRegion level) { return entity.saveWithFullMetadata(level.registryAccess()); }
-    static CompoundTag saveStack(ItemStack stack, WorldGenRegion level) {
-        return (CompoundTag)ItemStack.CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
-    }
 
-    static Tag signText(WorldGenRegion level, java.util.List<Component> lines) {
+    static Tag signText(WorldGenRegion level, List<Component> lines) {
         var text = SignText.EMPTY.asMutable();
         for (int i = 0; i < lines.size(); i++) text.setLine(i, lines.get(i));
         return SignText.CODEC.encodeStart(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), text.asImmutable()).getOrThrow();

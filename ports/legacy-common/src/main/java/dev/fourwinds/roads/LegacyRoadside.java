@@ -7,7 +7,7 @@ import static dev.fourwinds.roads.LegacyRoads.Material.*;
 final class LegacyRoadside {
     static void place(LegacyRoads network, LegacyRoads.Land land, Road road, int minX, int minZ, List<Path> paths) {
         int along = road.eastWest() ? minX : minZ;
-        int group = Math.floorDiv(along+8,2*SPACING), t = stopStation(road,group);
+        int group = Math.floorDiv(along+8,2*SPACING), t = stopStation(road.seed(),road,group);
         if (t<along+2 || t>along+13) return;
         int side = roll(land.seed()+2137,road.index(),group,2)==0 ? -1 : 1;
         Point center = network.on(land,road,t);

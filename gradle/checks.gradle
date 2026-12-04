@@ -1,0 +1,10 @@
+// Runs the road checks of this version with every build. Also applied by the standalone Gradle 4.9 build for Forge 1.12.2.
+def checks = "dev.fourwinds.roads.${roadworksMinecraft in ['1.12.2', '1.16.5'] ? 'LegacyRoadsCheck' : 'RoadLayoutCheck'}"
+task checkRoads(type: JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    if (gradle.gradleVersion.startsWith('4.')) main = checks
+    else mainClass = checks
+    enableAssertions = true
+}
+check.dependsOn checkRoads

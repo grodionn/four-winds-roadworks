@@ -1,11 +1,13 @@
 package dev.fourwinds.roads.mixin;
 
 import dev.fourwinds.roads.ChunkField;
+import dev.fourwinds.roads.FourWinds;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -13,8 +15,8 @@ import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -26,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(SerializableChunkData.class)
 abstract class ChunkDataMixin {
-    @org.spongepowered.asm.mixin.Unique
+    @Unique
     private static final Map<SerializableChunkData, CompoundTag> FOURWINDS$PENDING = Collections.synchronizedMap(new IdentityHashMap<>());
 
     @Inject(method = "copyOf", at = @At("RETURN"))
@@ -45,9 +47,9 @@ abstract class ChunkDataMixin {
     @Inject(method = "parse", at = @At("RETURN"))
     private static void fourwinds$parse(LevelHeightAccessor height, PalettedContainerFactory containers, CompoundTag tag,
             CallbackInfoReturnable<SerializableChunkData> callback) {
-        if (callback.getReturnValue() != null && tag.contains(dev.fourwinds.roads.FourWinds.ID)) {
+        if (callback.getReturnValue() != null && tag.contains(FourWinds.ID)) {
             var root = new CompoundTag();
-            root.put(dev.fourwinds.roads.FourWinds.ID, tag.get(dev.fourwinds.roads.FourWinds.ID));
+            root.put(FourWinds.ID, tag.get(FourWinds.ID));
             FOURWINDS$PENDING.put(callback.getReturnValue(), root);
         }
     }
