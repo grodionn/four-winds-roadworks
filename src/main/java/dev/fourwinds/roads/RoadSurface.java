@@ -510,8 +510,11 @@ final class RoadSurface {
             // A step of laid stones, some of them mossy, so the row across the road does not read as a kerb. A winter
             // road climbs on stone too, never on earth.
             boolean mossy=style!=RoadStyle.SNOWY && blotch(salt+229,t,offset)>(overgrown?50:70);
-            paving=landing?(mossy?Blocks.MOSSY_COBBLESTONE_SLAB:Blocks.COBBLESTONE_SLAB)
-                    :(mossy?Blocks.MOSSY_COBBLESTONE_STAIRS:Blocks.COBBLESTONE_STAIRS);
+            // Where the area lays cobbled deepslate the steps mix it in too, so the flights do not show as pale bands
+            // between the darker level rows.
+            boolean dark=!mossy && area.kerb()==RegionCharacter.Kerb.COBBLED_DEEPSLATE && roll(salt+233,t,offset,100)<55;
+            paving=landing?(mossy?Blocks.MOSSY_COBBLESTONE_SLAB:dark?Blocks.COBBLED_DEEPSLATE_SLAB:Blocks.COBBLESTONE_SLAB)
+                    :(mossy?Blocks.MOSSY_COBBLESTONE_STAIRS:dark?Blocks.COBBLED_DEEPSLATE_STAIRS:Blocks.COBBLESTONE_STAIRS);
         }
         else paving=landing?RoadGame.EARTH_SLAB:RoadGame.EARTH_STAIRS;
     }
@@ -619,6 +622,7 @@ final class RoadSurface {
         }
         if (block instanceof StairBlock) return Blocks.COBBLESTONE_STAIRS;
         if (block==Blocks.MOSSY_STONE_BRICK_SLAB) return Blocks.MOSSY_COBBLESTONE_SLAB;
+        if (block==Blocks.COBBLED_DEEPSLATE_SLAB) return Blocks.COBBLESTONE_SLAB;
         if (path.endsWith("_slab")) return Blocks.STONE_BRICK_SLAB;
         if (block==Blocks.COBBLED_DEEPSLATE) return Blocks.COBBLESTONE;
         if (block==Blocks.MOSSY_COBBLESTONE || block==Blocks.MOSSY_STONE_BRICKS || block==Blocks.CRACKED_STONE_BRICKS) return Blocks.COBBLESTONE;

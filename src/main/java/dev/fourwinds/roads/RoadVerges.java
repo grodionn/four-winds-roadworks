@@ -94,6 +94,19 @@ final class RoadVerges {
         int t=nearest.along(p);
         var survey=terrain.survey(nearest);
         Point edge=survey.point(t, edgeOffset);
+        if (terrain.finish.styled) {
+            // An imperial ditch is decided from the plan, the survey and this column alone. The road's edge and spine
+            // may lie in the next chunk, built or not yet, so their blocks are not read for it.
+            var rows=terrain.finish.rows(nearest);
+            if (rows.imperial && rows.ditched(t,survey.offset(p))) {
+                var ground=terrain.column(p);
+                int deck=survey.grade(t),surveyed=terrain.surveyed(edge);
+                if (!ground.valid() || ground.water() || ground.sea() || !ground.state().is(RoadBlocks.GROUND)
+                        || ground.y()!=deck || Column.wet(surveyed) || Column.wet(terrain.surveyed(survey.point(t,0)))
+                        || Column.top(surveyed)-deck<-EMBANKMENT || Column.top(surveyed)-deck>9 || survey.raised(t)) return null;
+                return ditch(terrain,nearest,p,ground,deck);
+            }
+        }
         var ground = terrain.column(p);
         var roadEdge = terrain.column(edge);
         var spine=terrain.column(survey.point(t,0));

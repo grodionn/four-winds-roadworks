@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -502,7 +503,10 @@ final class RoadsideDressing {
                 boolean deep=look.style(t)==RoadStyle.DEEP_FOREST;
                 if (roll(salt+6,cell,0,100)>=(deep?45:25)) continue;
                 int rows=2+roll(salt+7,cell,0,2),width=2+roll(salt+8,cell,0,2),shape=roll(salt+9,cell,0,100);
-                for (int shift:new int[]{0,3,-3,6,-6}) {
+                // Only a chunk that holds a cell of one of the spots weighs them; the others lie beside it, so it
+                // reads no ground further away than its neighbours.
+                if (!pileTouches(route,look,t,side,rows,width)) continue;
+                for (int shift:PILE_SHIFTS) {
                     int at=t+shift;
                     if (!route.contains(at) || !furniture.rural(route,at)) continue;
                     int across=terrain.finish.laneEdge(route,at,side)+(look.imperial()?3:2)*side;
@@ -510,6 +514,24 @@ final class RoadsideDressing {
                 }
             }
         }
+    }
+
+    private static final int[] PILE_SHIFTS={0,3,-3,6,-6};
+
+    // True when a cell of one of the spots tried for a log pile at row t lies in this chunk.
+    private boolean pileTouches(Route route,RouteCharacter look,int t,int side,int rows,int width) {
+        var lane=terrain.survey(route);
+        for (int shift:PILE_SHIFTS) {
+            int at=t+shift;
+            if (!route.contains(at)) continue;
+            int across=terrain.finish.laneEdge(route,at,side)+(look.imperial()?3:2)*side;
+            int crossing=lane.point(at,across).across(route.eastWest());
+            for (int r=0;r<rows;r++) for (int c=0;c<width;c++) {
+                int row=at+r;
+                if (owns(route.eastWest()?new Point(row,crossing+c*side):new Point(crossing+c*side,row))) return true;
+            }
+        }
+        return false;
     }
 
     // -1: the spot does not suit, try the next; 0: it suits but lies partly outside this chunk, so this chunk
@@ -720,6 +742,8 @@ final class RoadsideDressing {
         if (floor==Integer.MIN_VALUE || terrain.protectedAt(p,floor,floor+2,false)) return false;
         var ground=level.getBlockState(pos.setY(floor));
         var at=pos.setY(floor+1).immutable();
+        // Open to the sky but for leaves: never inside a bank raised over the verge, nor in a hollow under an overhang.
+        if (!level.getBlockState(at).isAir() || at.getY()<level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,p.x(),p.z())) return false;
         var state=plant.state();
         // A mushroom's own test asks for shade the light engine has not worked out yet; the dark wood gives it.
         boolean fits=state.getBlock() instanceof MushroomBlock?RoadBlocks.softVerge(ground):state.canSurvive(level,at);
