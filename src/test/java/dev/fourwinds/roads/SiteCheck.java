@@ -12,7 +12,7 @@ import static dev.fourwinds.roads.RoadLayout.Point;
 /**
  * The roadside sites' drawings, checked without the game: every door and bed is whole, the inn's roof closes over its
  * room, no flame stands beside anything that burns, no part floats, every well's water is held in stone, every
- * footprint fits in a chunk; and a pass is found only where a road climbs to a real top.
+ * building fits in a chunk; and a pass is found only where a road climbs to a real top.
  */
 final class SiteCheck {
     private SiteCheck() {}
@@ -48,7 +48,8 @@ final class SiteCheck {
 
     private static void common(String name,List<Part> parts) {
         var map=SiteDrawing.byPosition(parts);
-        int[] b=SiteDrawing.bounds(parts);
+        // The building fits in one chunk; its yard may reach into the next.
+        int[] b=SiteDrawing.bounds(parts.stream().filter(p->!p.yard()).toList());
         assert b[1]-b[0]<16 && b[3]-b[2]<16:name+" does not fit in a chunk";
         for (var p:parts) {
             switch (p.piece()) {

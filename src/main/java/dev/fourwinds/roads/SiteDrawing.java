@@ -92,7 +92,7 @@ final class SiteDrawing {
     // ---- the inn ---------------------------------------------------------------------------------------
 
     /** The house's front wall stands this many rows from the road side of the site. */
-    static final int INN_MIN_SETBACK=2, INN_MAX_SETBACK=4;
+    static final int INN_MIN_SETBACK=2, INN_MAX_SETBACK=11;
     /** The roof line of the inn, by row away from the road, from the porch eave to the back eave. */
     private static final int[] INN_ROOF={3,4,5,6,6,5,4,3};
 

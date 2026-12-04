@@ -4,11 +4,12 @@ import java.util.ArrayList;
 
 /**
  * Where a road tops a pass: the planned level at that point is the highest within 150 rows either way and lies at least
- * twelve blocks above the lowest point on each side. Passes on one road lie at least 300 rows apart and 60 rows from its
- * ends. Plain Java, read from the route plan alone, so the checks can run it without the game.
+ * twelve blocks above the lowest point on each side. Passes on one road lie at least 300 rows apart and 100 rows from its
+ * ends, so a cairn never stands in a village. Plain Java, read from the route plan alone, so the checks can run it
+ * without the game.
  */
 final class RoadPasses {
-    static final int RISE=12, REACH=150, STEP=4;
+    static final int RISE=12, REACH=150, STEP=4, FROM_ENDS=100;
 
     private RoadPasses() {}
 
@@ -25,7 +26,7 @@ final class RoadPasses {
         int reach=REACH/STEP,last=-1;
         for (int j=0;j<n;j++) {
             int s=j*STEP;
-            if (s<60 || s>length-60) continue;
+            if (s<FROM_ENDS || s>length-FROM_ENDS) continue;
             int lowBefore=Integer.MAX_VALUE,lowAfter=Integer.MAX_VALUE;
             boolean top=true;
             for (int k=Math.max(0,j-reach);k<=Math.min(n-1,j+reach) && top;k++) {

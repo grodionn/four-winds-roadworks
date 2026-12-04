@@ -51,20 +51,26 @@ import static dev.fourwinds.roads.RoadLayout.*;
 final class RoadSites {
     enum Kind { INN, WELL, SHRINE, CAIRN, CAMP }
 
-    private static final int INN_LENGTH=500, INN_STEP=6, INN_TRIES=4, INN_REACH=INN_STEP*INN_TRIES+8;
-    private static final int SHRINE_LENGTH=420, SHRINE_FROM_ENDS=150, SHRINE_TRIES=3, SHRINE_STEP=5;
+    private static final int INN_LENGTH=500, INN_STEP=4, INN_TRIES=6, INN_REACH=INN_STEP*INN_TRIES+8, INN_SPACING=240;
+    private static final int SHRINE_LENGTH=420, SHRINE_FROM_ENDS=150, SHRINE_TRIES=3, SHRINE_STEP=5, SHRINE_CLEAR=40;
     private static final int PASS_STEP=RoadPasses.STEP, PASS_TRIES=3;
     private static final int WARN_NEAR=40, WARN_FAR=80;
     private static final String[] CLOTH={"white","yellow","orange","red","brown","light_gray","lime"};
     private static final String[] BEDS={"red","blue","green","brown","cyan","yellow","white"};
     private static final String[] FLOWERS={"poppy","dandelion","cornflower","oxeye_daisy","azure_bluet","allium"};
-    private static final int NOTICES=10;
+    private static final int NOTICES=10, BOARD_REACH=16;
     private static final Site[] NONE={};
 
     /** One site: the corner of its frame, its level, and which way its u and v run in the world. */
     record Site(Kind kind,Point front,int y,boolean eastWest,int side,int flip,int variant,String wood,String stone,String quarry) {
         Point point(int u,int v) {
             return eastWest?new Point(front.x()+u*flip,front.z()+v*side):new Point(front.x()+v*side,front.z()+u*flip);
+        }
+
+        /** A point of the building, whose chunk builds it. Yard parts may lie in the next chunk. */
+        Point home() {
+            for (var part:drawing()) if (!part.yard()) return point(part.u(),part.v());
+            return front;
         }
 
         List<Part> drawing() {
@@ -215,11 +221,25 @@ final class RoadSites {
             if (here.board()!=null && terrain.owns(here.board().frame().front())) buildBoard(terrain,here.board());
         }
         for (var site:sites) {
-            if (site==null || !terrain.owns(site.front())) continue;
-            if (!prepare(terrain,site)) { SiteDump.note("unprepared "+site.kind()+" "+SiteDump.xz(site.front())+" y="+site.y()); continue; }
-            terrain.clearance.site(site.save());
-            SiteDump.note("planned "+site.kind()+" "+SiteDump.xz(site.front())+" y="+site.y());
+            if (site==null) continue;
+            // The chunk of the building builds it; a chunk holding only some of its yard (the end of a path, a
+            // hitching rail) builds those.
+            boolean building=terrain.owns(site.home());
+            if (!building && !ownsYard(terrain,site)) continue;
+            if (!prepare(terrain,site,building)) {
+                if (building) SiteDump.note("unprepared "+site.kind()+" "+SiteDump.xz(site.front())+" y="+site.y());
+                continue;
+            }
+            var tag=site.save();
+            if (!building) tag.putBoolean("yard",true);
+            terrain.clearance.site(tag);
+            if (building) SiteDump.note("planned "+site.kind()+" "+SiteDump.xz(site.front())+" y="+site.y());
         }
+    }
+
+    private static boolean ownsYard(RoadTerrain terrain,Site site) {
+        for (var part:site.drawing()) if (part.yard() && terrain.owns(site.point(part.u(),part.v()))) return true;
+        return false;
     }
 
     // True when a stretch of the road around position s may reach this chunk.
@@ -234,18 +254,27 @@ final class RoadSites {
         return false;
     }
 
-    // The structures checked, the trees felled. False when the site cannot stand here after all.
-    private static boolean prepare(RoadTerrain terrain,Site site) {
+    // The structures checked, the trees felled, for the columns of the site in this chunk: all of the building with
+    // the yard beside it, or only some yard. False when the site, or this chunk's part of its yard, cannot stand here.
+    private static boolean prepare(RoadTerrain terrain,Site site,boolean building) {
         var parts=site.drawing();
         int top=0;
         for (var part:parts) top=Math.max(top,part.h());
         var columns=new HashSet<Long>();
         for (var part:parts) {
-            if (!columns.add(Column.key(part.u(),part.v()))) continue;
             Point p=site.point(part.u(),part.v());
-            if (!terrain.owns(p) || terrain.protectedAt(p,site.y()-3,site.y()+top+1,false)) return false;
+            if (!terrain.owns(p) || !building && !part.yard() || !columns.add(Column.key(part.u(),part.v()))) continue;
+            if (terrain.protectedAt(p,site.y()-3,site.y()+top+1,false)) return false;
         }
-        // A tree standing on the site is felled whole now, while its neighbours can still be reached.
+        // A tree standing on the site is felled whole now, while its neighbours can still be reached. Round an inn
+        // the yard is cleared too, so no trunk stands at its door or against its walls.
+        if (site.kind()==Kind.INN) {
+            int[] b=SiteDrawing.bounds(parts);
+            for (int u=b[0]-1;u<=b[1]+1;u++) for (int v=Math.max(0,b[2]-1);v<=b[3]+1;v++) {
+                Point p=site.point(u,v);
+                if (terrain.owns(p)) columns.add(Column.key(u,v));
+            }
+        }
         var pos=new BlockPos.MutableBlockPos();
         for (long column:columns) {
             Point p=site.point((int)(column>>32),(int)column);
@@ -274,6 +303,8 @@ final class RoadSites {
     private static Site[] innPlan(RoadTerrain terrain,RouteChain road,int centre) {
         if (terrain.network.tfc) return NONE;
         long seed=terrain.network.seed;
+        SiteDump.reset();
+        if (outranked(terrain.network,seed,road,centre)) { SiteDump.note("none INN "+SiteDump.xz(at(road,centre))+" outranked"); return NONE; }
         long salt=seed^0x2b1e5ca7eL^((long)road.leg(0).route()*0x632be59bd9b4e019L);
         int preferred=roll(salt,1,2,2)==0?-1:1,turn=roll(salt,3,4,2)==0?-1:1;
         for (int k=0;k<=2*INN_TRIES;k++) {
@@ -289,7 +320,9 @@ final class RoadSites {
             String wood=wood(style,look.region(t));
             String stone=stone(style);
             int colour=roll(salt,s,5,CLOTH.length);
-            for (int side:new int[]{preferred,-preferred}) for (int a=SiteDrawing.INN_MIN_SETBACK;a<=SiteDrawing.INN_MAX_SETBACK;a++)
+            // The house as near the road as the ground and the chunk allow; a camp keeps close to the road.
+            int far=desert?SiteDrawing.INN_MIN_SETBACK+4:SiteDrawing.INN_MAX_SETBACK;
+            for (int a=SiteDrawing.INN_MIN_SETBACK;a<=far;a++) for (int side:new int[]{preferred,-preferred})
                 for (int flip:new int[]{turn,-turn}) {
                     var site=desert?frame(terrain,leg,t,side,flip,Kind.CAMP,colour,wood,stone,a-SiteDrawing.INN_MIN_SETBACK)
                             :frame(terrain,leg,t,side,flip,Kind.INN,a,wood,stone,0);
@@ -301,7 +334,40 @@ final class RoadSites {
                     return well==null?new Site[]{site}:new Site[]{site,well};
                 }
         }
+        SiteDump.why("INN",at(road,centre));
         return NONE;
+    }
+
+    /**
+     * True when another road's inn would stand within {@link #INN_SPACING} of this one and comes first: two roads may
+     * run side by side for a while or meet near their middles, and two inns in sight of each other look planned. The
+     * more important road keeps its inn, then the longer one. Every road within reach is looked at, so both roads of a
+     * pair come to the same answer.
+     */
+    private static boolean outranked(RoadNetwork network,long seed,RouteChain road,int s) {
+        Point here=at(road,s);
+        var rivals=new HashMap<Integer,RouteChain>();
+        int reach=INN_SPACING/16+1;
+        for (int dx=-reach;dx<=reach;dx+=3) for (int dz=-reach;dz<=reach;dz+=3)
+            for (Route route:network.near(new ChunkPos((here.x()>>4)+dx,(here.z()>>4)+dz))) rivals.putIfAbsent(route.chain().leg(0).route(),route.chain());
+        int id=road.leg(0).route();
+        var importance=RouteImportance.of(road);
+        for (var rival:rivals.values()) {
+            int rivalId=rival.leg(0).route();
+            if (rivalId==id) continue;
+            int[] window=innWindow(seed,rival);
+            if (window==null || at(rival,window[0]).distanceTo(here)>=INN_SPACING) continue;
+            var other=RouteImportance.of(rival);
+            int order=other!=importance?Integer.compare(other.ordinal(),importance.ordinal())
+                    :rival.length()!=road.length()?Integer.compare(road.length(),rival.length()):Integer.compare(rivalId,id);
+            if (order<0) return true;
+        }
+        return false;
+    }
+
+    private static Point at(RouteChain road,int s) {
+        int i=road.legAt(s);
+        return road.leg(i).point(road.row(i,s),0);
     }
 
     /**
@@ -310,16 +376,16 @@ final class RoadSites {
      */
     private static Site frame(RoadTerrain terrain,Route leg,int t,int side,int flip,Kind kind,int variant,String wood,String stone,int offset) {
         var lane=terrain.survey(leg);
-        for (int d=-9;d<=9;d++) if (lane.raised(t+d) || lane.surveyedWet(t+d)) return null;
+        for (int d=-9;d<=9;d++) if (lane.raised(t+d) || lane.surveyedWet(t+d)) return SiteDump.no("raised");
         Point front=lane.point(t,terrain.finish.edge(leg,t,side)+(2+offset)*side);
         var site=new Site(kind,front,0,leg.eastWest(),side,flip,variant,wood,stone,terrain.quarry(front));
-        return level(terrain,leg,site,t,kind==Kind.INN?2:1);
+        return level(terrain,leg,site,t,kind==Kind.INN?3:1);
     }
 
     /**
      * The site at its level, the highest surveyed ground under it, or null. Building columns may lie up to
-     * {@code fall} lower, on a stone footing. The road beside it must run at about the same level, so its banks are
-     * not graded under the site.
+     * {@code fall} lower, on a stone footing. The building stands in one chunk; its yard may reach into the next. The
+     * road beside it must run at about the same level, so its banks are not graded under the site.
      */
     private static Site level(RoadTerrain terrain,Route leg,Site site,int t,int fall) {
         var parts=site.drawing();
@@ -327,27 +393,32 @@ final class RoadSites {
         for (var part:parts) columns.merge(Column.key(part.u(),part.v()),part.yard(),(a,b)->a && b);
         int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
         Point first=null;
+        // The building stands in one chunk; its yard may reach into the next.
         for (var column:columns.entrySet()) {
             Point p=site.point((int)(column.getKey()>>32),(int)(long)column.getKey());
+            if (column.getValue()) continue;
             if (first==null) first=p;
-            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return null;
+            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return SiteDump.no("chunk");
+        }
+        for (var column:columns.entrySet()) {
+            Point p=site.point((int)(column.getKey()>>32),(int)(long)column.getKey());
             int ground=terrain.surveyed(p);
-            if (Column.wet(ground)) return null;
+            if (Column.wet(ground)) return SiteDump.no("wet");
             if (column.getValue()) continue;
             high=Math.max(high,Column.top(ground));
             low=Math.min(low,Column.top(ground));
         }
-        if (high==Integer.MIN_VALUE || high-low>fall || high+10>=RoadGame.maxY(terrain.level)) return null;
+        if (high==Integer.MIN_VALUE || high-low>fall || high+10>=RoadGame.maxY(terrain.level)) return SiteDump.no("uneven");
         int y=high;
         for (var column:columns.entrySet()) {
             if (!column.getValue()) continue;
             int top=Column.top(terrain.surveyed(site.point((int)(column.getKey()>>32),(int)(long)column.getKey())));
-            if (top<y-3 || top>y+1) return null;
+            if (top<y-3 || top>y+1) return SiteDump.no("yard");
         }
         // The door step and the front of the site sit no more than a block below the floor.
         for (var part:parts) if (part.piece()==Piece.DOORSTEP) {
             int top=Column.top(terrain.surveyed(site.point(part.u(),part.v())));
-            if (top<y-1 || top>y+1) return null;
+            if (top<y-1 || top>y+1) return SiteDump.no("doorstep");
         }
         if (!clearOfRoads(terrain,leg,site,parts,t)) return null;
         return new Site(site.kind(),site.front(),y,site.eastWest(),site.side(),site.flip(),site.variant(),site.wood(),site.stone(),site.quarry());
@@ -368,13 +439,13 @@ final class RoadSites {
             for (Route other:near) {
                 if (!other.mayReach(p,8)) continue;
                 int margin=other.equals(leg)?(part.yard()?1:2):4;
-                if (terrain.onRoad(other,p,margin)) return false;
+                if (terrain.onRoad(other,p,margin)) return SiteDump.fails(other.equals(leg)?"road":"other road");
             }
         }
         if (lo<=hi) for (int r=lo-1;r<=hi+1;r++) {
-            if (!leg.contains(r) || lane.raised(r)) return false;
+            if (!leg.contains(r) || lane.raised(r)) return SiteDump.fails("beside raised");
             int edge=Column.top(terrain.surveyed(lane.point(r,terrain.finish.edge(leg,r,site.side())+2*site.side())));
-            if (Math.abs(lane.grade(r)-edge)>1) return false;
+            if (Math.abs(lane.grade(r)-edge)>1) return SiteDump.fails("grade");
         }
         return true;
     }
@@ -389,7 +460,7 @@ final class RoadSites {
         if (roll(salt,length,7,100)>=40) return -1;
         // A quarter of the way along from one end or the other, so it never meets the inn halfway.
         int quarter=length/4+roll(salt,length,9,Math.max(1,length/10))-length/20;
-        int s=roll(salt,length,11,2)==0?quarter:length-1-quarter;
+        int s=awayFromStops(seed,road,roll(salt,length,11,2)==0?quarter:length-1-quarter,SHRINE_TRIES*SHRINE_STEP+SHRINE_CLEAR);
         if (s<SHRINE_FROM_ENDS || s>length-1-SHRINE_FROM_ENDS) return -1;
         int[] inn=innWindow(seed,road);
         if (inn!=null && Math.abs(s-inn[0])<INN_REACH+60) return -1;
@@ -400,6 +471,7 @@ final class RoadSites {
     private static Site[] shrinePlan(RoadTerrain terrain,RouteChain road,int centre) {
         long seed=terrain.network.seed;
         long salt=seed^0x51e7b0a7L^((long)road.leg(0).route()*0x632be59bd9b4e019L);
+        SiteDump.reset();
         int preferred=roll(salt,5,6,2)==0?-1:1;
         int flowers=1+roll(salt,7,8,3);
         for (int k=0;k<=2*SHRINE_TRIES;k++) {
@@ -407,14 +479,34 @@ final class RoadSites {
             int i=road.legAt(s);
             var leg=road.leg(i);
             int t=road.row(i,s);
-            if (leg.fromEnd(t)<16 || nearStop(seed,leg,t,40)) continue;
+            if (leg.fromEnd(t)<16 || nearStop(seed,leg,t,SHRINE_CLEAR)) continue;
             var style=terrain.character(leg).style(t);
             for (int side:new int[]{preferred,-preferred}) for (int offset=1;offset<=2;offset++) {
                 var site=frame(terrain,leg,t,side,1,Kind.SHRINE,flowers,"spruce",stone(style),offset);
                 if (site!=null) return new Site[]{site};
             }
         }
+        SiteDump.why("SHRINE",at(road,centre));
         return NONE;
+    }
+
+    /**
+     * Position s moved along its leg until every stop station is at least {@code reach} rows away, or -1 when that
+     * leaves the leg or meets another station. Stop stations are read without the sites' own rows, so this never
+     * asks itself.
+     */
+    private static int awayFromStops(long seed,RouteChain road,int s,int reach) {
+        if (s<0 || s>=road.length()) return -1;
+        int i=road.legAt(s);
+        var leg=road.leg(i);
+        int t=road.row(i,s);
+        for (int station:RoadsideStop.stopStations(seed,leg,t)) {
+            if (Math.abs(station-t)>=reach) continue;
+            int moved=station+(t>=station?reach:-reach);
+            if (!leg.contains(moved) || nearStop(seed,leg,moved,reach)) return -1;
+            return road.along(i,moved);
+        }
+        return s;
     }
 
     private static boolean nearStop(long seed,Route leg,int t,int distance) {
@@ -436,6 +528,8 @@ final class RoadSites {
             long salt=seed^0xca1e5L^((long)road.leg(0).route()*0x9e3779b97f4a7c15L)^pass;
             int preferred=roll(salt,pass,1,2)==0?-1:1;
             int flip=roll(salt,pass,2,2)==0?-1:1;
+            boolean found=false;
+            SiteDump.reset();
             search:
             for (int k=0;k<=2*PASS_TRIES;k++) {
                 int s=pass+(k+1)/2*PASS_STEP*(k%2==0?-1:1);
@@ -445,11 +539,13 @@ final class RoadSites {
                 if (leg.fromEnd(t)<10) continue;
                 var look=terrain.character(leg);
                 var style=look.style(t);
-                for (int side:new int[]{preferred,-preferred}) for (int f:new int[]{flip,-flip}) {
-                    var site=frame(terrain,leg,t,side,f,Kind.CAIRN,0,wood(style,look.region(t)),stone(style),0);
-                    if (site!=null) { out.add(site); break search; }
+                // Where the road runs aslant, the cairn and its bench stand a little farther off.
+                for (int offset=0;offset<=3;offset++) for (int side:new int[]{preferred,-preferred}) for (int f:new int[]{flip,-flip}) {
+                    var site=frame(terrain,leg,t,side,f,Kind.CAIRN,0,wood(style,look.region(t)),stone(style),offset);
+                    if (site!=null) { out.add(site); found=true; break search; }
                 }
             }
+            if (!found) SiteDump.why("CAIRN",at(road,pass));
         }
         return out.toArray(new Site[0]);
     }
@@ -520,6 +616,10 @@ final class RoadSites {
         SiteDump.note("sign warning "+SiteDump.xz(p)+" y="+y);
     }
 
+    private static void refused(Site frame,String reason) {
+        SiteDump.note("none BOARD "+SiteDump.xz(frame.front())+" build "+reason);
+    }
+
     private static Component words(String key) { return RoadGame.translated("sign.fourwindsroadworks."+key); }
 
     // ---- crossroads -----------------------------------------------------------------------------------------
@@ -548,10 +648,17 @@ final class RoadSites {
         var signs=Signpost.near(terrain,near,centre);
         long salt=seed^0xc055da7aL;
         Site well=null;
-        if (RoadConfig.CROSSROADS_WELLS.get() && roll(salt,centre.x(),centre.z(),3)==0) well=wellPlan(terrain,centre,arms.get(0),near,signs,salt);
+        if (RoadConfig.CROSSROADS_WELLS.get() && roll(salt,centre.x(),centre.z(),3)==0) {
+            SiteDump.reset();
+            well=wellPlan(terrain,centre,arms.get(0),near,signs,salt);
+            if (well==null) SiteDump.why("WELL",centre);
+        }
         Board board=null;
-        if (!terrain.network.tfc && RoadConfig.NOTICE_BOARDS.get() && arms.size()>=3 && roll(salt+1,centre.x(),centre.z(),100)<65)
+        if (!terrain.network.tfc && RoadConfig.NOTICE_BOARDS.get() && arms.size()>=3 && roll(salt+1,centre.x(),centre.z(),100)<65) {
+            SiteDump.reset();
             board=boardPlan(terrain,centre,arms,near,signs,well,salt);
+            if (board==null) SiteDump.why("BOARD",centre);
+        }
         return new Crossroads(well,board);
     }
 
@@ -583,10 +690,10 @@ final class RoadSites {
         for (var part:parts) {
             Point p=site.point(part.u(),part.v());
             if (first==null) first=p;
-            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return false;
-            for (Route r:near) if (r.mayReach(p,8) && terrain.onRoad(r,p,3)) return false;
-            for (var sign:signs) if (sign.p().distanceTo(p)<=2) return false;
-            for (Point q:otherCells) if (q.distanceTo(p)<=2) return false;
+            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return SiteDump.fails("chunk");
+            for (Route r:near) if (r.mayReach(p,8) && terrain.onRoad(r,p,3)) return SiteDump.fails("road");
+            for (var sign:signs) if (sign.p().distanceTo(p)<=2) return SiteDump.fails("signpost");
+            for (Point q:otherCells) if (q.distanceTo(p)<=2) return SiteDump.fails("other site");
         }
         return true;
     }
@@ -596,10 +703,10 @@ final class RoadSites {
         int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
         for (var part:parts) {
             int ground=terrain.surveyed(site.point(part.u(),part.v()));
-            if (Column.wet(ground)) return null;
+            if (Column.wet(ground)) return SiteDump.no("wet");
             high=Math.max(high,Column.top(ground)); low=Math.min(low,Column.top(ground));
         }
-        if (high-low>fall || high+10>=RoadGame.maxY(terrain.level)) return null;
+        if (high-low>fall || high+10>=RoadGame.maxY(terrain.level)) return SiteDump.no("uneven");
         return new Site(site.kind(),site.front(),high,site.eastWest(),site.side(),site.flip(),site.variant(),site.wood(),site.stone(),site.quarry());
     }
 
@@ -613,9 +720,9 @@ final class RoadSites {
             boolean atFirst=arm.first().point().equals(centre) && arm.first().kind()==Route.End.WAYPOINT;
             var lane=terrain.survey(arm);
             var look=terrain.character(arm);
-            for (int reach=5;reach<=8;reach++) {
+            for (int reach=5;reach<=BOARD_REACH;reach++) {
                 int t=atFirst?arm.start()+reach:arm.end()-reach;
-                if (!arm.contains(t) || lane.raised(t) || lane.surveyedWet(t)) continue;
+                if (!arm.contains(t) || lane.raised(t) || lane.surveyedWet(t)) { SiteDump.no("raised"); continue; }
                 int grade=lane.grade(t);
                 for (int side:new int[]{1,-1}) {
                     Point front=lane.point(t,terrain.finish.edge(arm,t,side)+2*side);
@@ -638,18 +745,18 @@ final class RoadSites {
         for (var part:parts) {
             Point p=frame.point(part.u(),part.v());
             if (first==null) first=p;
-            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return false;
+            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return SiteDump.fails("chunk");
             boolean sign=part.piece()==Piece.SIGN;
             for (Route r:near) {
                 if (!r.mayReach(p,8)) continue;
                 int margin=r.equals(arm)?(sign?0:1):(sign?1:2);
-                if (terrain.onRoad(r,p,margin)) return false;
+                if (terrain.onRoad(r,p,margin)) return SiteDump.fails(r.equals(arm)?"road":"other road");
             }
-            for (var s:signs) if (s.p().distanceTo(p)<=1) return false;
-            for (Point q:wellCells) if (q.distanceTo(p)<=1) return false;
+            for (var s:signs) if (s.p().distanceTo(p)<=1) return SiteDump.fails("signpost");
+            for (Point q:wellCells) if (q.distanceTo(p)<=1) return SiteDump.fails("well");
             if (sign) continue;
             int ground=terrain.surveyed(p);
-            if (Column.wet(ground) || Math.abs(Column.top(ground)-grade)>1) return false;
+            if (Column.wet(ground) || Math.abs(Column.top(ground)-grade)>1) return SiteDump.fails("ground");
         }
         return true;
     }
@@ -664,17 +771,17 @@ final class RoadSites {
         var grounds=new HashMap<Point,Integer>();
         for (var part:parts) {
             Point p=frame.point(part.u(),part.v());
-            if (!terrain.owns(p) || terrain.protectedAt(p,y-1,y+5,true)) return;
+            if (!terrain.owns(p) || terrain.protectedAt(p,y-1,y+5,true)) { refused(frame,"structure"); return; }
             int from=y+part.h();
             if (part.piece()!=Piece.SIGN) {
                 var ground=terrain.column(p);
-                if (!ground.valid() || ground.water() || ground.sea() || Math.abs(ground.y()-y)>1) return;
+                if (!ground.valid() || ground.water() || ground.sea() || Math.abs(ground.y()-y)>1) { refused(frame,"ground"); return; }
                 grounds.put(p,ground.y());
                 from=ground.y()+1;
             }
             for (int h=from;h<=y+part.h();h++) {
                 var old=level.getBlockState(new BlockPos(p.x(),h,p.z()));
-                if (!old.isAir() && (!RoadBlocks.canClear(old) || old.is(BlockTags.LOGS) || old.hasBlockEntity())) return;
+                if (!old.isAir() && (!RoadBlocks.canClear(old) || old.is(BlockTags.LOGS) || old.hasBlockEntity())) { refused(frame,"blocked"); return; }
             }
         }
         for (var entry:grounds.entrySet()) {
@@ -766,11 +873,25 @@ final class RoadSites {
     /** Builds the sites recorded while this chunk was decorated. Each is checked against the real blocks first. */
     static void finish(ServerLevel level,ChunkAccess chunk,ListTag sites) {
         for (var tag:sites) {
-            var site=tag instanceof CompoundTag compound?Site.load(compound):null;
+            if (!(tag instanceof CompoundTag compound)) continue;
+            var site=Site.load(compound);
             if (site==null) continue;
+            if (RoadGame.boolOf(compound,"yard")) { yard(level,chunk,site); continue; }
             boolean built=build(level,chunk,site);
             SiteDump.note((built?"built ":"skipped ")+site.kind()+" "+SiteDump.xz(site.front())+" y="+site.y());
         }
+    }
+
+    // The yard parts of a site that lie in this chunk, whose building stands in the next.
+    private static void yard(ServerLevel level,ChunkAccess chunk,Site site) {
+        boolean tfc=RoadMaterials.isTfc(level);
+        var palette=RoadMaterials.construction(tfc,site.quarry()==null?"granite":site.quarry());
+        var parts=site.drawing();
+        var drawing=SiteDrawing.byPosition(parts);
+        var stone=new Stone(site.stone(),palette,level.getSeed());
+        var timber=Timber.of(site.wood(),palette);
+        for (var part:parts) if (part.yard()) yard(level,chunk,site,part,drawing,stone,timber,palette,tfc);
+        RoadGame.markUnsaved(chunk);
     }
 
     /** Builds one site in a chunk about to be lit. False when the ground or growth on it does not allow it. */
@@ -876,18 +997,9 @@ final class RoadSites {
     private static void yard(ServerLevel level,ChunkAccess chunk,Site site,Part part,Map<Long,Part> drawing,Stone stone,Timber timber,
                              RoadMaterials palette,boolean tfc) {
         Point p=site.point(part.u(),part.v());
+        if ((p.x()>>4)!=RoadGame.chunkX(chunk.getPos()) || (p.z()>>4)!=RoadGame.chunkZ(chunk.getPos())) return;
         int y=site.y();
-        // The natural ground of this column, with nothing but plants above it.
-        var pos=new BlockPos.MutableBlockPos(p.x(),y+3,p.z());
-        int ground=Integer.MIN_VALUE;
-        for (int h=y+3;h>=y-4;h--) {
-            var state=chunk.getBlockState(pos.setY(h));
-            if (state.hasBlockEntity() || !state.getFluidState().isEmpty() || state.is(BlockTags.LOGS)) return;
-            if (RoadBlocks.softCover(state) || state.is(BlockTags.LEAVES)) continue;
-            if (!state.is(RoadBlocks.GROUND) || !state.isFaceSturdy(level,pos,Direction.UP)) return;
-            ground=h;
-            break;
-        }
+        int ground=yardGround(level,chunk,p,y);
         if (ground==Integer.MIN_VALUE) return;
         var floor=new BlockPos(p.x(),ground,p.z());
         var surface=chunk.getBlockState(floor);
@@ -920,11 +1032,13 @@ final class RoadSites {
                     int[] step=site.step(d);
                     var next=drawing.get(SiteDrawing.key(part.u()+step[0],part.v()+step[1],part.h()));
                     if (next==null || next.piece()!=Piece.YARD_FENCE) continue;
-                    // The rail joins its neighbour only where that post stands on the same level.
+                    // The rail joins its neighbour only where that post stands on the same level. The posts are
+                    // placed one by one, so the neighbour may stand already.
                     var other=site.point(next.u(),next.v());
-                    var otherFloor=chunk.getBlockState(new BlockPos(other.x(),ground,other.z()));
-                    var otherAbove=chunk.getBlockState(new BlockPos(other.x(),ground+1,other.z()));
-                    if (!otherFloor.is(RoadBlocks.GROUND) || !(otherAbove.isAir() || RoadBlocks.softCover(otherAbove))) continue;
+                    if ((other.x()>>4)!=(p.x()>>4) || (other.z()>>4)!=(p.z()>>4)) continue;
+                    var otherFloor=new BlockPos(other.x(),ground,other.z());
+                    boolean standing=chunk.getBlockState(otherFloor.above()).getBlock()==timber.fence;
+                    if (!standing && (yardGround(level,chunk,other,y)!=ground || !clearable(chunk,otherFloor,2))) continue;
                     state=with(state,connection(d),true);
                 }
                 put(chunk,above,state,palette);
@@ -942,16 +1056,36 @@ final class RoadSites {
         }
     }
 
-    // Plants above a block of ground are cleared, both halves of a tall one. False when something else stands there.
+    // Plants and leaves above a block of ground are cleared, both halves of a tall plant. False when something else
+    // stands there.
     private static boolean clearAbove(ChunkAccess chunk,BlockPos floor,int height) {
+        if (!clearable(chunk,floor,height)) return false;
         for (int h=1;h<=height+1;h++) {
             var at=floor.above(h);
             var state=chunk.getBlockState(at);
-            if (state.isAir()) continue;
-            if (!RoadBlocks.softCover(state)) { if (h<=height) return false; continue; }
-            RoadGame.setBlock(chunk,at,Blocks.AIR.defaultBlockState());
+            if (!state.isAir() && (RoadBlocks.softCover(state) || state.is(BlockTags.LEAVES))) RoadGame.setBlock(chunk,at,Blocks.AIR.defaultBlockState());
         }
         return true;
+    }
+
+    private static boolean clearable(ChunkAccess chunk,BlockPos floor,int height) {
+        for (int h=1;h<=height;h++) {
+            var state=chunk.getBlockState(floor.above(h));
+            if (!state.isAir() && !RoadBlocks.softCover(state) && !state.is(BlockTags.LEAVES)) return false;
+        }
+        return true;
+    }
+
+    // The natural ground of a yard column with nothing but plants and leaves above it, or MIN_VALUE.
+    private static int yardGround(ServerLevel level,ChunkAccess chunk,Point p,int y) {
+        var pos=new BlockPos.MutableBlockPos(p.x(),y+3,p.z());
+        for (int h=y+3;h>=y-4;h--) {
+            var state=chunk.getBlockState(pos.setY(h));
+            if (state.hasBlockEntity() || !state.getFluidState().isEmpty() || state.is(BlockTags.LOGS)) return Integer.MIN_VALUE;
+            if (RoadBlocks.softCover(state) || state.is(BlockTags.LEAVES)) continue;
+            return state.is(RoadBlocks.GROUND) && state.isFaceSturdy(level,pos,Direction.UP)?h:Integer.MIN_VALUE;
+        }
+        return Integer.MIN_VALUE;
     }
 
     private static Property<Boolean> connection(Direction d) {

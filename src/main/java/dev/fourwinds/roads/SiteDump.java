@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeMap;
 import static dev.fourwinds.roads.RoadLayout.Point;
 
 /**
@@ -26,6 +28,7 @@ import static dev.fourwinds.roads.RoadLayout.Point;
  * planned KIND X,Z y=Y                         a site its chunk recorded while decorated
  * built   KIND X,Z y=Y | skipped KIND X,Z y=Y  what became of it before the chunk was lit
  * sign    WHAT X,Z y=Y                         a warning or notice board put up
+ * none    KIND X,Z reason=N ...                no site found here, and how often each test turned a candidate down
  * </pre>
  */
 final class SiteDump {
@@ -39,6 +42,31 @@ final class SiteDump {
     private static Path file() {
         String[] part=SPEC.split(",",5);
         return Path.of((part.length==5?part[4]:SPEC).trim());
+    }
+
+    private static final ThreadLocal<Map<String,Integer>> WHY=ThreadLocal.withInitial(TreeMap::new);
+
+    /** Counts why a candidate was turned down, for the next {@link #why} line; null, for the caller to return. */
+    static <T> T no(String reason) {
+        if (wanted()) WHY.get().merge(reason,1,Integer::sum);
+        return null;
+    }
+
+    /** Forgets the reasons counted so far on this thread, before a new search. */
+    static void reset() { if (wanted()) WHY.get().clear(); }
+
+    /** The same, for a test that answers false. */
+    static boolean fails(String reason) {
+        no(reason);
+        return false;
+    }
+
+    /** Writes and forgets the reasons counted on this thread: {@code none KIND X,Z reason=count ...}. */
+    static void why(String kind,Point p) {
+        if (!wanted()) return;
+        var reasons=WHY.get();
+        note("none "+kind+" "+xz(p)+" "+reasons.toString().replace(", "," ").replace("{","").replace("}",""));
+        reasons.clear();
     }
 
     /** One line about a site, appended to the dump. */

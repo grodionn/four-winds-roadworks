@@ -84,11 +84,14 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
 
     // In a desert or savanna a shelter is a caravan camp: the same footprint, an awning and a campfire.
     private RoadsideStop styled(RoadTerrain terrain,Route road,int t) {
-        if (!shelter || !RoadConfig.CARAVAN_CAMPS.get() || !terrain.materials.usesLanterns()) return this;
+        if (!RoadConfig.styles()) return this;
         var look=terrain.character(road);
         var style=look.style(t);
+        if (SiteDump.wanted()) SiteDump.note("stop "+SiteDump.xz(front)+" shelter="+(shelter?1:0)+" "+style);
+        if (!shelter || !RoadConfig.CARAVAN_CAMPS.get() || !terrain.materials.usesLanterns()) return this;
         if (style!=RoadStyle.DESERT && style!=RoadStyle.SAVANNA && style!=RoadStyle.BADLANDS) return this;
         int cloth=roll(terrain.level.getSeed()^0xc10755L,front.x(),front.z(),16);
+        SiteDump.note("planned CAMP "+SiteDump.xz(front)+" y="+y);
         return new RoadsideStop(front,y,eastWest,side,true,quarry,true,RoadSites.wood(style,look.region(t))+"|"+RoadSites.stone(style),cloth);
     }
 
