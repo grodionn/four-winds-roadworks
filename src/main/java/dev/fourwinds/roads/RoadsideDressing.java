@@ -123,7 +123,9 @@ final class RoadsideDressing {
         return s<=road.length()-1-s?0:1;
     }
 
+    // The plants of the biome at p, which must lie in this chunk: the region has no biomes for chunks it lacks.
     private RoadsideFlora flora(Point p,int y) {
+        if (!owns(p)) return RoadsideFlora.OTHER;
         long key=Column.key(p.x()>>2,p.z()>>2);
         var known=floras.get(key);
         if (known==null) {
@@ -488,6 +490,7 @@ final class RoadsideDressing {
         var lane=terrain.survey(route);
         int grade=furniture.grade(route,t);
         Point base=lane.point(t,across);
+        if (!owns(base)) return;
         Integer ground=furniture.level(base,grade);
         if (ground==null) return;
         var flora=flora(base,ground);

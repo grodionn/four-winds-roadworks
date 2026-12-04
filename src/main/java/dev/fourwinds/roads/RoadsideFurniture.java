@@ -416,9 +416,17 @@ final class RoadsideFurniture {
     private boolean joins(Point p,Boundary piece,Direction side) {
         var at=new Point(p.x()+side.getStepX(),p.z()+side.getStepZ());
         var next=boundaries.get(at);
-        if (next==null || next.ground()!=piece.ground() || !canStand(at,next.ground())) return false;
+        if (next==null || next.ground()!=piece.ground() || !(styled?built(at,next.ground()) || canStand(at,next.ground())
+                :canStand(at,next.ground()))) return false;
         return piece.kind()==Kind.WALL || piece.kind()==Kind.STUB?next.kind()==Kind.WALL || next.kind()==Kind.STUB
                 :next.kind()==Kind.FENCE;
+    }
+
+    // A neighbour built already, in this chunk or the next, stands: both posts of a pair then join each other
+    // whichever is built first. (0.3.1 asked only canStand, which a built post fails, so its rails were one-sided.)
+    private boolean built(Point p,int ground) {
+        var block=terrain.level.getBlockState(new BlockPos(p.x(),ground+1,p.z())).getBlock();
+        return block instanceof FenceBlock || block instanceof WallBlock;
     }
 
     private BlockState fence(Point p,Boundary piece) {
