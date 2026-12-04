@@ -70,7 +70,7 @@ final class LinkPlanner {
         var others=new ArrayList<Point>();
         for (Hub h:places.hubs(new Point((from.x()+to.x())/2,(from.z()+to.z())/2),(int)(direct*0.85)+64))
             if (h.kind()==Kind.VILLAGE && h.key()!=a.key() && h.key()!=b.key()) others.add(h.center());
-        var land=new LinkGround(from,to,List.of(layoutA,layoutB),others,trunks);
+        var land=new LinkGround(from,to,List.of(layoutA,layoutB),others,trunks,kind!=Line.ORDINARY);
         RoutePlanner.REFUSAL.set("line");
         var legs=kind==Line.CLIMB?Switchbacks.plan(from,to,tier.width,yFrom,yTo,land)
                 :RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,land);
@@ -141,13 +141,15 @@ final class LinkPlanner {
         private final List<Layout> ends;
         private final List<Point> others;
         private final List<Route> trunks;
+        private final boolean added;
 
-        LinkGround(Point from,Point to,List<Layout> ends,List<Point> others,List<Route> trunks) {
+        LinkGround(Point from,Point to,List<Layout> ends,List<Point> others,List<Route> trunks,boolean added) {
             this.from=from;
             this.to=to;
             this.ends=ends;
             this.others=others;
             this.trunks=trunks;
+            this.added=added;
         }
 
         @Override public int height(int x,int z) { return Math.max(Column.top(ground.estimate(x,z)),floor); }
@@ -174,6 +176,9 @@ final class LinkPlanner {
                 // Never on a bridge or its approach.
                 boolean clear=true;
                 for (int d=-12;d<=12 && clear;d+=4) clear=!lane.raised(t+d);
+                // A road added by the road styles keeps its trodden mouth off dressed stone as well: the approach of a
+                // stone deck or culvert, or a crossroads.
+                for (int d=-8;d<=8 && clear && added;d++) clear=lane.quality(t+d)<(DRESSED_STONE-1)*FADE;
                 if (clear) return lane.grade(t);
             }
             return RoutePlanner.UNKNOWN;
