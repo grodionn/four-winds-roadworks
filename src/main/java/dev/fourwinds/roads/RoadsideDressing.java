@@ -494,49 +494,62 @@ final class RoadsideDressing {
                 add(parts,List.of(new Foot(p,ground,true,false)),null);
                 claim(p,true);
             }
-            // A pile of logs, a few rows long, lying along the road on level ground.
+            // A pile of logs, a few rows long, lying along the road on level ground: the first of a few spots near
+            // the chosen row that suits.
             for (int cell=Math.floorDiv(from-3,96);cell<=Math.floorDiv(to,96);cell++) {
                 int t=cell*96+roll(salt+5,cell,0,96);
-                if (t<from || t>to || !furniture.rural(route,t)) continue;
+                if (t<from || t>to) continue;
                 boolean deep=look.style(t)==RoadStyle.DEEP_FOREST;
                 if (roll(salt+6,cell,0,100)>=(deep?45:25)) continue;
-                int rows=2+roll(salt+7,cell,0,2),width=2+roll(salt+8,cell,0,2);
-                int across=terrain.finish.laneEdge(route,t,side)+(look.imperial()?3:2)*side;
-                logPile(route,look,t,side,across,rows,width,roll(salt+9,cell,0,100));
+                int rows=2+roll(salt+7,cell,0,2),width=2+roll(salt+8,cell,0,2),shape=roll(salt+9,cell,0,100);
+                for (int shift:new int[]{0,3,-3,6,-6}) {
+                    int at=t+shift;
+                    if (!route.contains(at) || !furniture.rural(route,at)) continue;
+                    int across=terrain.finish.laneEdge(route,at,side)+(look.imperial()?3:2)*side;
+                    if (logPile(route,look,at,side,across,rows,width,shape)>=0) break;
+                }
             }
         }
     }
 
-    private void logPile(Route route,RouteCharacter look,int t,int side,int across,int rows,int width,int shape) {
+    // -1: the spot does not suit, try the next; 0: it suits but lies partly outside this chunk, so this chunk
+    // tries no other (the chunk it lies in builds it, and no two chunks ever pick different spots); 1: built.
+    private int logPile(Route route,RouteCharacter look,int t,int side,int across,int rows,int width,int shape) {
         var lane=terrain.survey(route);
-        int grade=furniture.grade(route,t);
         Point base=lane.point(t,across);
-        if (!owns(base)) return;
-        Integer ground=furniture.level(base,grade);
-        if (ground==null) return;
-        var flora=flora(base,ground);
-        if (!flora.woodland && look.style(t)!=RoadStyle.DEEP_FOREST) return;
-        var wood=flora.wildWood(shape);
-        if (wood==null) return;
-        var feet=new ArrayList<Foot>();
-        var parts=new ArrayList<Part>();
-        var log=wood.log().defaultBlockState().setValue(RotatedPillarBlock.AXIS,RoadBlocks.axis(route.eastWest()));
-        int crossing=lane.point(t,across).across(route.eastWest());
-        int topAt=shape<50?0:width-1;
-        boolean top=shape%3!=0;
+        Integer ground=furniture.level(base,furniture.grade(route,t));
+        if (ground==null) return -1;
+        int crossing=base.across(route.eastWest());
+        var cells=new ArrayList<Point>();
+        boolean mine=true;
         for (int r=0;r<rows;r++) for (int c=0;c<width;c++) {
             int row=t+r;
-            int at=crossing+c*side;
-            Point q=route.eastWest()?new Point(row,at):new Point(at,row);
-            if (!owns(q) || !free(q) || !route.contains(row) || furniture.crowded(route,q) || !earth(q)) return;
+            Point q=route.eastWest()?new Point(row,crossing+c*side):new Point(crossing+c*side,row);
+            if (!route.contains(row) || furniture.crowded(route,q) || !earth(q)) return -1;
             Integer level=furniture.level(q,furniture.grade(route,row));
-            if (level==null || level.intValue()!=ground) return;
+            if (level==null || level.intValue()!=ground) return -1;
+            mine&=owns(q);
+            cells.add(q);
+        }
+        if (!mine) return 0;
+        var flora=flora(base,ground);
+        var wood=flora.woodland || look.style(t)==RoadStyle.DEEP_FOREST?flora.wildWood(shape):null;
+        if (wood==null) return -1;
+        for (var q:cells) if (!free(q)) return -1;
+        var log=wood.log().defaultBlockState().setValue(RotatedPillarBlock.AXIS,RoadBlocks.axis(route.eastWest()));
+        int topAt=shape<50?0:width-1;
+        boolean top=shape%3!=0;
+        var feet=new ArrayList<Foot>();
+        var parts=new ArrayList<Part>();
+        for (int i=0;i<cells.size();i++) {
+            var q=cells.get(i);
             feet.add(new Foot(q,ground,false,false));
             parts.add(new Part(q,ground+1,log,null,false));
-            if (top && c==topAt) parts.add(new Part(q,ground+2,log,null,false));
+            if (top && i%width==topAt) parts.add(new Part(q,ground+2,log,null,false));
         }
         add(parts,feet,null);
-        for (var foot:feet) claim(foot.p(),false);
+        for (var q:cells) claim(q,false);
+        return 1;
     }
 
     // ---- by the fields ----------------------------------------------------------------------------------
