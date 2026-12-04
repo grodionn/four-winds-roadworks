@@ -8,12 +8,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -306,7 +308,7 @@ final class RoadNetwork {
             int tries=0;
             for (Hub b:settlementsNear(v)) {
                 if (!linked(v,b) || !steep(builtPlan(v,b).refusal())) continue;
-                var legs=timed("CLIMB",v,b,()->v.key()<b.key()?planner.climb(v,b):planner.climb(b,v));
+                var legs=timed("CLIMB",v,b,()->clear(v,roads->v.key()<b.key()?planner.climb(v,b,roads):planner.climb(b,v,roads)));
                 if (!legs.isEmpty() || ++tries>=CLIMB_TRIES) return legs;
             }
             return List.of();
@@ -316,7 +318,7 @@ final class RoadNetwork {
     /** The mountain road to a landmark whose track was refused for its climb. */
     private List<Route> climb(Hub home,Hub landmark) {
         return Caches.once(climbs,landmark.key(),()->steep(planned(home,landmark).refusal())
-                ?timed("CLIMB",home,landmark,()->planner.climb(home,landmark)):List.of());
+                ?timed("CLIMB",home,landmark,()->clear(landmark,roads->planner.climb(home,landmark,roads))):List.of());
     }
 
     /**
@@ -329,11 +331,96 @@ final class RoadNetwork {
             var roads=new ArrayList<Route>();
             for (Hub b:settlementsNear(home))
                 if (linked(home,b) && corridorsMeet(ruin.center(),home.center(),home.center(),b.center())) roads.addAll(built(home,b));
-            var legs=timed("FORGOTTEN",ruin,home,()->planner.forgotten(ruin,home,roads));
+            var legs=timed("FORGOTTEN",ruin,home,()->clear(ruin,more->{
+                var all=new ArrayList<Route>(roads);
+                for (Route r:more) if (!all.contains(r)) all.add(r);
+                return planner.forgotten(ruin,home,all);
+            }));
             int rows=0;
             for (Route r:legs) rows+=r.length();
             return rows<FORGOTTEN_ROWS?List.of():legs;
         });
+    }
+
+    /**
+     * An added road never crosses another road without meeting it. Where its line, on the way from the place it serves,
+     * runs into an ordinary road, it is laid again to end there at a junction, as a side road ends on a trunk road.
+     * Any other crossing, and it is not built. {@code plan} lays it, given the further roads it may end on.
+     */
+    private List<Route> clear(Hub place,Function<List<Route>,List<Route>> plan) {
+        var legs=plan.apply(List.of());
+        if (legs.isEmpty()) return legs;
+        var roads=ordinaryNear(legs);
+        var crossed=crossed(legs,roads);
+        if (crossed.isEmpty()) return legs;
+        if (!legs.get(0).chain().head().target().equals(place.center())) return refuse("crosses a road");
+        legs=plan.apply(crossed);
+        return legs.isEmpty() || !crossed(legs,roads).isEmpty()?refuse("crosses a road"):legs;
+    }
+
+    private static List<Route> refuse(String why) {
+        RoutePlanner.REFUSAL.set(why);
+        return List.of();
+    }
+
+    /**
+     * The ordinary roads that pass the ground an added road's legs cover: the links {@link #routesFor} would lay for the
+     * tiles there, planned with the same ends, so they come from the same cache.
+     */
+    private List<Route> ordinaryNear(List<Route> legs) {
+        int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+        for (Route leg:legs) for (int t=leg.start();t<=leg.end();t++) {
+            Point p=leg.point(t,0);
+            minX=Math.min(minX,p.x()); minZ=Math.min(minZ,p.z()); maxX=Math.max(maxX,p.x()); maxZ=Math.max(maxZ,p.z());
+        }
+        minX-=8; minZ-=8; maxX+=8; maxZ+=8;
+        var middle=new Point((minX+maxX)/2,(minZ+maxZ)/2);
+        int half=Math.max(maxX-minX,maxZ-minZ)/2+1;
+        var found=new LinkedHashSet<Route>();
+        var candidates=places.hubs(middle,REACH+half);
+        for (Hub a:candidates) {
+            if (!a.settlement()) continue;
+            for (Hub b:candidates)
+                if (b.settlement() && b.key()>a.key() && distance2(a,b)<=(long)MAX_LINK*MAX_LINK
+                        && boxTouches(a.center(),b.center(),minX,minZ,maxX,maxZ) && wanted(a,b)) found.addAll(link(a,b));
+        }
+        for (Hub landmark:places.hubs(middle,TRACK_LINK+RouteSearch.wander(TRACK_LINK)+half)) {
+            if (landmark.settlement()) continue;
+            Hub home=nearestSettlement(landmark);
+            if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) found.addAll(link(home,landmark));
+        }
+        var near=new ArrayList<Route>();
+        for (Route r:found) if (r.near((minX+maxX)/2,(minZ+maxZ)/2,half)) near.add(r);
+        return near;
+    }
+
+    /**
+     * The ordinary roads an added road runs into, away from its own ends: a crossroads, a village's street end and the
+     * last rows before its junction with a trunk road are where roads meet anyway.
+     */
+    private static List<Route> crossed(List<Route> legs,List<Route> roads) {
+        var chain=legs.get(0).chain();
+        var hit=new ArrayList<Route>();
+        for (Route leg:chain.legsInOrder())
+            for (int t=leg.start();t<=leg.end();t++) {
+                Point p=leg.point(t,0);
+                if (meeting(chain.head(),p) || meeting(chain.tail(),p)) continue;
+                for (Route r:roads) {
+                    int reach=(r.width()+leg.width())/2+1;
+                    if (!hit.contains(r) && r.near(p.x(),p.z(),reach) && r.contains(r.along(p)) && r.passes(p,reach)) hit.add(r);
+                }
+            }
+        return hit;
+    }
+
+    private static boolean meeting(Route.Terminal end,Point p) {
+        int reach=switch (end.kind()) {
+            case WAYPOINT -> 32;
+            case VILLAGE, PIXIES -> 24;
+            case TEE -> 12;
+            default -> -1;
+        };
+        return p.distanceTo(end.point())<=reach;
     }
 
     // Whether the areas two links may wander over overlap at all.

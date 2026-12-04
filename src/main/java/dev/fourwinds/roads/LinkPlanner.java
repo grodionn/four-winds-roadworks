@@ -38,11 +38,12 @@ final class LinkPlanner {
 
     /**
      * A mountain road between two places the ordinary planner could not join: it may climb the slope in zigzags
-     * ({@link Switchbacks}). Never wider than a lane.
+     * ({@link Switchbacks}). Never wider than a lane. It may also end where it first meets one of {@code roads}.
      */
-    List<Route> climb(Hub a,Hub b) {
+    List<Route> climb(Hub a,Hub b,List<Route> roads) {
         if (a.kind()==Kind.WAYPOINT && b.kind()!=Kind.WAYPOINT) { var swap=a; a=b; b=swap; }
-        var trunks=b.kind()==Kind.WAYPOINT && a.kind()!=Kind.WAYPOINT?network.trunks(b):List.<Route>of();
+        var trunks=new ArrayList<Route>(b.kind()==Kind.WAYPOINT && a.kind()!=Kind.WAYPOINT?network.trunks(b):List.of());
+        trunks.addAll(roads);
         return plan(a,b,trunks,Line.CLIMB);
     }
 
