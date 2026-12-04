@@ -70,6 +70,7 @@ final class RoadFeature {
         boolean furnished=roadside.build();
         furnished|=BridgeWorks.fittings(terrain,routes);
         var stop=RoadsideStop.find(terrain,routes);
+        RoadSites.plan(terrain,routes);
         terrain.clearance.save(level,stop);
         RoadPace.record(level);
         status.putBoolean("roadsPlaced",true);

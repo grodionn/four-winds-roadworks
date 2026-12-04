@@ -11,8 +11,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import static dev.fourwinds.roads.RoadLayout.*;
 
-/** One candidate between two pairs of crossroads. Its whole footprint belongs to a single chunk. */
-record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,String quarry) {
+/**
+ * One candidate between two pairs of crossroads. Its whole footprint belongs to a single chunk. With the road styles on,
+ * a shelter in a desert or savanna is a caravan camp instead ({@code camp}, see {@link RoadSites}), and no stop stands
+ * where a roadside inn may be built.
+ */
+record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,String quarry,boolean camp,String wood,int cloth) {
+    RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,String quarry) {
+        this(front,y,eastWest,side,shelter,quarry,false,"",0);
+    }
+
     private Point point(int u,int v) {
         return eastWest?new Point(front.x()+u,front.z()+v*side):new Point(front.x()+v*side,front.z()+u);
     }
@@ -29,8 +37,9 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
             for (int candidate:new int[]{t,crossroads(terrain.level.getSeed(),road,true),crossroads(terrain.level.getSeed(),road,false)}) {
                 if ((mid>>4)!=(candidate>>4) || !road.contains(candidate)) continue;
                 if (candidate==t && road.fromStop(t)<=40) continue;
+                if (RoadConfig.styles() && nearInn(terrain.level.getSeed(),road,candidate)) continue;
                 var site=survey(terrain,road,candidate,Math.floorDiv(candidate,2*SPACING));
-                if (site!=null && terrain.owns(site.front) && site.suitable(terrain,routes)) return site;
+                if (site!=null && terrain.owns(site.front) && site.suitable(terrain,routes)) return site.styled(terrain,road,candidate);
             }
         }
         return null;
@@ -43,11 +52,47 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
         return first?road.start()+30:road.end()-30;
     }
 
-    /** Every row near t where a stop may stand. */
+    /**
+     * Every row near t where a stop or another roadside site may stand. Fences, walls and milestones keep twelve rows
+     * clear of each. With the road styles on this adds the rows of the inns, shrines, pass cairns and outpost warnings
+     * of {@link RoadSites}.
+     */
     static int[] stations(long seed,Route road,int t) {
+        int[] stops=stopStations(seed,road,t);
+        if (!RoadConfig.styles()) return stops;
+        int[] sites=RoadSites.reserved(seed,road);
+        if (sites.length==0) return stops;
+        int[] all=java.util.Arrays.copyOf(stops,stops.length+sites.length);
+        System.arraycopy(sites,0,all,stops.length,sites.length);
+        return all;
+    }
+
+    /** Every row near t where a shelter or mounting steps may stand. */
+    static int[] stopStations(long seed,Route road,int t) {
         int group=Math.floorDiv(t,2*SPACING);
         return new int[]{stopStation(seed,road,group-1),stopStation(seed,road,group),stopStation(seed,road,group+1),
                 crossroads(seed,road,true),crossroads(seed,road,false)};
+    }
+
+    // An inn may stand somewhere in this stretch; a shelter or steps here would crowd it.
+    private static boolean nearInn(long seed,Route road,int t) {
+        var chain=road.chain();
+        int[] inn=RoadSites.innWindow(seed,chain);
+        int i=chain.index(road);
+        return inn!=null && i>=0 && Math.abs(chain.along(i,t)-inn[0])<=60;
+    }
+
+    // In a desert or savanna a shelter is a caravan camp: the same footprint, an awning and a campfire.
+    private RoadsideStop styled(RoadTerrain terrain,Route road,int t) {
+        if (!RoadConfig.styles()) return this;
+        var look=terrain.character(road);
+        var style=look.style(t);
+        if (SiteDump.wanted()) SiteDump.note("stop "+SiteDump.xz(front)+" shelter="+(shelter?1:0)+" "+style);
+        if (!shelter || !RoadConfig.CARAVAN_CAMPS.get() || !terrain.materials.usesLanterns()) return this;
+        if (style!=RoadStyle.DESERT && style!=RoadStyle.SAVANNA && style!=RoadStyle.BADLANDS) return this;
+        int cloth=roll(terrain.level.getSeed()^0xc10755L,front.x(),front.z(),16);
+        SiteDump.note("planned CAMP "+SiteDump.xz(front)+" y="+y);
+        return new RoadsideStop(front,y,eastWest,side,true,quarry,true,RoadSites.wood(style,look.region(t))+"|"+RoadSites.stone(style),cloth);
     }
 
     private static RoadsideStop survey(RoadTerrain terrain,Route road,int station,int group) {
@@ -101,12 +146,14 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
         var tag=new CompoundTag();
         tag.putInt("x",front.x()); tag.putInt("z",front.z()); tag.putInt("y",y);
         tag.putBoolean("ew",eastWest); tag.putInt("side",side); tag.putBoolean("shelter",shelter); tag.putString("quarry",quarry);
+        if (camp) { tag.putBoolean("camp",true); tag.putString("wood",wood); tag.putInt("cloth",cloth); }
         return tag;
     }
 
     static RoadsideStop load(CompoundTag tag) {
         return new RoadsideStop(new Point(RoadGame.intOf(tag,"x"),RoadGame.intOf(tag,"z")),RoadGame.intOf(tag,"y"),RoadGame.boolOf(tag,"ew"),
-                RoadGame.intOf(tag,"side"),RoadGame.boolOf(tag,"shelter"),RoadGame.stringOf(tag,"quarry"));
+                RoadGame.intOf(tag,"side"),RoadGame.boolOf(tag,"shelter"),RoadGame.stringOf(tag,"quarry"),
+                RoadGame.boolOf(tag,"camp"),RoadGame.stringOf(tag,"wood"),RoadGame.intOf(tag,"cloth"));
     }
 
     private int ground(ServerLevel level,ChunkAccess chunk,Point p,int headroom) {
@@ -127,6 +174,13 @@ record RoadsideStop(Point front,int y,boolean eastWest,int side,boolean shelter,
     }
 
     boolean finish(ServerLevel level,ChunkAccess chunk) {
+        if (camp) {
+            int split=wood.indexOf('|');
+            boolean built=RoadSites.build(level,chunk,new RoadSites.Site(RoadSites.Kind.CAMP,front,y,eastWest,side,(cloth&1)==0?1:-1,cloth,
+                    split<0?wood:wood.substring(0,split),split<0?"cobble":wood.substring(split+1),quarry));
+            SiteDump.note((built?"built ":"skipped ")+"CAMP "+SiteDump.xz(front)+" y="+y);
+            return built;
+        }
         int half=half(),back=back();
         // The last neighbouring tree has already grown. Validate before the first write.
         for (int u=-half;u<=half;u++) for (int v=0;v<=back;v++) {

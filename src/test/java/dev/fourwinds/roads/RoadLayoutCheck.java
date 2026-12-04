@@ -36,6 +36,7 @@ public class RoadLayoutCheck {
         RouteStabilityCheck.check();
         RoadStyleCheck.check();
         RoadsideCheck.check();
+        SiteCheck.check();
         checkGroundFollowing();
         checkFinishFade();
         checkFloodplainRoute();
