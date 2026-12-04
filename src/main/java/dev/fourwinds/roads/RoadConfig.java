@@ -61,6 +61,11 @@ final class RoadConfig {
 
     // ---- roadside: add keys below ----
 
+    static final Flag AVENUES=flag("avenues",true,
+            "Trees planted along both sides of the last stretch of road before a village, and lamps on posts by its gate.");
+    static final Flag VERGE_PLANTS=flag("vergePlants",true,
+            "Patches of flowers, ferns, grasses and dead bushes fitting the country on the verges of country roads.");
+
     // ---- stops and sites: add keys below ----
 
     // ---- bridges: add keys below ----

@@ -38,7 +38,7 @@ final class RoadFeature {
         Point middle=new Point(chunk.getMiddleBlockX(),chunk.getMiddleBlockZ());
         var signs=Signpost.near(terrain,routes,middle);
         var trails=routes.stream().filter(route->pixieEnd(route,middle)!=null).toList();
-        var roadside=new RoadsideFurniture(terrain,routes);
+        var roadside=new RoadsideFurniture(terrain,routes,signs);
         // Plan the whole chunk before grading any of it, so every tile sees the ground as it was.
         var cells=new ArrayList<RoadCell>();
         var shoulders=new ArrayList<RoadVerges.Shoulder>();
