@@ -41,7 +41,7 @@ final class Switchbacks {
         var line=search(a,b,land);
         if (line==null) return null;
         line=pull(line,land);
-        var legs=RoutePlanner.lay(RouteLine.round(line),b,width,heightA,heightB,land,ground);
+        var legs=RoutePlanner.lay(RouteLine.round(line),b,width,heightA,heightB,land,ground,true);
         if (legs==null) return null;
         String fault=fault(legs);
         return fault==null?legs:RoutePlanner.fail(fault);
@@ -187,6 +187,53 @@ final class Switchbacks {
         double a=Math.atan2(q.z()-p.z(),q.x()-p.x()),b=Math.atan2(r.z()-q.z(),r.x()-q.x());
         double d=Math.abs(Math.toDegrees(a-b))%360;
         return Math.min(d,360-d);
+    }
+
+    // ---- landings -----------------------------------------------------------------------------------------
+
+    /**
+     * The planned grade with every short leg between two bends laid level, as the turning place of a hairpin is: the
+     * legs either side climb the more for it, at most {@code steep} blocks in eight. Null where they cannot.
+     */
+    static int[] landings(List<Point> chain,int[] stations,int[] elevations,int steep) {
+        var legs=RoutePlanner.legs(chain,stations,elevations);
+        if (legs.size()<3) return elevations;
+        int count=stations.length;
+        int[] y=elevations.clone();
+        boolean[] pinned=new boolean[count];
+        int s=0;
+        for (int i=0;i<legs.size()-1;i++) {
+            var far=legs.get(i).far();
+            int e=s;
+            while (e<chain.size()-1 && !chain.get(e).equals(far)) e++;
+            int rows=legs.get(i).centers().length;
+            if (i>0 && Math.abs(elevation(e,stations,y)-elevation(s,stations,y))>Math.max(0,(rows-6)/2)) {
+                // Every station that sets the grade along this leg, from the one before it to the one after.
+                int first=s/RoutePlanner.STEP,last=Math.min(count-1,(e+RoutePlanner.STEP-1)/RoutePlanner.STEP);
+                if (first==0 || last==count-1) return null;
+                int level=pinned[first]?y[first]:elevation((s+e)/2,stations,y);
+                for (int k=first;k<=last;k++) { y[k]=level; pinned[k]=true; }
+            }
+            s=e;
+        }
+        for (int pass=0;pass<2;pass++) {
+            for (int i=1;i<count;i++) if (!pinned[i]) y[i]=clamp(y[i],y[i-1]-rise(stations,i,steep),y[i-1]+rise(stations,i,steep));
+            for (int i=count-2;i>=0;i--) if (!pinned[i]) y[i]=clamp(y[i],y[i+1]-rise(stations,i+1,steep),y[i+1]+rise(stations,i+1,steep));
+            y[0]=elevations[0];
+            y[count-1]=elevations[count-1];
+        }
+        for (int i=1;i<count;i++) if (Math.abs(y[i]-y[i-1])>rise(stations,i,steep)) return null;
+        return y;
+    }
+
+    // How far the grade may rise between station i-1 and station i, as in RoutePlanner.profile.
+    private static int rise(int[] stations,int i,int steep) { return Math.max(1,((stations[i]-stations[i-1])*steep+4)/8); }
+
+    private static int elevation(int k,int[] stations,int[] y) {
+        int i=Arrays.binarySearch(stations,k);
+        if (i>=0) return y[i];
+        i=-i-2;
+        return RoadSection.interpolate(y[i],y[i+1],k-stations[i],stations[i+1]-stations[i]);
     }
 
     // ---- judging the result -------------------------------------------------------------------------------

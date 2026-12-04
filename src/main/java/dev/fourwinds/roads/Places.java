@@ -210,7 +210,7 @@ final class Places {
             try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
             catch (RuntimeException | LinkageError e) { RoadLog.failed("Laying out a "+hub.label(),e); start=null; }
             if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
-            return hub.kind()==Kind.VILLAGE?village(start,center):landmark(start);
+            return hub.kind()==Kind.VILLAGE?village(start,center):hub.kind()==Kind.RUIN?ruin(start):landmark(start);
         });
     }
 
@@ -237,6 +237,16 @@ final class Places {
         var box=BoundingBox.encapsulatingBoxes(start.getPieces().stream().map(p->p.getBoundingBox()).toList()).orElseThrow();
         var center=new Point(box.getCenter().getX(),box.getCenter().getZ());
         // A track stops a couple of blocks short of the walls, at the middle of the nearest side.
+        var doors=List.of(new Point(box.minX()-3,center.z()),new Point(box.maxX()+3,center.z()),
+                new Point(center.x(),box.minZ()-3),new Point(center.x(),box.maxZ()+3));
+        return new Layout(doors,List.of(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),false)));
+    }
+
+    // An old road leads to the remains that show above the ground: the first piece, which is the tower of trail ruins
+    // or the portal itself, not the buried rooms and paths that spread round it.
+    private static Layout ruin(StructureStart start) {
+        var box=start.getPieces().get(0).getBoundingBox();
+        var center=new Point(box.getCenter().getX(),box.getCenter().getZ());
         var doors=List.of(new Point(box.minX()-3,center.z()),new Point(box.maxX()+3,center.z()),
                 new Point(center.x(),box.minZ()-3),new Point(center.x(),box.maxZ()+3));
         return new Layout(doors,List.of(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),false)));
