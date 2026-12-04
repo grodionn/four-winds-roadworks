@@ -68,6 +68,7 @@ final class RoadFeature {
         for (var sign:signs) sign.clearSpace(terrain,routes);
         for (var sign:signs) if (terrain.owns(sign.p())) sign.build(terrain);
         boolean furnished=roadside.build();
+        furnished|=BridgeWorks.fittings(terrain,routes);
         var stop=RoadsideStop.find(terrain,routes);
         terrain.clearance.save(level,stop);
         status.putBoolean("roadsPlaced",true);
