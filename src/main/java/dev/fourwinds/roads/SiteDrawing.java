@@ -63,13 +63,18 @@ final class SiteDrawing {
         /** A wall sign, facing the way its text is read from. */
         SIGN,
         // ---- yard: placed on the natural ground of its own column, h=1 standing on it ----
-        PATH, YARD_FENCE, FLOWER, DOORSTEP
+        PATH, YARD_FENCE, FLOWER, DOORSTEP,
+        /**
+         * The path's last steps across the verge to the road, laid only where grass grows: where the road's own
+         * surface begins they are not needed. Not part of the site's footprint.
+         */
+        LEAD
     }
 
     record Part(int u,int v,int h,Piece piece,Facing facing) {
         Part(int u,int v,int h,Piece piece) { this(u,v,h,piece,Facing.NONE); }
         /** True for a part placed on the natural ground of its own column rather than at the site's level. */
-        boolean yard() { return piece==Piece.PATH || piece==Piece.YARD_FENCE || piece==Piece.FLOWER || piece==Piece.DOORSTEP; }
+        boolean yard() { return piece==Piece.PATH || piece==Piece.YARD_FENCE || piece==Piece.FLOWER || piece==Piece.DOORSTEP || piece==Piece.LEAD; }
     }
 
     /** Pieces that take fire or burn. An open flame may not stand next to any of them. */
@@ -176,6 +181,7 @@ final class SiteDrawing {
         out.add(new Part(-5,0,1,Piece.YARD_FENCE));
         out.add(new Part(-4,0,1,Piece.YARD_FENCE));
         for (int v=0;v<a-2;v++) out.add(new Part(0,v,0,Piece.PATH));
+        for (int v=-3;v<0;v++) out.add(new Part(0,v,0,Piece.LEAD));
         out.add(new Part(0,a-2,0,Piece.DOORSTEP,Facing.V_POS));
         return out;
     }

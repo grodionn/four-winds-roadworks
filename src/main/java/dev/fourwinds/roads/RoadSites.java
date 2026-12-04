@@ -276,12 +276,23 @@ final class RoadSites {
             }
         }
         var pos=new BlockPos.MutableBlockPos();
+        var felled=new ArrayList<Point>();
         for (long column:columns) {
             Point p=site.point((int)(column>>32),(int)column);
             for (int h=0;h<=top+1;h++) {
                 pos.set(p.x(),site.y()+h,p.z());
-                if (terrain.level.getBlockState(pos).is(BlockTags.LOGS)) Trees.fell(terrain,pos.immutable());
+                if (!terrain.level.getBlockState(pos).is(BlockTags.LOGS)) continue;
+                Trees.fell(terrain,pos.immutable());
+                felled.add(p);
             }
+        }
+        // A tree leaves bare dirt under its trunk; the grass closes over it again.
+        for (Point p:felled) for (int h=site.y()+1;h>=site.y()-4;h--) {
+            var state=terrain.level.getBlockState(pos.set(p.x(),h,p.z()));
+            if (state.isAir()) continue;
+            if (state.is(Blocks.DIRT) && terrain.level.getBlockState(pos.above()).isAir())
+                terrain.level.setBlock(pos.immutable(),Blocks.GRASS_BLOCK.defaultBlockState(),2);
+            break;
         }
         return true;
     }
@@ -390,7 +401,7 @@ final class RoadSites {
     private static Site level(RoadTerrain terrain,Route leg,Site site,int t,int fall) {
         var parts=site.drawing();
         var columns=new HashMap<Long,Boolean>();
-        for (var part:parts) columns.merge(Column.key(part.u(),part.v()),part.yard(),(a,b)->a && b);
+        for (var part:parts) if (part.piece()!=Piece.LEAD) columns.merge(Column.key(part.u(),part.v()),part.yard(),(a,b)->a && b);
         int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
         Point first=null;
         // The building stands in one chunk; its yard may reach into the next.
@@ -432,7 +443,7 @@ final class RoadSites {
         var done=new HashSet<Long>();
         int lo=Integer.MAX_VALUE,hi=Integer.MIN_VALUE;
         for (var part:parts) {
-            if (!done.add(Column.key(part.u(),part.v()))) continue;
+            if (part.piece()==Piece.LEAD || !done.add(Column.key(part.u(),part.v()))) continue;
             Point p=site.point(part.u(),part.v());
             int along=leg.along(p);
             lo=Math.min(lo,along); hi=Math.max(hi,along);
@@ -727,38 +738,49 @@ final class RoadSites {
                 for (int side:new int[]{1,-1}) {
                     Point front=lane.point(t,terrain.finish.edge(arm,t,side)+2*side);
                     var frame=new Site(Kind.WELL,front,grade,arm.eastWest(),side,1,0,wood(look.style(t),look.region(t)),"cobble",null);
-                    if (!boardClear(terrain,frame,parts,arm,near,signs,well,grade)) continue;
+                    int y=boardLevel(terrain,frame,parts,arm,near,signs,well,grade);
+                    if (y==Integer.MIN_VALUE) continue;
                     int[] notices=new int[2];
                     notices[0]=roll(salt+4,centre.x(),centre.z(),NOTICES);
                     notices[1]=(notices[0]+1+roll(salt+5,centre.x(),centre.z(),NOTICES-1))%NOTICES;
-                    return new Board(frame,grade,notices);
+                    return new Board(frame,y,notices);
                 }
             }
         }
         return null;
     }
 
-    private static boolean boardClear(RoadTerrain terrain,Site frame,List<Part> parts,Route arm,List<Route> near,List<Signpost> signs,Site well,int grade) {
+    // The level the board stands at: on the highest ground under it, so its boards clear the ground, within a block of
+    // the road. MIN_VALUE where it cannot stand.
+    private static int boardLevel(RoadTerrain terrain,Site frame,List<Part> parts,Route arm,List<Route> near,List<Signpost> signs,Site well,int grade) {
         Point first=null;
+        int high=Integer.MIN_VALUE,low=Integer.MAX_VALUE;
         var wellCells=new HashSet<Point>();
         if (well!=null) for (var part:well.drawing()) wellCells.add(well.point(part.u(),part.v()));
         for (var part:parts) {
             Point p=frame.point(part.u(),part.v());
             if (first==null) first=p;
-            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return SiteDump.fails("chunk");
+            if ((p.x()>>4)!=(first.x()>>4) || (p.z()>>4)!=(first.z()>>4)) return none("chunk");
             boolean sign=part.piece()==Piece.SIGN;
             for (Route r:near) {
                 if (!r.mayReach(p,8)) continue;
                 int margin=r.equals(arm)?(sign?0:1):(sign?1:2);
-                if (terrain.onRoad(r,p,margin)) return SiteDump.fails(r.equals(arm)?"road":"other road");
+                if (terrain.onRoad(r,p,margin)) return none(r.equals(arm)?"road":"other road");
             }
-            for (var s:signs) if (s.p().distanceTo(p)<=1) return SiteDump.fails("signpost");
-            for (Point q:wellCells) if (q.distanceTo(p)<=1) return SiteDump.fails("well");
+            for (var s:signs) if (s.p().distanceTo(p)<=1) return none("signpost");
+            for (Point q:wellCells) if (q.distanceTo(p)<=1) return none("well");
             if (sign) continue;
             int ground=terrain.surveyed(p);
-            if (Column.wet(ground) || Math.abs(Column.top(ground)-grade)>1) return SiteDump.fails("ground");
+            if (Column.wet(ground)) return none("ground");
+            high=Math.max(high,Column.top(ground)); low=Math.min(low,Column.top(ground));
         }
-        return true;
+        if (high-low>1 || Math.abs(high-grade)>1) return none("ground");
+        return high;
+    }
+
+    private static int none(String reason) {
+        SiteDump.no(reason);
+        return Integer.MIN_VALUE;
     }
 
     private static void buildBoard(RoadTerrain terrain,Board board) {
@@ -1004,6 +1026,11 @@ final class RoadSites {
         var floor=new BlockPos(p.x(),ground,p.z());
         var surface=chunk.getBlockState(floor);
         switch (part.piece()) {
+            case LEAD -> {
+                if (!surface.is(Blocks.GRASS_BLOCK) && !surface.is(Blocks.PODZOL) || !clearAbove(chunk,floor,2)) return;
+                var path=palette.state(Blocks.DIRT_PATH.defaultBlockState());
+                RoadGame.setBlock(chunk,floor,RoadMaterials.withSoil(path,RoadMaterials.soil(surface)));
+            }
             case PATH -> {
                 if (!RoadBlocks.softVerge(surface)) return;
                 clearAbove(chunk,floor,2);
