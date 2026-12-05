@@ -3,6 +3,7 @@ package dev.fourwinds.roads.mixin;
 import dev.fourwinds.roads.FabricClassicWorld;
 import net.minecraft.server.world.ChunkGenerator;
 import net.minecraft.world.World;
+import org.apache.logging.log4j.LogManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -19,7 +20,7 @@ abstract class FabricClassicWorldMixin implements FabricClassicWorld.Owner {
         // An error here would crash the game, so a road that cannot be built is left out instead.
         try { if (fourwinds$roads!=null) fourwinds$roads.generate(cx,cz); }
         catch (RuntimeException | LinkageError e) {
-            if (!fourwinds$failed) org.apache.logging.log4j.LogManager.getLogger("fourwindsroadworks")
+            if (!fourwinds$failed) LogManager.getLogger("fourwindsroadworks")
                     .error("A road failed and was left out. The game carries on; later failures are not logged.", e);
             fourwinds$failed=true;
         }

@@ -4,7 +4,7 @@ plugins {
 }
 
 neoForge {
-    version = '26.2.0.95'
+    version = findProperty('loaderVersion') ?: '26.2.0.95'
     runs {
         client {
             client()
@@ -23,5 +23,5 @@ neoForge {
     }
 }
 
-ext.roadworks26 = [minecraftRange: '[26.2,26.3)', loaderRange: '[26.2.0.95,26.3)', packFormat: '107', forgeMajors: '[65,66)', roots: ['src/mc26', 'src/neoforge26', 'src/mc26.1-26.2', 'src/neoforge26.1-26.2', 'src/mc26.2']]
+ext.roadworks26 = [minecraftRange: '[26.2,26.3)', loaderRange: '[26.2.0.57,26.3)', packFormat: '107', forgeMajors: '[65,66)', roots: ['src/mc26', 'src/neoforge26', 'src/mc26.1-26.2', 'src/neoforge26.1-26.2', 'src/mc26.2']]
 apply from: '../modern26.gradle'

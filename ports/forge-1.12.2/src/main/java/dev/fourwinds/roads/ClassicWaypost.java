@@ -2,6 +2,7 @@ package dev.fourwinds.roads;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockContainer;
+import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.properties.PropertyBool;
@@ -24,7 +25,7 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 
 @Mod.EventBusSubscriber(modid=ClassicRoadMod.ID)
 public final class ClassicWaypost extends BlockContainer {
-    static final PropertyDirection FACING=net.minecraft.block.BlockHorizontal.FACING;
+    static final PropertyDirection FACING=BlockHorizontal.FACING;
     static final PropertyBool VILLAGE=PropertyBool.create("village");
     static ClassicWaypost oak,tfcOak;
     private static final AxisAlignedBB POST=new AxisAlignedBB(.36,0,.36,.64,1.5,.64);

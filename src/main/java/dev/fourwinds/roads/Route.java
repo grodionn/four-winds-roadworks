@@ -17,9 +17,14 @@ final class Route implements Path {
 
     /**
      * What is at an end of a route. A JUNCTION is only the bend where the next leg of the same road begins. A TEE is
-     * where a side road meets a trunk road and ends on it.
+     * where a side road meets a trunk road and ends on it. New kinds go at the end, so the existing ones keep their
+     * ordinals.
      */
-    enum End { WAYPOINT, VILLAGE, PIXIES, JUNCTION, LANDMARK, TEE }
+    enum End {
+        WAYPOINT, VILLAGE, PIXIES, JUNCTION, LANDMARK, TEE,
+        /** Ruins at the end of a forgotten road; set by the routing package. Such a road is {@link RouteImportance#ANCIENT}. */
+        RUIN
+    }
 
     /**
      * Where a route stops. {@code point} is the end of the centre line. {@code target} is what a signpost
@@ -37,8 +42,16 @@ final class Route implements Path {
     private final int[] stations, elevations;
     private final Terminal first, last;
     private final int minX, minZ, maxX, maxZ;
+    private final RouteChain chain;
 
+    /** A route that is a whole road on its own. */
     Route(int id,Tier tier,boolean eastWest,int start,int[] centers,int[] stations,int[] elevations,Terminal first,Terminal last) {
+        this(id,tier,eastWest,start,centers,stations,elevations,first,last,null);
+    }
+
+    /** One leg of a road: the caller adds it to {@code chain} in the order of travel. */
+    Route(int id,Tier tier,boolean eastWest,int start,int[] centers,int[] stations,int[] elevations,Terminal first,Terminal last,
+            RouteChain chain) {
         this.id=id;
         this.tier=tier;
         this.eastWest=eastWest;
@@ -53,9 +66,9 @@ final class Route implements Path {
         int end=start+centers.length-1;
         minX=eastWest?start:lo; maxX=eastWest?end:hi;
         minZ=eastWest?lo:start; maxZ=eastWest?hi:end;
+        this.chain=chain!=null?chain:RouteChain.solo(this);
     }
 
-    int id() { return id; }
     Tier tier() { return tier; }
     @Override public boolean eastWest() { return eastWest; }
     @Override public int width() { return tier.width; }
@@ -65,6 +78,8 @@ final class Route implements Path {
     int length() { return centers.length; }
     Terminal first() { return first; }
     Terminal last() { return last; }
+    /** The whole road this route is a leg of, with the real ends of the link it was planned for. */
+    RouteChain chain() { return chain; }
     /** Distance along the route to the nearer of its two ends. */
     int fromEnd(int t) { return Math.min(Math.abs(t-start),Math.abs(t-end())); }
 
@@ -75,6 +90,19 @@ final class Route implements Path {
         if (last.kind()!=End.JUNCTION) d=Math.min(d,Math.abs(t-end()));
         return d;
     }
+
+    /** True for the last stretch of a route that runs into a village street, where it may join the street. */
+    boolean entersStreet(int t) {
+        return first.opensIntoStreet() && Math.abs(t-start)<=16 || last.opensIntoStreet() && Math.abs(t-end())<=16;
+    }
+
+    int along(Point p) { return p.along(eastWest); }
+
+    /** True when the planned centre line passes within {@code margin} blocks of a point, measured across the road. */
+    boolean passes(Point p,int margin) { return Math.abs(p.across(eastWest)-center(p.along(eastWest)))<=margin; }
+
+    /** The same, allowing for how far a bridge may shift the road off its planned line. */
+    boolean mayReach(Point p,int margin) { return passes(p,BridgeAlignment.MAX_SHIFT+margin); }
 
     @Override public boolean contains(int t) { return t>=start && t<=end(); }
 
@@ -108,7 +136,6 @@ final class Route implements Path {
         int x=chunkX<<4,z=chunkZ<<4;
         return x+15>=minX-margin && x<=maxX+margin && z+15>=minZ-margin && z<=maxZ+margin;
     }
-
 
     @Override public boolean equals(Object other) {
         return other instanceof Route r && r.id==id && r.start==start && r.eastWest==eastWest && r.centers.length==centers.length;

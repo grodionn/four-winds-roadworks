@@ -5,8 +5,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
-import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -15,22 +18,22 @@ final class RoadMaterials {
     private static final Map<String,RoadMaterials> TFC = new ConcurrentHashMap<>();
     private final Map<Block,Block> blocks = new IdentityHashMap<>();
 
-    static boolean isTfc(net.minecraft.server.level.ServerLevel level) {
+    static boolean isTfc(ServerLevel level) {
         return "tfc".equals(RoadGame.generatorNamespace(level.getChunkSource().getGenerator()));
     }
 
     static String quarry(BlockState state) {
-        var id=RoadApi.blockId(state.getBlock());
-        String path=id.getPath();
-        return id.getNamespace().equals("tfc") && (path.startsWith("rock/raw/") || path.startsWith("rock/hardened/")
-                || path.startsWith("rock/gravel/")) ? path.substring(path.lastIndexOf('/')+1) : null;
+        if (!RoadBlocks.tfc(state,"rock/raw/","rock/hardened/","rock/gravel/")) return null;
+        String path=RoadApi.blockId(state.getBlock()).getPath();
+        return path.substring(path.lastIndexOf('/')+1);
     }
 
     RoadMaterials construction(String rock) {
         return construction(this!=VANILLA,rock);
     }
     static RoadMaterials construction(boolean tfc,String rock) {
-        return tfc?TFC.computeIfAbsent(rock+"/"+RoadVersion.DEFAULT_SOIL+"/yellow",k->new RoadMaterials(rock,RoadVersion.DEFAULT_SOIL,"yellow")):VANILLA;
+        if (!tfc) return VANILLA;
+        return TFC.computeIfAbsent(rock+"/"+RoadVersion.DEFAULT_SOIL+"/yellow",k->new RoadMaterials(rock,RoadVersion.DEFAULT_SOIL,"yellow"));
     }
 
     static RoadMaterials forChunk(WorldGenRegion region) {
@@ -103,6 +106,12 @@ final class RoadMaterials {
 
     boolean usesLanterns() { return this == VANILLA; }
 
+    /**
+     * True when this palette can place the block: always in a vanilla world; in TerraFirmaCraft only the blocks bound
+     * above, since {@link #state} refuses any other. Check it before placing a block that has no binding.
+     */
+    boolean supports(Block block) { return this == VANILLA || blocks.containsKey(block); }
+
     String localSoil(BlockState ground) { return this==VANILLA?null:soil(ground); }
 
     static String soil(BlockState ground) {
@@ -125,23 +134,6 @@ final class RoadMaterials {
         String suffix=path.endsWith("_slab")?"_slab":path.endsWith("_stairs")?"_stairs":"";
         return RoadApi.BLOCKS.getOptional(RoadGame.id("tfc",
                 path.substring(0,path.indexOf('/')+1)+soil+suffix)).map(b->b.withPropertiesOf(state)).orElse(state);
-    }
-
-    void fuelSignal(WorldGenRegion world,BlockPos pos) {
-        var signal=world.getBlockState(pos);
-        if (this==VANILLA || !signal.is(blocks.get(Blocks.CAMPFIRE))) return;
-        // TFC consumes this log through its normal fuel data on the first ticking load.
-        var data=entityTag(pos,signal,world);
-        var oak=RoadApi.block(RoadGame.id("tfc","wood/log/oak"));
-        var inventory=RoadGame.compoundOf(data,"inventory");
-        var items=RoadGame.compoundsOf(inventory,"Items");
-        items.removeIf(entry -> RoadGame.intOf((CompoundTag)entry,"Slot")==0);
-        var log=RoadVersion.saveStack(new net.minecraft.world.item.ItemStack(oak),world);
-        log.putInt("Slot",0);
-        items.add(log);
-        inventory.put("Items",items);
-        data.put("inventory",inventory);
-        world.getChunk(pos).setBlockEntityNbt(data);
     }
 
     private void bind(Block template,String path) {

@@ -1,6 +1,7 @@
 package dev.fourwinds.roads;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -18,7 +19,7 @@ final class ChunkField<T> {
     ChunkField(String name, Supplier<T> factory, Codec<T> codec) {
         this.name = name;
         // Stored the same way as on 1.21.1, so the fields of a chunk saved there still read back.
-        this.type = AttachmentType.builder(factory).serialize(com.mojang.serialization.MapCodec.assumeMapUnsafe(codec)).build();
+        this.type = AttachmentType.builder(factory).serialize(MapCodec.assumeMapUnsafe(codec)).build();
     }
 
     static void register(IEventBus bus) {

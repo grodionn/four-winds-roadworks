@@ -2,7 +2,6 @@ package dev.fourwinds.roads.mixin;
 
 import com.mojang.datafixers.util.Either;
 import dev.fourwinds.roads.RoadClearance;
-import dev.fourwinds.roads.ShoreTerrain;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -26,15 +25,5 @@ abstract class ChunkStatusTasksMixin {
             ThreadedLevelLightEngine light, Function<?, ?> full, List<ChunkAccess> region, boolean force,
             CallbackInfoReturnable<CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>>> ci) {
         if ((Object)this == ChunkStatus.LIGHT) RoadClearance.beforeLighting(level, region.get(region.size() / 2));
-    }
-
-    @Inject(method = "generate", at = @At("RETURN"), cancellable = true)
-    private void fourwinds$survey(Executor executor, ServerLevel level, ChunkGenerator generator, StructureTemplateManager templates,
-            ThreadedLevelLightEngine light, Function<?, ?> full, List<ChunkAccess> region, boolean force,
-            CallbackInfoReturnable<CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>>> ci) {
-        if ((Object)this == ChunkStatus.LIQUID_CARVERS) ci.setReturnValue(ci.getReturnValue().thenApply(result -> {
-            result.left().ifPresent(chunk -> ShoreTerrain.capture(level, chunk));
-            return result;
-        }));
     }
 }

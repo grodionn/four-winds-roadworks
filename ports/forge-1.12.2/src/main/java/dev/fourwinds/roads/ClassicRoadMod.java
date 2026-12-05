@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
+import org.apache.logging.log4j.LogManager;
 
 @Mod(modid=ClassicRoadMod.ID, name="Grodion's Four Winds Roadworks", acceptedMinecraftVersions="[1.12.2]")
 public final class ClassicRoadMod implements IWorldGenerator {
@@ -35,7 +36,7 @@ public final class ClassicRoadMod implements IWorldGenerator {
         // An error here would crash the game, so a road that cannot be built is left out instead.
         try { if (work!=null) work.generate(cx,cz); }
         catch (RuntimeException | LinkageError e) {
-            if (!failed) org.apache.logging.log4j.LogManager.getLogger(ID)
+            if (!failed) LogManager.getLogger(ID)
                     .error("A road failed and was left out. The game carries on; later failures are not logged.", e);
             failed=true;
         }

@@ -2,6 +2,7 @@ package dev.fourwinds.roads;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -16,7 +17,7 @@ final class ScratchChunk {
      * noise based.
      */
     static boolean heights(ServerLevel level,int cx,int cz,int from,int[] top,int[] bed) {
-        var height=net.minecraft.world.level.LevelHeightAccessor.create(from,RoadGame.maxY(level)-from);
+        var height=LevelHeightAccessor.create(from,RoadGame.maxY(level)-from);
         var chunk=new ProtoChunk(new ChunkPos(cx,cz),UpgradeData.EMPTY,height,RoadApi.registry(level.registryAccess(),RoadApi.BIOME),null);
         if (!RoadVersion.fillNoise(level,chunk)) return false;
         for (int i=0;i<256;i++) {

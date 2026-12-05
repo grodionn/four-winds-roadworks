@@ -6,10 +6,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -18,6 +20,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
@@ -28,7 +31,7 @@ public final class RoadGame {
 
     static Identifier id(String namespace, String path) { return Identifier.tryBuild(namespace, path); }
     /** The namespace of the mod that registered the chunk generator's type, or "" when unknown. */
-    static String generatorNamespace(net.minecraft.world.level.chunk.ChunkGenerator generator) { return generator.getTypeNameForDataFixer().map(Identifier::getNamespace).orElse(""); }
+    static String generatorNamespace(ChunkGenerator generator) { return generator.getTypeNameForDataFixer().map(Identifier::getNamespace).orElse(""); }
     /** A registry key's id. */
     static Identifier keyId(ResourceKey<?> key) { return key.identifier(); }
 
@@ -54,15 +57,11 @@ public final class RoadGame {
         var chunks = level.getChunkSource();
         return chunks.getGenerator().getBaseHeight(x, z, type, level, chunks.randomState());
     }
-    static net.minecraft.world.level.NoiseColumn baseColumn(ServerLevel level, int x, int z) {
-        var chunks = level.getChunkSource();
-        return chunks.getGenerator().getBaseColumn(x, z, level, chunks.randomState());
-    }
-    public static net.minecraft.util.RandomSource random(long seed) { return net.minecraft.util.RandomSource.create(seed); }
+    public static RandomSource random(long seed) { return RandomSource.create(seed); }
     public static MutableComponent translated(String key, Object... args) { return Component.translatable(key, args); }
     public static MutableComponent literal(String text) { return Component.literal(text); }
     public static String translationKey(Component text) {
-        return text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tr ? tr.getKey() : "";
+        return text.getContents() instanceof TranslatableContents tr ? tr.getKey() : "";
     }
 
     // ---- names that differ between game versions ----------------------------------------------------
@@ -77,14 +76,11 @@ public final class RoadGame {
     static void setBlock(ChunkAccess chunk, BlockPos pos, BlockState state) { chunk.setBlockState(pos, state, Block.UPDATE_ALL); }
     static void markUnsaved(ChunkAccess chunk) { chunk.markUnsaved(); }
     static int intOf(CompoundTag tag, String key) { return tag.getIntOr(key, 0); }
-    static long longOf(CompoundTag tag, String key) { return tag.getLongOr(key, 0L); }
     static boolean boolOf(CompoundTag tag, String key) { return tag.getBooleanOr(key, false); }
     static String stringOf(CompoundTag tag, String key) { return tag.getStringOr(key, ""); }
     static int[] intsOf(CompoundTag tag, String key) { return tag.getIntArray(key).orElseGet(() -> new int[0]); }
     static byte[] bytesOf(CompoundTag tag, String key) { return tag.getByteArray(key).orElseGet(() -> new byte[0]); }
     static CompoundTag compoundOf(CompoundTag tag, String key) { return tag.getCompoundOrEmpty(key); }
-    static boolean hasList(CompoundTag tag, String key) { return tag.getList(key).isPresent(); }
     /** A list of compounds stored under the key, empty when there is none. */
     static ListTag compoundsOf(CompoundTag tag, String key) { return tag.getListOrEmpty(key); }
-    static CompoundTag compoundAt(ListTag list, int index) { return list.getCompoundOrEmpty(index); }
 }

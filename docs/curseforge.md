@@ -13,6 +13,8 @@ On 1.18.2 and newer you get:
 - Timber bridges over small streams and stone arches over rivers and lakes.
 - Fences, dry-stone walls, hedges and milestones along the way, and now and then a roofed bench or a mounting stone.
 
+Each road takes its look from the country it crosses: packed snow with marker poles, sand tracks in the desert, log roads through wetland, mossy jungle trails, and old imperial highways with ditches and milestones. Long roads have inns with a stable, crossroads have wells and notice boards, rivers get covered bridges, trestles and fords, and a village up a steep slope gets a road winding up to it in hairpin bends. Walking or riding on a road is 15% faster. Each of these can be switched off in `config/fourwindsroadworks.properties`.
+
 Roads go round lakes and steep slopes and cross a ridge at its lowest point. A tree in the way is cut down whole. Roads only generate in the Overworld, and they work with Terralith, Tectonic, Biomes O' Plenty, Oh The Biomes We've Gone and Regions Unexplored.
 
 1.16.5 and 1.12.2 still use the older generator: main roads with short turnings to villages, tunnels through mountains, and wooden piers on sheltered coasts, some with a lighthouse. [Screenshots](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)

@@ -16,10 +16,4 @@ tasks.named('processResources') {
     }
 }
 
-tasks.register('checkRoads', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.fourwinds.roads.RoadLayoutCheck'
-    enableAssertions = true
-}
-check.dependsOn checkRoads
+apply from: 'gradle/checks.gradle'

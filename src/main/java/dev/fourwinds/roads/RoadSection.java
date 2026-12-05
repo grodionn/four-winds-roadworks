@@ -1,8 +1,11 @@
 package dev.fourwinds.roads;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.IntBinaryOperator;
+import java.util.stream.IntStream;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 /** One surveyed route between two shared, level junctions. */
@@ -10,7 +13,7 @@ final class RoadSection {
     static final int STEP=8, SHIFT=40, JUNCTION_SHIFT=24;
     static final int VILLAGE_SHIFT=64;
     private static final int[] OFFSETS={0,-4,4,-8,8,-12,12,-16,16,-20,20,-24,24,-28,28,-32,32,-36,36,-40,40};
-    private static final int[] BYPASS_OFFSETS=java.util.stream.IntStream.rangeClosed(0,48)
+    private static final int[] BYPASS_OFFSETS=IntStream.rangeClosed(0,48)
             .map(i->(i+1)/2*(i%2==0?4:-4)).toArray();
     static final class Junction {
         private final Point point;
@@ -27,12 +30,12 @@ final class RoadSection {
             if (this == other) return true;
             if (!(other instanceof Junction)) return false;
             Junction rhs = (Junction)other;
-            return java.util.Objects.equals(point, rhs.point)
+            return Objects.equals(point, rhs.point)
                 && y == rhs.y;
         }
 
         @Override public int hashCode() {
-            int hash = java.util.Objects.hashCode(point);
+            int hash = Objects.hashCode(point);
             hash = 31 * hash + y;
             return hash;
         }
@@ -102,7 +105,7 @@ final class RoadSection {
     private final int[] stations,centers,heights;
 
     static Junction survey(int x,int z,int sea,IntBinaryOperator sample) {
-        return survey(x,z,sea,sample,java.util.Collections.emptyList());
+        return survey(x,z,sea,sample,Collections.emptyList());
     }
     static Junction survey(int x,int z,int sea,IntBinaryOperator sample,List<Parcel> plots) {
         int origin=sample.applyAsInt(x,z);
@@ -146,7 +149,7 @@ final class RoadSection {
     }
 
     RoadSection(Road road,Junction first,Junction last,int sea,IntBinaryOperator sample) {
-        this(road,first,last,sea,sample,java.util.Collections.emptyList());
+        this(road,first,last,sea,sample,Collections.emptyList());
     }
     RoadSection(Road road,Junction first,Junction last,int sea,IntBinaryOperator sample,List<Parcel> plots) {
         this(road,first,last,sea,sample,plots,(x,z)->0);
@@ -172,13 +175,13 @@ final class RoadSection {
         for (int i=1;i<count;i++) base[i]=RoadLayout.clamp(base[i],base[i-1]-(stations[i]-stations[i-1]),base[i-1]+stations[i]-stations[i-1]);
         base[count-1]=last.point.across(ew);
         for (int i=count-2;i>=0;i--) base[i]=RoadLayout.clamp(base[i],base[i+1]-(stations[i+1]-stations[i]),base[i+1]+stations[i+1]-stations[i]);
-        route(road,first.y,sea,sample,water,base,spine,null,java.util.Collections.emptyList());
+        route(road,first.y,sea,sample,water,base,spine,null,Collections.emptyList());
         int[] ground=heights.clone();
         profile(first.y,last.y);
         boolean earthworks=false;
         for (int i=1;i<count-1;i++) if (Math.abs(heights[i]-ground[i])>4) { earthworks=true;break; }
         if (earthworks) {
-            route(road,first.y,sea,sample,water,base,spine,heights.clone(),java.util.Collections.emptyList());
+            route(road,first.y,sea,sample,water,base,spine,heights.clone(),Collections.emptyList());
             profile(first.y,last.y);
         }
         if (!plots.isEmpty()) for (int i=0;i<count;i++) {

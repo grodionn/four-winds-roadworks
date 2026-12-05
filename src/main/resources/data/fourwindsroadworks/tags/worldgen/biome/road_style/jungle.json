@@ -1,0 +1,15 @@
+{"values":[
+  "minecraft:jungle",
+  "minecraft:sparse_jungle",
+  "minecraft:bamboo_jungle",
+  {"id":"#minecraft:is_jungle","required":false},
+  {"id":"#c:is_jungle","required":false},
+  {"id":"#c:jungle","required":false},
+  {"id":"#c:primary_wood_type/jungle","required":false},
+  {"id":"#c:primary_wood_type/bamboo","required":false},
+  {"id":"#biomeswevegone:jungle","required":false},
+  {"id":"terralith:tropical_jungle","required":false},
+  {"id":"terralith:rocky_jungle","required":false},
+  {"id":"terralith:jungle_mountains","required":false},
+  {"id":"terralith:amethyst_rainforest","required":false}
+]}

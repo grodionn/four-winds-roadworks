@@ -2,178 +2,106 @@ package dev.fourwinds.roads;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import java.lang.ref.WeakReference;
+import dev.fourwinds.roads.Places.Hub;
+import dev.fourwinds.roads.Places.Kind;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
-import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.levelgen.DebugLevelSource;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.Heightmap;
 import static dev.fourwinds.roads.RoadLayout.*;
 
 /**
- * The roads of one world. Settlements and landmarks are predicted from the seed's structure placements, open
- * country gets the odd crossroads, and each place is joined only to its natural neighbours: two places are
- * linked when no third place lies closer to both of them. Nothing here reads a generated chunk, so every
- * chunk sees the same network whatever order the world is explored in.
+ * The roads of one world. Each of its {@link Places} is joined only to its natural neighbours: two places are linked
+ * when no third place lies closer to both of them. Nothing here reads a generated chunk, so every chunk sees the same
+ * network whatever order the world is explored in.
  */
 final class RoadNetwork {
-    enum Kind { VILLAGE, PIXIES, LANDMARK, WAYPOINT }
-    /** A place on the network. Its streets and buildings are laid out only when a road actually reaches it. */
-    record Hub(long key,Kind kind,Point center,String label,ChunkPos start,net.minecraft.core.Holder<?> structure) {
-        boolean settlement() { return kind==Kind.VILLAGE || kind==Kind.WAYPOINT; }
-    }
-    record Layout(List<Point> doors,List<RoadSection.Parcel> parcels) {}
-
-    static final Object PIXIES=RoadGame.id("iceandfire","pixie_village");
-    // A crossroads stands in every MACRO square of open country, so the trunk roads reach right across the land.
-    static final int CELL=512, MACRO=640, MAX_LINK=900, TRACK_LINK=560, TILE=256;
-    private static final int WAYPOINT_CLEARANCE=300, SPAWN_CLEARANCE=200;
-    private static final int REACH=MAX_LINK+RoutePlanner.wander(MAX_LINK);
-    // Every eight blocks passed beside a building cost as much as this many blocks of level road.
-    private static final int NEAR_BUILDINGS=480;
+    static final int TILE=256;
+    private static final int MAX_LINK=900, TRACK_LINK=560;
+    private static final int REACH=MAX_LINK+RouteSearch.wander(MAX_LINK);
     private static final Map<ServerLevel,RoadNetwork> WORLDS=new WeakHashMap<>();
+    private static final boolean TIMING=Boolean.getBoolean("fourwinds.timeLinks");
 
-    // Held weakly: this network is the value kept for its world in WORLDS, and a strong reference from here would
-    // keep a closed world in memory for as long as the game runs.
-    private final WeakReference<ServerLevel> world;
     final long seed;
     final GroundSurvey ground;
+    final Places places;
     final boolean tfc;
-    /** False in a world without open country: a superflat or debug world, or a sky-block void. */
-    final boolean open;
-    private final int sea;
-    /** Where the generator starts looking for the world spawn. A crossroads is put close to it. */
-    private final Point spawn;
-    private final Cache<Long,List<Hub>> sites=CacheBuilder.newBuilder().maximumSize(4096).build();
-    private final Cache<Long,Optional<Hub>> waypoints=CacheBuilder.newBuilder().maximumSize(4096).build();
+    // False in a world without open country: a superflat or debug world, or a sky-block void.
+    private final boolean open;
+    private final LinkPlanner planner;
+    private final NetworkDump dump;
     private record Link(long a,long b) {}
-    private final Cache<Link,List<Route>> links=CacheBuilder.newBuilder().maximumSize(4096).build();
+    // A planned link, with why the planner refused it when it did.
+    private record Planned(List<Route> legs,String refusal) {}
+    private final Cache<Link,Planned> links=CacheBuilder.newBuilder().maximumSize(4096).build();
+    // Roads added by the road styles, each worked out once from the ordinary network alone: mountain roads to the
+    // places it could not reach (by the place's key), and forgotten roads (by the ruin's key).
+    private final Cache<Long,List<Route>> climbs=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,List<Route>> forgotten=CacheBuilder.newBuilder().maximumSize(2048).build();
+    // Onward roads from dead-end crossroads and from villages no road reached (by the place's key), and tracks to
+    // landmarks the ordinary track did not reach (by the landmark's key).
+    private final Cache<Long,List<Route>> onwards=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,Heading> headings=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,List<Route>> distant=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,List<Route>> tiles=CacheBuilder.newBuilder().maximumSize(8192).build();
     private final Cache<Route,RouteSurvey> surveys=CacheBuilder.newBuilder().maximumSize(2048).build();
-    private final Cache<Hub,Layout> layouts=CacheBuilder.newBuilder().maximumSize(1024).build();
+    private final Cache<Long,Optional<Hub>> rescues=CacheBuilder.newBuilder().maximumSize(4096).build();
 
     private RoadNetwork(ServerLevel level) {
-        world=new WeakReference<>(level);
+        // A world just loaded reads the settings afresh, so a change applies to the next world opened.
+        RoadConfig.load();
         seed=level.getSeed();
         ground=GroundSurvey.of(level);
         tfc=RoadMaterials.isTfc(level);
-        sea=level.getSeaLevel();
         open=countryside(level);
-        Point target;
-        try { var at=RoadGame.spawnTarget(level); target=new Point(at.getX(),at.getZ()); }
-        catch (RuntimeException e) { target=new Point(0,0); }
-        spawn=target;
-        if (TIMING) System.out.println("SPAWN "+spawn.x()+" "+spawn.z()+(open?"":" closed"));
+        places=new Places(level,ground);
+        planner=new LinkPlanner(this,RoadGame.minY(level)+1,level.getSeaLevel());
+        dump=new NetworkDump(this,level.getSeaLevel());
+        if (TIMING) System.out.println("SPAWN "+places.spawn.x()+" "+places.spawn.z()+(open?"":" closed"));
     }
 
     // Roads cross real land. A flat or debug world has none, and a sky-block pack often generates a void Overworld
     // from noise settings or a generator of its own, so any other generator is sounded at a few points first.
     private static boolean countryside(ServerLevel level) {
         var generator=level.getChunkSource().getGenerator();
-        if (generator instanceof net.minecraft.world.level.levelgen.FlatLevelSource
-                || generator instanceof net.minecraft.world.level.levelgen.DebugLevelSource) return false;
+        if (generator instanceof FlatLevelSource || generator instanceof DebugLevelSource) return false;
         int land=0;
         for (int i=-2;i<=2;i++) for (int j=-2;j<=2;j++)
-            if (RoadGame.baseHeight(level,i*CELL,j*CELL,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG)
+            if (RoadGame.baseHeight(level,i*Places.CELL,j*Places.CELL,Heightmap.Types.WORLD_SURFACE_WG)
                     >RoadGame.minY(level)+8) land++;
         return land>=8;
-    }
-
-    /** The world itself. Work still going on after it was closed is cancelled. */
-    private ServerLevel world() {
-        var level=world.get();
-        if (level==null) throw new java.util.concurrent.CancellationException("The world was closed");
-        return level;
     }
 
     static RoadNetwork of(ServerLevel level) {
         synchronized (WORLDS) { return WORLDS.computeIfAbsent(level,RoadNetwork::new); }
     }
 
-    // Development aid: -Dfourwinds.dumpNetwork=x1,z1,x2,z2,file writes the planned network and a coarse map of the
-    // undecorated ground for that square, without generating any chunk.
-    private static final String DUMP=System.getProperty("fourwinds.dumpNetwork");
-    private volatile boolean dumped;
-
-    private void dump() {
-        if (DUMP==null || dumped) return;
-        synchronized (this) {
-            if (dumped) return;
-            dumped=true;
-            String[] part=DUMP.split(",",5);
-            int x1=Integer.parseInt(part[0]),z1=Integer.parseInt(part[1]),x2=Integer.parseInt(part[2]),z2=Integer.parseInt(part[3]);
-            try (var out=new java.io.PrintWriter(java.nio.file.Files.newBufferedWriter(java.nio.file.Path.of(part[4])))) {
-                for (int x=x1;x<=x2;x+=16) for (int z=z1;z<=z2;z+=16) {
-                    int s=ground.estimate(x,z);
-                    out.println("g "+x+" "+z+" "+(s>>1)+" "+(s&1)+" "+(ocean(x,sea,z)?1:0));
-                }
-                var seen=new java.util.HashSet<Long>();
-                for (Hub h:hubs(new Point((x1+x2)/2,(z1+z2)/2),Math.max(x2-x1,z2-z1)))
-                    if (seen.add(h.key())) out.println("h "+h.kind()+" "+h.center().x()+" "+h.center().z()+" "+h.label());
-                out.flush();
-                var written=new java.util.HashSet<Integer>();
-                boolean spans=Boolean.getBoolean("fourwinds.dumpSpans");
-                for (int tx=Math.floorDiv(x1,TILE);tx<=Math.floorDiv(x2,TILE);tx++)
-                    for (int tz=Math.floorDiv(z1,TILE);tz<=Math.floorDiv(z2,TILE);tz++)
-                        for (Route r:routesFor(tx,tz)) {
-                            if (!written.add(r.id())) continue;
-                            var line=new StringBuilder("r "+r.id()+" "+r.tier()+" "+r.first().kind()+" "+r.last().kind());
-                            var survey=spans?survey(r):null;
-                            for (int t=r.start();t<=r.end();t+=4) {
-                                Point p=r.point(t,0);
-                                int mark=survey==null?0:survey.span(t)!=null?1:survey.viaduct(t)!=null?2:survey.inside(t)?3:0;
-                                line.append(' ').append(p.x()).append(',').append(p.z()).append(',').append(mark);
-                            }
-                            out.println(line);
-                            // For each bridged row: is the ground dry a little way out on either side of the deck?
-                            if (survey!=null && Boolean.getBoolean("fourwinds.dumpShore")) {
-                                var shore=new StringBuilder("s "+r.id());
-                                int reach=r.width()/2+3;
-                                for (int t=r.start();t<=r.end();t++) {
-                                    if (survey.span(t)==null) continue;
-                                    Point left=survey.point(t,-reach),right=survey.point(t,reach);
-                                    int l=ground.surface(left.x(),left.z()),rr=ground.surface(right.x(),right.z());
-                                    shore.append(' ').append(t).append(',').append((l&1)==0?1:0).append(',').append((rr&1)==0?1:0);
-                                }
-                                out.println(shore);
-                            }
-                            String probe=System.getProperty("fourwinds.dumpProbe");
-                            if (probe!=null) {
-                                String[] q=probe.split(",");
-                                var at=new Point(Integer.parseInt(q[0]),Integer.parseInt(q[1]));
-                                int radius=Integer.parseInt(q[2]);
-                                for (int t=r.start();t<=r.end();t+=2) {
-                                    Point p=r.point(t,0);
-                                    if (p.distanceTo(at)>radius) continue;
-                                    int e=ground.estimate(p.x(),p.z()),x=ground.surface(p.x(),p.z());
-                                    out.println("p "+r.id()+" "+t+" "+p.x()+" "+p.z()+" est "+(e>>1)+" "+(e&1)+" exact "+(x>>1)+" "+(x&1));
-                                }
-                            }
-                            out.flush();
-                        }
-                out.println("done");
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        }
-    }
-
     /** Every route that passes within a few blocks of this chunk. */
     List<Route> near(ChunkPos chunk) {
         if (!open) return List.of();
-        dump();
-        long key=RoadGame.chunkKey(Math.floorDiv(RoadGame.chunkX(chunk)*16,TILE),Math.floorDiv(RoadGame.chunkZ(chunk)*16,TILE));
-        var tile=once(tiles,key,()->routesFor(Math.floorDiv(RoadGame.chunkX(chunk)*16,TILE),Math.floorDiv(RoadGame.chunkZ(chunk)*16,TILE)));
+        dump.write();
+        int cx=RoadGame.chunkX(chunk),cz=RoadGame.chunkZ(chunk);
+        int tileX=Math.floorDiv(cx*16,TILE),tileZ=Math.floorDiv(cz*16,TILE);
+        var tile=Caches.once(tiles,RoadGame.chunkKey(tileX,tileZ),()->routesFor(tileX,tileZ));
         var result=new ArrayList<Route>();
-        for (Route route:tile) if (route.touchesChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk),24)) result.add(route);
+        for (Route route:tile) if (route.touchesChunk(cx,cz,24)) result.add(route);
         return result;
     }
 
@@ -183,9 +111,9 @@ final class RoadNetwork {
     private static final int LAKE_REACH=8, LAKE_CLEARANCE=12;
 
     /** True when a lake of the generator's lake feature placed at this origin would reach a planned road. */
-    static boolean keepsLakeOff(net.minecraft.world.level.WorldGenLevel region,BlockPos origin) {
+    static boolean keepsLakeOff(WorldGenLevel region,BlockPos origin) {
         var level=region.getLevel();
-        if (level.dimension()!=net.minecraft.world.level.Level.OVERWORLD) return false;
+        if (level.dimension()!=Level.OVERWORLD) return false;
         int minX=origin.getX()-LAKE_REACH,maxX=origin.getX()+LAKE_REACH-1,minZ=origin.getZ()-LAKE_REACH,maxZ=origin.getZ()+LAKE_REACH-1;
         for (Route route:of(level).near(RoadGame.chunkAt(origin))) {
             int from=route.eastWest()?minX:minZ,to=route.eastWest()?maxX:maxZ;
@@ -196,455 +124,552 @@ final class RoadNetwork {
         return false;
     }
 
-    static <K,V> V once(Cache<K,V> cache,K key,java.util.concurrent.Callable<V> make) {
-        try { return cache.get(key,make); }
-        catch (java.util.concurrent.ExecutionException | com.google.common.util.concurrent.UncheckedExecutionException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error r) throw r;
-            throw new IllegalStateException(e.getCause());
-        } catch (com.google.common.util.concurrent.ExecutionError e) {
-            throw (Error)e.getCause();
-        }
-    }
-
     RouteSurvey survey(Route route) {
-        return once(surveys,route,()->new RouteSurvey(this,route));
+        return Caches.once(surveys,route,()->new RouteSurvey(this,route));
     }
 
-    private List<Route> routesFor(int tileX,int tileZ) {
+    List<Route> routesFor(int tileX,int tileZ) {
         int minX=tileX*TILE,minZ=tileZ*TILE,maxX=minX+TILE-1,maxZ=minZ+TILE-1;
         Point middle=new Point(minX+TILE/2,minZ+TILE/2);
+        var work=new ArrayList<Supplier<List<Route>>>();
         // A road passing this tile has both ends within one link's length of it.
-        var candidates=hubs(middle,REACH+TILE);
-        var pairs=new ArrayList<Hub[]>();
+        var candidates=places.hubs(middle,REACH+TILE);
         for (Hub a:candidates) {
             if (!a.settlement()) continue;
             for (Hub b:candidates)
-                if (b.settlement() && b.key()>a.key() && distance2(a.center(),b.center())<=(long)MAX_LINK*MAX_LINK
-                        && boxTouches(a.center(),b.center(),minX,minZ,maxX,maxZ)) pairs.add(new Hub[]{a,b});
+                if (b.settlement() && b.key()>a.key() && distance2(a,b)<=(long)MAX_LINK*MAX_LINK
+                        && boxTouches(a.center(),b.center(),minX,minZ,maxX,maxZ)) work.add(()->wanted(a,b)?link(a,b):List.of());
         }
-        for (Hub landmark:hubs(middle,TRACK_LINK+RoutePlanner.wander(TRACK_LINK)+TILE)) {
+        for (Hub landmark:places.hubs(middle,TRACK_LINK+RouteSearch.wander(TRACK_LINK)+TILE)) {
             if (landmark.settlement()) continue;
             Hub home=nearestSettlement(landmark);
-            if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) pairs.add(new Hub[]{home,landmark,null});
+            if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->link(home,landmark));
         }
+        if (RoadConfig.styles()) additions(candidates,middle,minX,minZ,maxX,maxZ,work);
         // Each worker takes the links in its own order. Chunks round a new spawn all need the same links, so they plan
         // different ones side by side instead of queueing behind the first. Each link comes out the same either way.
-        java.util.Collections.shuffle(pairs,java.util.concurrent.ThreadLocalRandom.current());
-        var jobs=new ArrayList<Job>();
-        for (Hub[] pair:pairs) jobs.add(new Job(()->{
-            Hub a=pair[0],b=pair[1];
-            // A link outside the natural neighbours exists only to rescue a place cut off from all of them. That is only
-            // ever one of the few nearest places, so the rest are skipped without planning anything.
-            if (pair.length==2 && !linked(a,b) && !(fallbacks(a).contains(b) && rescue(a).filter(h->h.key()==b.key()).isPresent())
-                    && !(fallbacks(b).contains(a) && rescue(b).filter(h->h.key()==a.key()).isPresent())) return List.<Route>of();
-            return link(a,b);
-        }));
-        // The planner threads take links off this list while this thread works through it too, so a tile never waits
-        // for a free planner.
-        if (jobs.size()>1) for (Job job:jobs) PLANNERS.execute(job::run);
-        for (Job job:jobs) job.run();
-        var found=new java.util.HashSet<Route>();
-        for (Job job:jobs) found.addAll(job.join());
+        Collections.shuffle(work,ThreadLocalRandom.current());
+        var found=new HashSet<Route>();
+        for (var routes:PlanningJobs.all(work)) found.addAll(routes);
         var result=new ArrayList<Route>();
         for (Route r:found) if (r.near((minX+maxX)/2,(minZ+maxZ)/2,TILE/2+32)) result.add(r);
-        result.sort(Comparator.comparingInt(Route::id).thenComparingInt(Route::start).thenComparing(Route::eastWest));
+        result.sort(Comparator.comparingInt(Route::route).thenComparingInt(Route::start).thenComparing(Route::eastWest));
         return List.copyOf(result);
-    }
-
-    // Planning a tile's links one after another holds up every chunk waiting for that tile, while the other
-    // generation threads often stand idle. A few low-priority threads plan the links of a tile side by side. Each
-    // link comes out the same whichever thread plans it.
-    private static final java.util.concurrent.ExecutorService PLANNERS=java.util.concurrent.Executors.newFixedThreadPool(
-            Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()/2)),new java.util.concurrent.ThreadFactory() {
-                private final java.util.concurrent.atomic.AtomicInteger count=new java.util.concurrent.atomic.AtomicInteger();
-                @Override public Thread newThread(Runnable task) {
-                    var thread=new Thread(task,"Four Winds road planner "+count.incrementAndGet());
-                    thread.setDaemon(true);
-                    thread.setPriority(Thread.MIN_PRIORITY);
-                    return thread;
-                }
-            });
-
-    /** One link of a tile, planned by whichever thread claims it first. */
-    private static final class Job {
-        private final java.util.function.Supplier<List<Route>> work;
-        private final java.util.concurrent.atomic.AtomicBoolean claimed=new java.util.concurrent.atomic.AtomicBoolean();
-        private final java.util.concurrent.CompletableFuture<List<Route>> result=new java.util.concurrent.CompletableFuture<>();
-
-        Job(java.util.function.Supplier<List<Route>> work) { this.work=work; }
-
-        void run() {
-            if (!claimed.compareAndSet(false,true)) return;
-            try { result.complete(work.get()); }
-            catch (Throwable e) { result.completeExceptionally(e); }
-        }
-
-        List<Route> join() {
-            try { return result.join(); }
-            catch (java.util.concurrent.CompletionException e) {
-                if (e.getCause() instanceof RuntimeException r) throw r;
-                if (e.getCause() instanceof Error r) throw r;
-                throw e;
-            }
-        }
     }
 
     // A route may wander off the straight line between its ends, as far as its search was allowed to go.
     private static boolean boxTouches(Point a,Point b,int minX,int minZ,int maxX,int maxZ) {
-        int m=RoutePlanner.wander(Math.sqrt(distance2(a,b)))+32;
+        int m=RouteSearch.wander(Math.sqrt(Places.distance2(a,b)))+32;
         return Math.max(a.x(),b.x())+m>=minX && Math.min(a.x(),b.x())-m<=maxX
                 && Math.max(a.z(),b.z())+m>=minZ && Math.min(a.z(),b.z())-m<=maxZ;
     }
 
-    // A well-mixed 64-bit hash, so keys built from nearby cells never collide in practice.
-    static long mix(long z) {
-        z=(z^(z>>>30))*0xbf58476d1ce4e5b9L;
-        z=(z^(z>>>27))*0x94d049bb133111ebL;
-        return z^(z>>>31);
-    }
+    // ---- which places are linked ------------------------------------------------------------------------
 
-    private static long distance2(Point a,Point b) {
-        long dx=a.x()-b.x(),dz=a.z()-b.z();
-        return dx*dx+dz*dz;
+    private static long distance2(Hub a,Hub b) { return Places.distance2(a.center(),b.center()); }
+
+    // Two natural neighbours are always linked. Any other link exists only to rescue a place cut off from all of its
+    // neighbours. That is only ever one of the few nearest places, so the rest are skipped without planning anything.
+    private boolean wanted(Hub a,Hub b) { return linked(a,b) || rescuedBy(a,b) || rescuedBy(b,a); }
+
+    private boolean rescuedBy(Hub a,Hub b) {
+        return fallbacks(a).contains(b) && rescue(a).filter(h->h.key()==b.key()).isPresent();
     }
 
     // Two places share a road when no third place is nearer to both. Ties fall to the lower key.
     private boolean linked(Hub a,Hub b) {
-        long ab=distance2(a.center(),b.center());
+        long ab=distance2(a,b);
         if (ab>(long)MAX_LINK*MAX_LINK) return false;
         // Anything nearer to both ends lies inside the lens between them, within 0.87 of their distance of the middle.
         var mid=new Point((a.center().x()+b.center().x())/2,(a.center().z()+b.center().z())/2);
-        for (Hub c:hubs(mid,(int)Math.ceil(Math.sqrt(ab)*0.87)+2)) {
+        for (Hub c:places.hubs(mid,(int)Math.ceil(Math.sqrt(ab)*0.87)+2)) {
             if (!c.settlement() || c.key()==a.key() || c.key()==b.key()) continue;
-            long ac=distance2(a.center(),c.center()),bc=distance2(b.center(),c.center());
+            long ac=distance2(a,c),bc=distance2(b,c);
             if (Math.max(ac,bc)<ab) return false;
         }
         return true;
     }
 
+    /** The trunk roads that meet at a crossroads. */
+    List<Route> trunks(Hub crossroads) {
+        var trunks=new ArrayList<Route>();
+        for (Hub other:places.hubs(crossroads.center(),MAX_LINK))
+            if (other.kind()==Kind.WAYPOINT && other.key()!=crossroads.key() && linked(crossroads,other)) trunks.addAll(link(crossroads,other));
+        return trunks;
+    }
+
     // A settlement whose natural links all failed, across a lake or up a cliff, is joined instead to the nearest
     // place it can reach, so no village or crossroads is left without a road while a sensible one exists.
-    private final Cache<Long,Optional<Hub>> rescues=CacheBuilder.newBuilder().maximumSize(4096).build();
-
     private Optional<Hub> rescue(Hub a) {
-        return once(rescues,a.key(),()->{
-            for (Hub b:near(a)) if (linked(a,b) && !link(a,b).isEmpty()) return Optional.empty();
+        return Caches.once(rescues,a.key(),()->{
+            for (Hub b:settlementsNear(a)) if (linked(a,b) && !link(a,b).isEmpty()) return Optional.empty();
             for (Hub b:fallbacks(a)) if (!link(a,b).isEmpty()) return Optional.of(b);
             return Optional.empty();
         });
     }
 
     // The settlements within reach of a place, nearest first.
-    private List<Hub> near(Hub a) {
+    private List<Hub> settlementsNear(Hub a) {
         var near=new ArrayList<Hub>();
-        for (Hub b:hubs(a.center(),MAX_LINK)) if (b.settlement() && b.key()!=a.key()) near.add(b);
-        near.sort(Comparator.comparingLong((Hub b)->distance2(a.center(),b.center())).thenComparingLong(Hub::key));
+        for (Hub b:places.hubs(a.center(),MAX_LINK)) if (b.settlement() && b.key()!=a.key()) near.add(b);
+        near.sort(Comparator.comparingLong((Hub b)->distance2(a,b)).thenComparingLong(Hub::key));
         return near;
     }
 
     // The three nearest places that are not natural neighbours: the only ones a rescue link may reach.
     private List<Hub> fallbacks(Hub a) {
         var out=new ArrayList<Hub>();
-        for (Hub b:near(a)) if (!linked(a,b) && out.size()<3) out.add(b);
+        for (Hub b:settlementsNear(a)) if (!linked(a,b) && out.size()<3) out.add(b);
         return out;
     }
 
-    private Hub nearestSettlement(Hub landmark) {
+    private Hub nearestSettlement(Hub landmark) { return nearestSettlement(landmark,TRACK_LINK); }
+
+    private Hub nearestSettlement(Hub landmark,int reach) {
         Hub best=null;
-        long bestDistance=(long)TRACK_LINK*TRACK_LINK;
-        for (Hub h:hubs(landmark.center(),TRACK_LINK)) {
+        long bestDistance=(long)reach*reach;
+        for (Hub h:places.hubs(landmark.center(),reach)) {
             if (!h.settlement()) continue;
-            long d=distance2(h.center(),landmark.center());
+            long d=distance2(h,landmark);
             if (d<bestDistance || d==bestDistance && best!=null && h.key()<best.key()) { best=h; bestDistance=d; }
         }
         return best;
     }
 
-    // ---- places -----------------------------------------------------------------------------------------
+    private List<Route> link(Hub a,Hub b) { return planned(a,b).legs(); }
 
-    List<Hub> hubs(Point around,int radius) {
-        var result=new ArrayList<Hub>();
-        long r2=(long)radius*radius;
-        for (int cx=Math.floorDiv(around.x()-radius,CELL);cx<=Math.floorDiv(around.x()+radius,CELL);cx++)
-            for (int cz=Math.floorDiv(around.z()-radius,CELL);cz<=Math.floorDiv(around.z()+radius,CELL);cz++)
-                for (Hub h:sites(cx,cz)) if (distance2(h.center(),around)<=r2) result.add(h);
-        for (int mx=Math.floorDiv(around.x()-radius,MACRO);mx<=Math.floorDiv(around.x()+radius,MACRO);mx++)
-            for (int mz=Math.floorDiv(around.z()-radius,MACRO);mz<=Math.floorDiv(around.z()+radius,MACRO);mz++) {
-                var w=waypoint(mx,mz);
-                if (w.isPresent() && distance2(w.get().center(),around)<=r2) result.add(w.get());
-            }
-        return result;
-    }
-
-    private List<Hub> sites(int cx,int cz) {
-        return once(sites,RoadGame.chunkKey(cx,cz),()->predict(cx,cz));
-    }
-
-    private List<Hub> predict(int cx,int cz) {
-        var level=world();
-        if (!VillageAccess.enabled(level)) return List.of();
-        var registry=RoadApi.registry(level.registryAccess(),RoadApi.STRUCTURE);
-        var result=new ArrayList<Hub>();
-        int minChunk=cx*CELL/16,minChunkZ=cz*CELL/16,size=CELL/16;
-        var claimed=new java.util.HashSet<Long>();
-        for (boolean landmark:new boolean[]{false,true}) {
-            var tag=RoadApi.tag(registry,landmark?VillageAccess.LANDMARKS:VillageAccess.DESTINATIONS);
-            if (tag.isEmpty()) continue;
-            for (var target:tag.get()) {
-                var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
-                for (var placement:VillageAccess.placementsOf(level,target)) {
-                    if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
-                    int step=spread.spacing();
-                    for (int x=Math.floorDiv(minChunk,step)*step;x<minChunk+size;x+=step)
-                        for (int z=Math.floorDiv(minChunkZ,step)*step;z<minChunkZ+size;z+=step) {
-                            ChunkPos pos=VillageAccess.potential(spread,seed,x,z);
-                            if (RoadGame.chunkX(pos)<minChunk || RoadGame.chunkX(pos)>=minChunk+size || RoadGame.chunkZ(pos)<minChunkZ || RoadGame.chunkZ(pos)>=minChunkZ+size) continue;
-                            if (claimed.contains(RoadGame.chunkKey(pos)) || !VillageAccess.isStart(level,placement,pos)) continue;
-                            int y=ground.estimate(pos.getMiddleBlockX(),pos.getMiddleBlockZ())>>1;
-                            BlockPos at;
-                            // Only a structure whose biome fits is located, and none of its pieces are assembled yet.
-                            try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
-                            catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
-                            if (at==null) continue;
-                            claimed.add(RoadGame.chunkKey(pos));
-                            long key=mix(mix(seed^RoadGame.chunkKey(pos))^(id==null?0:id.hashCode()));
-                            boolean pixies=PIXIES.equals(id);
-                            // Ice and Fire grows this piece after placement. Its street always starts at (7,7) of the start chunk.
-                            var center=pixies?new Point(pos.getBlockX(7),pos.getBlockZ(7)):new Point(at.getX(),at.getZ());
-                            Kind kind=pixies?Kind.PIXIES:landmark?Kind.LANDMARK:Kind.VILLAGE;
-                            String label=pixies?"pixies":landmark?(id==null?"landmark":id.getPath()):"village";
-                            result.add(new Hub(key,kind,center,label,pos,target));
-                        }
-                }
-            }
-        }
-        result.sort(Comparator.comparingLong(Hub::key));
-        return List.copyOf(result);
-    }
-
-    /** The streets and buildings of a place, assembled the first time a road is planned to it. */
-    Layout layout(Hub hub) {
-        return once(layouts,hub,()->{
-            var center=hub.center();
-            if (hub.kind()==Kind.WAYPOINT) return new Layout(List.of(center),List.of());
-            var chunk=hub.start();
-            if (hub.kind()==Kind.PIXIES) return new Layout(List.of(center),List.of(new RoadSection.Parcel(chunk.getMinBlockX()-16,
-                    chunk.getMinBlockZ()-16,chunk.getMaxBlockX()+16,chunk.getMaxBlockZ()+16,Integer.MIN_VALUE/2,Integer.MAX_VALUE/2,false)));
-            net.minecraft.world.level.levelgen.structure.StructureStart start=null;
-            int y=ground.estimate(chunk.getMiddleBlockX(),chunk.getMiddleBlockZ())>>1;
-            var level=world();
-            try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
-            catch (RuntimeException | LinkageError e) { RoadLog.failed("Laying out a "+hub.label(),e); start=null; }
-            if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
-            return hub.kind()==Kind.VILLAGE?village(start,center):landmark(start);
-        });
-    }
-
-    private static Layout village(net.minecraft.world.level.levelgen.structure.StructureStart start,Point center) {
-        var doors=new ArrayList<Point>();
-        var parcels=new ArrayList<RoadSection.Parcel>();
-        for (var piece:start.getPieces()) {
-            BoundingBox box=piece.getBoundingBox();
-            boolean street=piece instanceof PoolElementStructurePiece pool
-                    && pool.getElement().getProjection()==StructureTemplatePool.Projection.TERRAIN_MATCHING;
-            if (street) {
-                int x=box.getCenter().getX(),z=box.getCenter().getZ();
-                if (box.getXSpan()>=box.getZSpan()) { doors.add(new Point(box.minX(),z)); doors.add(new Point(box.maxX(),z)); }
-                else { doors.add(new Point(x,box.minZ())); doors.add(new Point(x,box.maxZ())); }
-            }
-            if (box.getXSpan()>1 || box.getZSpan()>1)
-                parcels.add(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),street));
-        }
-        if (doors.isEmpty()) doors.add(center);
-        return new Layout(List.copyOf(doors),List.copyOf(parcels));
-    }
-
-    private static Layout landmark(net.minecraft.world.level.levelgen.structure.StructureStart start) {
-        var box=BoundingBox.encapsulatingBoxes(start.getPieces().stream().map(p->p.getBoundingBox()).toList()).orElseThrow();
-        var center=new Point(box.getCenter().getX(),box.getCenter().getZ());
-        // A track stops a couple of blocks short of the walls, at the middle of the nearest side.
-        var doors=List.of(new Point(box.minX()-3,center.z()),new Point(box.maxX()+3,center.z()),
-                new Point(center.x(),box.minZ()-3),new Point(center.x(),box.maxZ()+3));
-        return new Layout(doors,List.of(new RoadSection.Parcel(box.minX(),box.minZ(),box.maxX(),box.maxZ(),box.minY(),box.maxY(),false)));
-    }
-
-    // Open country gets a crossroads roughly every nine hundred blocks, unless a village is already close by.
-    private Optional<Hub> waypoint(int mx,int mz) {
-        return once(waypoints,RoadGame.chunkKey(mx,mz),()->{
-            long salt=seed^0x51f15e1a2b3c4d5eL;
-            int x=mx*MACRO+MACRO/4+roll(salt,mx,mz,MACRO/2),z=mz*MACRO+MACRO/4+roll(salt+1,mx,mz,MACRO/2);
-            // The square holding the world spawn has its crossroads close to the spawn, so a new player starts near a road.
-            boolean home=Math.floorDiv(spawn.x(),MACRO)==mx && Math.floorDiv(spawn.z(),MACRO)==mz;
-            if (home) { x=spawn.x(); z=spawn.z(); }
-            var site=new Point(x,z);
-            int clearance=home?SPAWN_CLEARANCE:WAYPOINT_CLEARANCE;
-            long clear=(long)clearance*clearance;
-            for (int cx=Math.floorDiv(x-clearance,CELL);cx<=Math.floorDiv(x+clearance,CELL);cx++)
-                for (int cz=Math.floorDiv(z-clearance,CELL);cz<=Math.floorDiv(z+clearance,CELL);cz++)
-                    for (Hub h:sites(cx,cz)) if (h.kind()==Kind.VILLAGE && distance2(h.center(),site)<=clear) return Optional.empty();
-            // Look for dry, fairly level ground near the chosen point, further out if the point is in water.
-            int spacing=home?32:64;
-            for (int ring=0;ring<=256;ring+=spacing)
-                for (int dx=-ring;dx<=ring;dx+=spacing) for (int dz=-ring;dz<=ring;dz+=spacing) {
-                    if (Math.max(Math.abs(dx),Math.abs(dz))!=ring) continue;
-                    var p=new Point(x+dx,z+dz);
-                    if (level(p)) {
-                        long key=mix(mix(seed^0x77L^mx)*31+mz);
-                        return Optional.of(new Hub(key,Kind.WAYPOINT,p,"crossing",new ChunkPos(p.x()>>4,p.z()>>4),null));
-                    }
-                }
-            return Optional.empty();
-        });
-    }
-
-    // A crossroads needs a dry, fairly level patch above the floodplain.
-    private boolean level(Point p) {
-        int y=ground.estimate(p.x(),p.z())>>1;
-        if (y<=sea+1 || y>sea+70) return false;
-        int low=y,high=y;
-        for (int dx=-8;dx<=8;dx+=8) for (int dz=-8;dz<=8;dz+=8) {
-            int s=ground.estimate(p.x()+dx,p.z()+dz);
-            if ((s&1)!=0 || ocean(p.x()+dx,sea,p.z()+dz)) return false;
-            int h=s>>1;
-            low=Math.min(low,h); high=Math.max(high,h);
-        }
-        return high-low<=4;
-    }
-
-    boolean ocean(int x,int y,int z) {
-        return RoadGame.biome(world().getChunkSource(),x>>2,y>>2,z>>2).is(RoadTerrain.SEA);
-    }
-
-    String quarry(int x,int z) { return ground.quarry(x,z); }
-
-    // ---- links ------------------------------------------------------------------------------------------
-
-    private List<Route> link(Hub a,Hub b) {
-        return once(links,new Link(a.key(),b.key()),()->{
+    private Planned planned(Hub a,Hub b) {
+        return Caches.once(links,new Link(a.key(),b.key()),()->{
             long started=System.nanoTime();
             RoutePlanner.REFUSAL.set("layout");
             List<Route> legs;
             // A link that cannot be planned is remembered as no link, so every chunk along it leaves it out alike.
-            try { legs=plan(a,b); }
+            try { legs=planner.plan(a,b); }
+            catch (CancellationException e) { throw e; }
             catch (RuntimeException | LinkageError e) {
-                if (e instanceof java.util.concurrent.CancellationException) throw e;
                 RoadLog.failed("The road from "+a.center().x()+", "+a.center().z()+" to "+b.center().x()+", "+b.center().z(),e);
                 legs=List.of();
             }
+            String refusal=legs.isEmpty()?RoutePlanner.REFUSAL.get():null;
             if (TIMING) System.out.println("LINK "+a.center().x()+","+a.center().z()+" "+b.center().x()+","+b.center().z()
-                    +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+RoutePlanner.REFUSAL.get():""));
-            return legs;
+                    +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+refusal:""));
+            return new Planned(legs,refusal);
         });
     }
-    private static final boolean TIMING=Boolean.getBoolean("fourwinds.timeLinks");
 
-    // A link is laid as a chain of legs. Where two legs meet, the road simply bends: no sign, gate or stop is put there.
-    private List<Route> plan(Hub a,Hub b) {
-        // A side road is laid from its own end toward the crossroads, so it can stop where it meets a trunk road.
-        if (a.kind()==Kind.WAYPOINT && b.kind()!=Kind.WAYPOINT) { var swap=a; a=b; b=swap; }
-        var trunks=new ArrayList<Route>();
-        if (b.kind()==Kind.WAYPOINT && a.kind()!=Kind.WAYPOINT)
-            for (Hub x:hubs(b.center(),MAX_LINK))
-                if (x.kind()==Kind.WAYPOINT && x.key()!=b.key() && linked(b,x)) trunks.addAll(link(b,x));
-        var layoutA=layout(a);
-        var layoutB=layout(b);
-        Point from=door(layoutA,b.center()),to=door(layoutB,a.center());
-        Route.Tier tier=a.kind()==Kind.LANDMARK || b.kind()==Kind.LANDMARK || a.kind()==Kind.PIXIES || b.kind()==Kind.PIXIES
-                ?Route.Tier.TRACK
-                :a.kind()==Kind.WAYPOINT && b.kind()==Kind.WAYPOINT || Math.sqrt(distance2(from,to))>=640?Route.Tier.TRUNK:Route.Tier.LANE;
-        int yFrom=deck(from),yTo=deck(to);
-        long salt=mix(seed^mix(a.key())^b.key());
-        // The two ends know their buildings. Any other village is kept at a respectful distance from its centre.
-        var others=new ArrayList<Point>();
-        for (Hub h:hubs(new Point((from.x()+to.x())/2,(from.z()+to.z())/2),(int)(Math.sqrt(distance2(from,to))*0.85)+64))
-            if (h.kind()==Kind.VILLAGE && h.key()!=a.key() && h.key()!=b.key()) others.add(h.center());
-        int floor=RoadGame.minY(world())+1;
-        var legs=RoutePlanner.plan(from,to,tier.width,salt,yFrom,yTo,new RoutePlanner.Ground() {
-            // The line is chosen from the generator's quick estimate of the surface; the survey of each crossing
-            // and cutting later reads the exact terrain.
-            @Override public int height(int x,int z) { return Math.max(ground.estimate(x,z)>>1,floor); }
-            @Override public boolean wet(int x,int z) { return (ground.estimate(x,z)&1)!=0; }
-            @Override public boolean sea(int x,int z) { return wet(x,z) && ocean(x,sea,z); }
-            @Override public int occupied(int x,int z,int y) {
-                int cost=0;
-                // A road may follow a village's own streets, as a highway runs through a village. Only its buildings are in
-                // the way.
-                if (Math.max(Math.abs(x-from.x()),Math.abs(z-from.z()))>24 && Math.max(Math.abs(x-to.x()),Math.abs(z-to.z()))>24)
-                    for (var layout:new Layout[]{layoutA,layoutB})
-                        for (var p:layout.parcels())
-                            if (!p.street() && p.intersects(x-3,z-3,x+3,z+3) && y+8>=p.bottom() && y-3<=p.top()) cost=NEAR_BUILDINGS;
-                for (Point c:others) if (Math.max(Math.abs(x-c.x()),Math.abs(z-c.z()))<=56) cost=Math.max(cost,NEAR_BUILDINGS);
-                return cost;
+    // ---- roads added by the road styles -----------------------------------------------------------------
+    //
+    // Each is worked out from the ordinary network alone, which it never changes: an ordinary link is planned exactly as
+    // before, and only the additions read it. So a world keeps every road it had, and gains these.
+
+    private static final int FORGOTTEN_REACH=384, FORGOTTEN_SHORTEST=96, FORGOTTEN_ROWS=48, CLIMB_TRIES=2;
+    private static final long FORGOTTEN_SALT=0x0f0e6077e5a1eL;
+
+    private void additions(List<Hub> candidates,Point middle,int minX,int minZ,int maxX,int maxZ,List<Supplier<List<Route>>> work) {
+        if (RoadConfig.SWITCHBACKS.get()) {
+            for (Hub v:candidates) {
+                if (v.kind()!=Kind.VILLAGE) continue;
+                for (Hub b:candidates)
+                    if (b.settlement() && b.key()!=v.key() && distance2(v,b)<=(long)MAX_LINK*MAX_LINK
+                            && boxTouches(v.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->climb(v)); break; }
             }
-            @Override public int meet(int x,int z) {
-                var p=new Point(x,z);
-                for (Route r:trunks) {
-                    int t=p.along(r.eastWest());
-                    if (!r.contains(t) || r.fromEnd(t)<16 || Math.abs(p.across(r.eastWest())-r.center(t))>2) continue;
-                    var lane=survey(r);
-                    // Never on a bridge or its approach.
-                    boolean clear=true;
-                    for (int d=-12;d<=12 && clear;d+=4) clear=lane.built(t+d)==null && lane.viaduct(t+d)==null;
-                    if (clear) return lane.grade(t);
-                }
-                return RoutePlanner.UNKNOWN;
+            for (Hub landmark:places.hubs(middle,TRACK_LINK+RouteSearch.wander(TRACK_LINK)+TILE)) {
+                if (landmark.settlement()) continue;
+                Hub home=nearestSettlement(landmark);
+                if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->climb(home,landmark));
             }
-        });
-        if (legs==null) return List.of();
-        var head=terminal(a,from,yFrom);
-        var tail=terminal(b,to,yTo);
-        var lastLeg=legs.get(legs.size()-1);
-        int lastT=lastLeg.reversed()?lastLeg.start():lastLeg.end();
-        Point end=point(lastLeg,lastT);
-        if (!end.equals(to)) tail=new Route.Terminal(Route.End.TEE,end,height(lastLeg,lastT),b.center(),b.label());
-        var routes=new ArrayList<Route>();
-        for (int i=0;i<legs.size();i++) {
-            var leg=legs.get(i);
-            int first=leg.reversed()?leg.end():leg.start(),last=leg.reversed()?leg.start():leg.end();
-            Point near=point(leg,first),far=point(leg,last);
-            // In the order of travel from a to b: where this leg starts and where it ends.
-            var enter=i==0?head:new Route.Terminal(Route.End.JUNCTION,near,height(leg,first),head.target(),head.label());
-            var leave=i==legs.size()-1?tail:new Route.Terminal(Route.End.JUNCTION,far,height(leg,last),tail.target(),tail.label());
-            int id=(int)(i==0?salt^(salt>>>32):mix(salt+i));
-            routes.add(new Route(id,tier,leg.eastWest(),leg.start(),leg.centers(),leg.stations(),leg.elevations(),
-                    leg.reversed()?leave:enter,leg.reversed()?enter:leave));
         }
-        return List.copyOf(routes);
+        if (RoadConfig.ONWARD_ROADS.get()) {
+            for (Hub w:candidates) {
+                if (!w.settlement()) continue;
+                for (Hub b:candidates)
+                    if (b.settlement() && b.key()!=w.key() && distance2(w,b)<=(long)ONWARD_REACH*ONWARD_REACH
+                            && boxTouches(w.center(),b.center(),minX,minZ,maxX,maxZ)) {
+                        // Only the places its road may head for count: a crossroads whose road would leave the other
+                        // way is not planned for this tile.
+                        work.add(()->{
+                            for (Hub to:heading(w).places())
+                                if (boxTouches(w.center(),to.center(),minX,minZ,maxX,maxZ)) return onward(w);
+                            return List.of();
+                        });
+                        break;
+                    }
+            }
+            for (Hub landmark:places.hubs(middle,MAX_LINK+RouteSearch.wander(MAX_LINK)+TILE)) {
+                if (landmark.settlement()) continue;
+                for (Hub b:destinations(landmark))
+                    if (boxTouches(landmark.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->distant(landmark)); break; }
+            }
+        }
+        double share=RoadConfig.FORGOTTEN_ROADS.get();
+        if (share<=0) return;
+        for (Hub ruin:places.ruins(middle,FORGOTTEN_REACH+RouteSearch.wander(FORGOTTEN_REACH)+TILE)) {
+            if (roll(seed^FORGOTTEN_SALT,ruin.center().x(),ruin.center().z(),1000)>=share*1000) continue;
+            Hub home=nearestSettlement(ruin,FORGOTTEN_REACH);
+            if (home!=null && boxTouches(ruin.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->forgotten(ruin,home));
+        }
     }
 
-    private static Point point(RoutePlanner.Plan leg,int t) {
-        int c=leg.centers()[t-leg.start()];
-        return leg.eastWest()?new Point(t,c):new Point(c,t);
+    // The ordinary road between two settlements, as routesFor lays it: the one with the lower key first.
+    private List<Route> built(Hub a,Hub b) { return a.key()<b.key()?link(a,b):link(b,a); }
+    private Planned builtPlan(Hub a,Hub b) { return a.key()<b.key()?planned(a,b):planned(b,a); }
+
+    // A link refused for its climb rather than for water: the search ran out of budget, or the grade it found would
+    // need too deep a cutting or too high a bank.
+    private static boolean steep(String refusal) {
+        return refusal!=null && (refusal.equals("grade") || refusal.contains("search budget") || refusal.contains("search limit"));
     }
 
-    private static int height(RoutePlanner.Plan leg,int t) {
-        int i=java.util.Arrays.binarySearch(leg.stations(),t);
-        return i>=0?leg.elevations()[i]:leg.elevations()[Math.max(0,Math.min(leg.stations().length-1,-i-1))];
+    // True when no ordinary road reaches a settlement: every link it would have was refused.
+    private boolean stranded(Hub v) {
+        var near=settlementsNear(v);
+        for (Hub b:near) if (linked(v,b) && !built(v,b).isEmpty()) return false;
+        for (Hub b:near) if (!linked(v,b) && wanted(v,b) && !built(v,b).isEmpty()) return false;
+        return true;
     }
 
-    private Route.Terminal terminal(Hub hub,Point at,int height) {
-        Route.End kind=switch (hub.kind()) {
-            case VILLAGE -> Route.End.VILLAGE;
-            case PIXIES -> Route.End.PIXIES;
-            case LANDMARK -> Route.End.LANDMARK;
-            case WAYPOINT -> Route.End.WAYPOINT;
+    /** The mountain road to a village no ordinary road reaches, toward its nearest neighbour that a climb can join. */
+    private List<Route> climb(Hub v) {
+        return Caches.once(climbs,v.key(),()->{
+            if (!stranded(v)) return List.of();
+            int tries=0;
+            for (Hub b:settlementsNear(v)) {
+                if (!linked(v,b) || !steep(builtPlan(v,b).refusal())) continue;
+                var legs=timed("CLIMB",v,b,()->clear(v,roads->v.key()<b.key()?planner.climb(v,b,roads):planner.climb(b,v,roads)));
+                if (!legs.isEmpty() || ++tries>=CLIMB_TRIES) return legs;
+            }
+            return List.of();
+        });
+    }
+
+    /** The mountain road to a landmark whose track was refused for its climb. */
+    private List<Route> climb(Hub home,Hub landmark) {
+        return Caches.once(climbs,landmark.key(),()->steep(planned(home,landmark).refusal())
+                ?timed("CLIMB",home,landmark,()->clear(landmark,roads->planner.climb(home,landmark,roads))):List.of());
+    }
+
+    /**
+     * The forgotten road from a ruin: to the nearest settlement, ending where it first meets one of that settlement's
+     * ordinary roads. Dropped when it would be no more than a stub.
+     */
+    private List<Route> forgotten(Hub ruin,Hub home) {
+        return Caches.once(forgotten,ruin.key(),()->{
+            if (distance2(ruin,home)<(long)FORGOTTEN_SHORTEST*FORGOTTEN_SHORTEST) return List.of();
+            var roads=new ArrayList<Route>();
+            for (Hub b:settlementsNear(home))
+                if (linked(home,b) && corridorsMeet(ruin.center(),home.center(),home.center(),b.center())) roads.addAll(built(home,b));
+            var legs=timed("FORGOTTEN",ruin,home,()->clear(ruin,more->{
+                var all=new ArrayList<Route>(roads);
+                for (Route r:more) if (!all.contains(r)) all.add(r);
+                return planner.forgotten(ruin,home,all);
+            }));
+            int rows=0;
+            for (Route r:legs) rows+=r.length();
+            return rows<FORGOTTEN_ROWS?List.of():legs;
+        });
+    }
+
+    // ---- onward roads ------------------------------------------------------------------------------------
+    //
+    // Half the links the network wants are refused: a lake, a cliff, a bridge that would run along a shore. A crossroads
+    // can then keep a single road, which stops there in open country, and a village or landmark can keep none. Each such
+    // place gets one road on, toward the nearest place in another direction, ending where it first meets an ordinary
+    // road. Like the other additions, it is worked out from the ordinary network alone.
+
+    // An onward road heads for a place no further than a link's length, and a mountain road for one nearer still: a
+    // long switchback search costs the most and seldom finds a way. A place tries ONWARD_TRIES places at most, so a
+    // tile knows from the places alone whether the road may pass it.
+    private static final int ONWARD_REACH=MAX_LINK, ONWARD_CLIMB=560;
+    private static final int ONWARD_TRIES=2, ONWARD_SHORTEST=64, ONWARD_LOOK=48;
+    // A road on from a crossroads leaves at least this far round from the road that is there: cos 70 degrees.
+    private static final double ONWARD_TURN=0.342;
+
+    /** The road on from a crossroads with a single road, or to a village no road reaches. */
+    private List<Route> onward(Hub w) {
+        return Caches.once(onwards,w.key(),()->{
+            var heading=heading(w);
+            // A few ordinary roads are tried, nearest first, and then one mountain road toward the first place the slope
+            // kept them from: a switchback search costs the most and fails the most often.
+            Hub steepest=null;
+            for (Hub b:heading.places()) {
+                if (wanted(w,b)) {
+                    // Either a road joins them already, or the ordinary road was refused: the same water or shore would
+                    // turn this one back too. A slope may still give way to a mountain road, which a village has had.
+                    var plan=builtPlan(w,b);
+                    if (plan.legs().isEmpty() && steep(plan.refusal()) && steepest==null && !yields(w,b)) steepest=b;
+                    continue;
+                }
+                if (yields(w,b)) continue;
+                var tried=attempt(w,b,heading.own(),false);
+                if (!tried.legs().isEmpty()) return tried.legs();
+                if (tried.steep() && steepest==null && climbable(w,b)) steepest=b;
+            }
+            return steepest==null?List.of():attempt(w,steepest,heading.own(),true).legs();
+        });
+    }
+
+    // The roads a dead end already has, and the places its road on may head for, in the order they are tried. Worked
+    // out before any of them is tried, so a tile can tell whether that road may pass it without laying it.
+    private record Heading(List<Route> own,List<Hub> places) {}
+
+    private Heading heading(Hub w) {
+        return Caches.once(headings,w.key(),()->{
+            var near=settlementsNear(w);
+            var arms=arms(w,near,deadEndArms(w));
+            if (!deadEnd(w,arms)) return new Heading(List.of(),List.of());
+            Point away=w.kind()==Kind.WAYPOINT?ahead(arms.own(),w):null;
+            var places=new ArrayList<Hub>();
+            int fresh=0;
+            for (Hub b:near) {
+                if (distance2(w,b)>(long)ONWARD_REACH*ONWARD_REACH || fresh>=ONWARD_TRIES) break;
+                if (arms.partners().contains(b) || away!=null && turn(w.center(),away,b.center())>ONWARD_TURN) continue;
+                // Toward a place it already has an ordinary road planned to, only a crossroads tries, and only a mountain
+                // road to a place near enough.
+                if (wanted(w,b)) { if (w.kind()==Kind.WAYPOINT && climbable(w,b)) places.add(b); continue; }
+                places.add(b);
+                fresh++;
+            }
+            return new Heading(List.copyOf(arms.own()),List.copyOf(places));
+        });
+    }
+
+    private static boolean climbable(Hub a,Hub b) { return distance2(a,b)<=(long)ONWARD_CLIMB*ONWARD_CLIMB; }
+
+    private record Arms(List<Route> own,List<Hub> partners) {}
+
+    // The roads that end at a place, and the places they come from: its ordinary roads and, at a crossroads no ordinary
+    // road reached, a village's mountain road. The search stops at {@code enough} places, which is as many as can tell
+    // a dead end: a crossroads with two roads is none, whatever else reaches it, and a place is only planned as far as
+    // the question needs. Its natural neighbours come first, nearest first, and the rescue links after them, as asking
+    // whether another place was rescued plans that place's roads.
+    private Arms arms(Hub w,List<Hub> near,int enough) {
+        var own=new ArrayList<Route>();
+        var partners=new ArrayList<Hub>();
+        for (int pass=0;pass<2;pass++)
+            for (Hub b:near) {
+                if (partners.size()>=enough) return new Arms(own,partners);
+                if (pass==0?!linked(w,b):linked(w,b) || !wanted(w,b)) continue;
+                var legs=built(w,b);
+                if (!legs.isEmpty() && endsAt(legs,w)) { own.addAll(legs); partners.add(b); }
+            }
+        if (w.kind()==Kind.WAYPOINT && partners.isEmpty() && RoadConfig.SWITCHBACKS.get())
+            for (Hub v:near) {
+                if (v.kind()!=Kind.VILLAGE) continue;
+                var legs=climb(v);
+                if (!legs.isEmpty() && endsAt(legs,w)) { own.addAll(legs); partners.add(v); }
+            }
+        return new Arms(own,partners);
+    }
+
+    // How many of a place's roads tell whether it is a dead end.
+    private static int deadEndArms(Hub w) { return w.kind()==Kind.WAYPOINT?2:1; }
+
+    // A crossroads that a single road reaches, or a village that none does: the places that get an onward road.
+    private boolean deadEnd(Hub w,Arms arms) {
+        if (w.kind()==Kind.WAYPOINT) return arms.partners().size()==1;
+        return arms.partners().isEmpty() && stranded(w) && !(RoadConfig.SWITCHBACKS.get() && !climb(w).isEmpty());
+    }
+
+    // Two dead ends could each lay a road toward the other. Toward a dead end with a lower key none is laid, as that one
+    // may lay it. Only that place's own roads are looked at, never the places it would try in turn, so the question
+    // costs one place's roads and does not run on across the map.
+    private boolean yields(Hub w,Hub b) {
+        return b.key()<w.key() && deadEnd(b,arms(b,settlementsNear(b),deadEndArms(b)));
+    }
+
+    /** A track to a landmark that neither its ordinary track nor a mountain road reached, from a settlement further off. */
+    private List<Route> distant(Hub landmark) {
+        return Caches.once(distant,landmark.key(),()->{
+            Hub home=nearestSettlement(landmark);
+            if (home!=null && (!link(home,landmark).isEmpty() || RoadConfig.SWITCHBACKS.get() && !climb(home,landmark).isEmpty()))
+                return List.of();
+            Hub steepest=null;
+            for (Hub b:destinations(landmark)) {
+                // The ordinary track from home was refused, and a mountain road tried already where it was too steep.
+                if (b==home) continue;
+                var tried=attempt(landmark,b,List.of(),false);
+                if (!tried.legs().isEmpty()) return tried.legs();
+                if (tried.steep() && steepest==null && climbable(landmark,b)) steepest=b;
+            }
+            return steepest==null?List.of():attempt(landmark,steepest,List.of(),true).legs();
+        });
+    }
+
+    // The settlements a landmark's distant track is tried toward: the nearest within a link's length.
+    private List<Hub> destinations(Hub landmark) {
+        var near=new ArrayList<Hub>();
+        for (Hub b:places.hubs(landmark.center(),MAX_LINK)) if (b.settlement()) near.add(b);
+        near.sort(Comparator.comparingLong((Hub b)->distance2(landmark,b)).thenComparingLong(Hub::key));
+        return near.size()>ONWARD_TRIES?List.copyOf(near.subList(0,ONWARD_TRIES)):near;
+    }
+
+    private record Attempt(List<Route> legs,boolean steep) {}
+
+    /**
+     * The road on from one place toward another, ending where it first meets an ordinary road on the way; with
+     * {@code climb}, a mountain road. No legs when it would only be a stub or would end on {@code own}, the road the
+     * place already has; steep when the slope turned it back.
+     */
+    private Attempt attempt(Hub from,Hub toward,List<Route> own,boolean climb) {
+        if (climb && !RoadConfig.SWITCHBACKS.get()) return new Attempt(List.of(),false);
+        // The ordinary roads it may meet on the way, apart from the one the place has: it ends at the first, so the
+        // ground beyond it, often the water that turned the ordinary road back, is never in question.
+        var meet=new ArrayList<Route>();
+        Point a=from.center(),b=toward.center();
+        for (Route r:ordinaryNear(Math.min(a.x(),b.x()),Math.min(a.z(),b.z()),Math.max(a.x(),b.x()),Math.max(a.z(),b.z())))
+            if (!own.contains(r)) meet.add(r);
+        var legs=timed("ONWARD",from,toward,()->clear(from,roads->{
+            var all=new ArrayList<Route>(meet);
+            for (Route r:roads) if (!all.contains(r)) all.add(r);
+            return planner.onward(from,toward,all,climb);
+        }));
+        if (legs.isEmpty()) return new Attempt(legs,steep(RoutePlanner.REFUSAL.get()));
+        int rows=0;
+        for (Route r:legs) rows+=r.length();
+        if (rows<ONWARD_SHORTEST) return dropped(from,"stub of "+rows);
+        var tail=legs.get(0).chain().tail();
+        if (tail.kind()==Route.End.TEE)
+            for (Route r:own)
+                if (r.contains(r.along(tail.point())) && r.passes(tail.point(),r.width()+4)) return dropped(from,"back onto its own road");
+        return new Attempt(legs,false);
+    }
+
+    private static Attempt dropped(Hub from,String why) {
+        if (TIMING) System.out.println("ONWARD-DROPPED "+from.center().x()+","+from.center().z()+" "+why);
+        return new Attempt(List.of(),false);
+    }
+
+    // True when a road's own end, not a junction on the way, is at this place.
+    private static boolean endsAt(List<Route> legs,Hub place) {
+        var chain=legs.get(0).chain();
+        return chain.head().kind()!=Route.End.TEE && chain.head().target().equals(place.center())
+                || chain.tail().kind()!=Route.End.TEE && chain.tail().target().equals(place.center());
+    }
+
+    // A point a little way out along the road that leaves a place.
+    private static Point ahead(List<Route> own,Hub place) {
+        for (Route r:own) {
+            if (r.first().kind()!=Route.End.TEE && r.first().target().equals(place.center()))
+                return r.point(Math.min(r.start()+ONWARD_LOOK,r.end()),0);
+            if (r.last().kind()!=Route.End.TEE && r.last().target().equals(place.center()))
+                return r.point(Math.max(r.end()-ONWARD_LOOK,r.start()),0);
+        }
+        return null;
+    }
+
+    // The cosine of the angle at {@code at} between the ways to two points.
+    private static double turn(Point at,Point a,Point b) {
+        double ax=a.x()-at.x(),az=a.z()-at.z(),bx=b.x()-at.x(),bz=b.z()-at.z();
+        double n=Math.sqrt((ax*ax+az*az)*(bx*bx+bz*bz));
+        return n==0?1:(ax*bx+az*bz)/n;
+    }
+
+    /**
+     * An added road never crosses another road without meeting it. Where its line, on the way from the place it serves,
+     * runs into an ordinary road, it is laid again to end there at a junction, as a side road ends on a trunk road.
+     * Any other crossing, and it is not built. {@code plan} lays it, given the further roads it may end on.
+     */
+    private List<Route> clear(Hub place,Function<List<Route>,List<Route>> plan) {
+        var legs=plan.apply(List.of());
+        if (legs.isEmpty()) return legs;
+        var roads=ordinaryNear(legs);
+        var crossed=crossed(legs,roads);
+        if (crossed.isEmpty()) return legs;
+        if (!legs.get(0).chain().head().target().equals(place.center())) return refuse("crosses a road");
+        legs=plan.apply(crossed);
+        return legs.isEmpty() || !crossed(legs,roads).isEmpty()?refuse("crosses a road"):legs;
+    }
+
+    private static List<Route> refuse(String why) {
+        RoutePlanner.REFUSAL.set(why);
+        return List.of();
+    }
+
+    /**
+     * The ordinary roads that pass the ground an added road's legs cover: the links {@link #routesFor} would lay for the
+     * tiles there, planned with the same ends, so they come from the same cache.
+     */
+    private List<Route> ordinaryNear(List<Route> legs) {
+        int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
+        for (Route leg:legs) for (int t=leg.start();t<=leg.end();t++) {
+            Point p=leg.point(t,0);
+            minX=Math.min(minX,p.x()); minZ=Math.min(minZ,p.z()); maxX=Math.max(maxX,p.x()); maxZ=Math.max(maxZ,p.z());
+        }
+        return ordinaryNear(minX,minZ,maxX,maxZ);
+    }
+
+    // The same for a box of ground.
+    private List<Route> ordinaryNear(int minX,int minZ,int maxX,int maxZ) {
+        minX-=8; minZ-=8; maxX+=8; maxZ+=8;
+        var middle=new Point((minX+maxX)/2,(minZ+maxZ)/2);
+        int half=Math.max(maxX-minX,maxZ-minZ)/2+1;
+        var found=new LinkedHashSet<Route>();
+        var candidates=places.hubs(middle,REACH+half);
+        for (Hub a:candidates) {
+            if (!a.settlement()) continue;
+            for (Hub b:candidates)
+                if (b.settlement() && b.key()>a.key() && distance2(a,b)<=(long)MAX_LINK*MAX_LINK
+                        && boxTouches(a.center(),b.center(),minX,minZ,maxX,maxZ) && wanted(a,b)) found.addAll(link(a,b));
+        }
+        for (Hub landmark:places.hubs(middle,TRACK_LINK+RouteSearch.wander(TRACK_LINK)+half)) {
+            if (landmark.settlement()) continue;
+            Hub home=nearestSettlement(landmark);
+            if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) found.addAll(link(home,landmark));
+        }
+        var near=new ArrayList<Route>();
+        for (Route r:found) if (r.near((minX+maxX)/2,(minZ+maxZ)/2,half)) near.add(r);
+        return near;
+    }
+
+    /**
+     * The ordinary roads an added road runs into, away from its own ends: a crossroads, a village's street end and the
+     * last rows before its junction with a trunk road are where roads meet anyway.
+     */
+    private static List<Route> crossed(List<Route> legs,List<Route> roads) {
+        var chain=legs.get(0).chain();
+        var hit=new ArrayList<Route>();
+        for (Route leg:chain.legsInOrder())
+            for (int t=leg.start();t<=leg.end();t++) {
+                Point p=leg.point(t,0);
+                if (meeting(chain.head(),p) || meeting(chain.tail(),p)) continue;
+                for (Route r:roads) {
+                    int reach=(r.width()+leg.width())/2+1;
+                    if (!hit.contains(r) && r.near(p.x(),p.z(),reach) && r.contains(r.along(p)) && r.passes(p,reach)) hit.add(r);
+                }
+            }
+        return hit;
+    }
+
+    // Within 48 blocks of a crossroads the roads meet anyway, as a side road heading for it does (RoutePlanner.lay).
+    private static boolean meeting(Route.Terminal end,Point p) {
+        int reach=switch (end.kind()) {
+            case WAYPOINT -> 48;
+            case VILLAGE, PIXIES -> 24;
+            case TEE -> 12;
+            default -> -1;
         };
-        return new Route.Terminal(kind,at,height,hub.center(),hub.label());
+        return p.distanceTo(end.point())<=reach;
     }
 
-    // The street end of a settlement that faces the other place. A village street can end on planks over a lake or
-    // a bay. A road that started there would have no bank of its own to land its bridge on, so it leaves from the
-    // nearest street end on dry ground whenever the settlement has one.
-    private Point door(Layout layout,Point toward) {
-        var doors=new ArrayList<>(layout.doors());
-        doors.sort(java.util.Comparator.comparingLong(door->distance2(door,toward)));
-        for (Point door:doors) if ((ground.surface(door.x(),door.z())&1)==0) return door;
-        return doors.get(0);
+    // Whether the areas two links may wander over overlap at all.
+    private static boolean corridorsMeet(Point a,Point b,Point c,Point d) {
+        int m=RouteSearch.wander(Math.sqrt(Places.distance2(a,b)))+RouteSearch.wander(Math.sqrt(Places.distance2(c,d)));
+        return Math.max(a.x(),b.x())+m>=Math.min(c.x(),d.x()) && Math.min(a.x(),b.x())-m<=Math.max(c.x(),d.x())
+                && Math.max(a.z(),b.z())+m>=Math.min(c.z(),d.z()) && Math.min(a.z(),b.z())-m<=Math.max(c.z(),d.z());
     }
 
-    private int deck(Point p) {
-        int s=ground.surface(p.x(),p.z());
-        return (s>>1)+((s&1)!=0?2:0);
+    private static List<Route> timed(String what,Hub a,Hub b,Supplier<List<Route>> plan) {
+        long started=System.nanoTime();
+        RoutePlanner.REFUSAL.set("layout");
+        List<Route> legs;
+        try { legs=plan.get(); }
+        catch (CancellationException e) { throw e; }
+        catch (RuntimeException | LinkageError e) {
+            RoadLog.failed("The road from "+a.center().x()+", "+a.center().z()+" to "+b.center().x()+", "+b.center().z(),e);
+            legs=List.of();
+        }
+        if (TIMING) System.out.println(what+" "+a.center().x()+","+a.center().z()+" "+b.center().x()+","+b.center().z()
+                +" "+(System.nanoTime()-started)/1000000+" ms "+legs.size()+" legs"+(legs.isEmpty()?" "+RoutePlanner.REFUSAL.get():""));
+        return legs;
     }
 }

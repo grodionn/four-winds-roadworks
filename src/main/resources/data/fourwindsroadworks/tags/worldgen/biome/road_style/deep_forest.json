@@ -1,0 +1,15 @@
+{"values":[
+  "minecraft:dark_forest",
+  "minecraft:old_growth_pine_taiga",
+  "minecraft:old_growth_spruce_taiga",
+  {"id":"minecraft:pale_garden","required":false},
+  {"id":"#c:is_dark_forest","required":false},
+  {"id":"#c:primary_wood_type/dark_oak","required":false},
+  {"id":"#c:primary_wood_type/pale_oak","required":false},
+  {"id":"biomesoplenty:redwood_forest","required":false},
+  {"id":"regions_unexplored:redwoods","required":false},
+  {"id":"regions_unexplored:old_growth_boreal_taiga","required":false},
+  {"id":"biomeswevegone:black_forest","required":false},
+  {"id":"biomeswevegone:redwood_thicket","required":false},
+  {"id":"biomeswevegone:ebony_woods","required":false}
+]}
