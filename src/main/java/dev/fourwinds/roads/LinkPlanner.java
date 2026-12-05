@@ -55,7 +55,16 @@ final class LinkPlanner {
         return plan(ruin,home,roads,Line.FORGOTTEN);
     }
 
-    private enum Line { ORDINARY, CLIMB, FORGOTTEN }
+    /**
+     * A road on from a place the ordinary network leaves at a dead end, toward another place: laid from {@code from},
+     * so its head is that place, and it may end where it first meets one of {@code roads}. With {@code climb} it may
+     * zigzag up a slope as a mountain road does.
+     */
+    List<Route> onward(Hub from,Hub toward,List<Route> roads,boolean climb) {
+        return plan(from,toward,roads,climb?Line.CLIMB:Line.ONWARD);
+    }
+
+    private enum Line { ORDINARY, CLIMB, FORGOTTEN, ONWARD }
 
     private List<Route> plan(Hub a,Hub b,List<Route> trunks,Line kind) {
         var layoutA=places.layout(a);
@@ -66,7 +75,7 @@ final class LinkPlanner {
         if (kind==Line.CLIMB && tier==Route.Tier.TRUNK) tier=Route.Tier.LANE;
         int yFrom=deck(from),yTo=deck(to);
         long salt=Places.mix(network.seed^Places.mix(a.key())^b.key());
-        if (kind!=Line.ORDINARY) salt=Places.mix(salt^(kind==Line.CLIMB?0x5e7a9b1cL:0xf0e6077eL));
+        if (kind!=Line.ORDINARY) salt=Places.mix(salt^(kind==Line.CLIMB?0x5e7a9b1cL:kind==Line.FORGOTTEN?0xf0e6077eL:0x0a7a2d5eL));
         // The two ends know their buildings. Any other village is kept at a respectful distance from its centre.
         var others=new ArrayList<Point>();
         for (Hub h:places.hubs(new Point((from.x()+to.x())/2,(from.z()+to.z())/2),(int)(direct*0.85)+64))

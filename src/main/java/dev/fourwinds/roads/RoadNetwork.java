@@ -55,6 +55,11 @@ final class RoadNetwork {
     // places it could not reach (by the place's key), and forgotten roads (by the ruin's key).
     private final Cache<Long,List<Route>> climbs=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,List<Route>> forgotten=CacheBuilder.newBuilder().maximumSize(2048).build();
+    // Onward roads from dead-end crossroads and from villages no road reached (by the place's key), and tracks to
+    // landmarks the ordinary track did not reach (by the landmark's key).
+    private final Cache<Long,List<Route>> onwards=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,Heading> headings=CacheBuilder.newBuilder().maximumSize(2048).build();
+    private final Cache<Long,List<Route>> distant=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,List<Route>> tiles=CacheBuilder.newBuilder().maximumSize(8192).build();
     private final Cache<Route,RouteSurvey> surveys=CacheBuilder.newBuilder().maximumSize(2048).build();
     private final Cache<Long,Optional<Hub>> rescues=CacheBuilder.newBuilder().maximumSize(4096).build();
@@ -274,6 +279,28 @@ final class RoadNetwork {
                 if (home!=null && boxTouches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->climb(home,landmark));
             }
         }
+        if (RoadConfig.ONWARD_ROADS.get()) {
+            for (Hub w:candidates) {
+                if (!w.settlement()) continue;
+                for (Hub b:candidates)
+                    if (b.settlement() && b.key()!=w.key() && distance2(w,b)<=(long)ONWARD_REACH*ONWARD_REACH
+                            && boxTouches(w.center(),b.center(),minX,minZ,maxX,maxZ)) {
+                        // Only the places its road may head for count: a crossroads whose road would leave the other
+                        // way is not planned for this tile.
+                        work.add(()->{
+                            for (Hub to:heading(w).places())
+                                if (boxTouches(w.center(),to.center(),minX,minZ,maxX,maxZ)) return onward(w);
+                            return List.of();
+                        });
+                        break;
+                    }
+            }
+            for (Hub landmark:places.hubs(middle,MAX_LINK+RouteSearch.wander(MAX_LINK)+TILE)) {
+                if (landmark.settlement()) continue;
+                for (Hub b:destinations(landmark))
+                    if (boxTouches(landmark.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->distant(landmark)); break; }
+            }
+        }
         double share=RoadConfig.FORGOTTEN_ROADS.get();
         if (share<=0) return;
         for (Hub ruin:places.ruins(middle,FORGOTTEN_REACH+RouteSearch.wander(FORGOTTEN_REACH)+TILE)) {
@@ -342,6 +369,201 @@ final class RoadNetwork {
         });
     }
 
+    // ---- onward roads ------------------------------------------------------------------------------------
+    //
+    // Half the links the network wants are refused: a lake, a cliff, a bridge that would run along a shore. A crossroads
+    // can then keep a single road, which stops there in open country, and a village or landmark can keep none. Each such
+    // place gets one road on, toward the nearest place in another direction, ending where it first meets an ordinary
+    // road. Like the other additions, it is worked out from the ordinary network alone.
+
+    // An onward road heads for a place no further than a link's length, and a mountain road for one nearer still: a
+    // long switchback search costs the most and seldom finds a way. A place tries ONWARD_TRIES places at most, so a
+    // tile knows from the places alone whether the road may pass it.
+    private static final int ONWARD_REACH=MAX_LINK, ONWARD_CLIMB=560;
+    private static final int ONWARD_TRIES=2, ONWARD_SHORTEST=64, ONWARD_LOOK=48;
+    // A road on from a crossroads leaves at least this far round from the road that is there: cos 70 degrees.
+    private static final double ONWARD_TURN=0.342;
+
+    /** The road on from a crossroads with a single road, or to a village no road reaches. */
+    private List<Route> onward(Hub w) {
+        return Caches.once(onwards,w.key(),()->{
+            var heading=heading(w);
+            // A few ordinary roads are tried, nearest first, and then one mountain road toward the first place the slope
+            // kept them from: a switchback search costs the most and fails the most often.
+            Hub steepest=null;
+            for (Hub b:heading.places()) {
+                if (wanted(w,b)) {
+                    // Either a road joins them already, or the ordinary road was refused: the same water or shore would
+                    // turn this one back too. A slope may still give way to a mountain road, which a village has had.
+                    var plan=builtPlan(w,b);
+                    if (plan.legs().isEmpty() && steep(plan.refusal()) && steepest==null && !yields(w,b)) steepest=b;
+                    continue;
+                }
+                if (yields(w,b)) continue;
+                var tried=attempt(w,b,heading.own(),false);
+                if (!tried.legs().isEmpty()) return tried.legs();
+                if (tried.steep() && steepest==null && climbable(w,b)) steepest=b;
+            }
+            return steepest==null?List.of():attempt(w,steepest,heading.own(),true).legs();
+        });
+    }
+
+    // The roads a dead end already has, and the places its road on may head for, in the order they are tried. Worked
+    // out before any of them is tried, so a tile can tell whether that road may pass it without laying it.
+    private record Heading(List<Route> own,List<Hub> places) {}
+
+    private Heading heading(Hub w) {
+        return Caches.once(headings,w.key(),()->{
+            var near=settlementsNear(w);
+            var arms=arms(w,near,deadEndArms(w));
+            if (!deadEnd(w,arms)) return new Heading(List.of(),List.of());
+            Point away=w.kind()==Kind.WAYPOINT?ahead(arms.own(),w):null;
+            var places=new ArrayList<Hub>();
+            int fresh=0;
+            for (Hub b:near) {
+                if (distance2(w,b)>(long)ONWARD_REACH*ONWARD_REACH || fresh>=ONWARD_TRIES) break;
+                if (arms.partners().contains(b) || away!=null && turn(w.center(),away,b.center())>ONWARD_TURN) continue;
+                // Toward a place it already has an ordinary road planned to, only a crossroads tries, and only a mountain
+                // road to a place near enough.
+                if (wanted(w,b)) { if (w.kind()==Kind.WAYPOINT && climbable(w,b)) places.add(b); continue; }
+                places.add(b);
+                fresh++;
+            }
+            return new Heading(List.copyOf(arms.own()),List.copyOf(places));
+        });
+    }
+
+    private static boolean climbable(Hub a,Hub b) { return distance2(a,b)<=(long)ONWARD_CLIMB*ONWARD_CLIMB; }
+
+    private record Arms(List<Route> own,List<Hub> partners) {}
+
+    // The roads that end at a place, and the places they come from: its ordinary roads and, at a crossroads no ordinary
+    // road reached, a village's mountain road. The search stops at {@code enough} places, which is as many as can tell
+    // a dead end: a crossroads with two roads is none, whatever else reaches it, and a place is only planned as far as
+    // the question needs. Its natural neighbours come first, nearest first, and the rescue links after them, as asking
+    // whether another place was rescued plans that place's roads.
+    private Arms arms(Hub w,List<Hub> near,int enough) {
+        var own=new ArrayList<Route>();
+        var partners=new ArrayList<Hub>();
+        for (int pass=0;pass<2;pass++)
+            for (Hub b:near) {
+                if (partners.size()>=enough) return new Arms(own,partners);
+                if (pass==0?!linked(w,b):linked(w,b) || !wanted(w,b)) continue;
+                var legs=built(w,b);
+                if (!legs.isEmpty() && endsAt(legs,w)) { own.addAll(legs); partners.add(b); }
+            }
+        if (w.kind()==Kind.WAYPOINT && partners.isEmpty() && RoadConfig.SWITCHBACKS.get())
+            for (Hub v:near) {
+                if (v.kind()!=Kind.VILLAGE) continue;
+                var legs=climb(v);
+                if (!legs.isEmpty() && endsAt(legs,w)) { own.addAll(legs); partners.add(v); }
+            }
+        return new Arms(own,partners);
+    }
+
+    // How many of a place's roads tell whether it is a dead end.
+    private static int deadEndArms(Hub w) { return w.kind()==Kind.WAYPOINT?2:1; }
+
+    // A crossroads that a single road reaches, or a village that none does: the places that get an onward road.
+    private boolean deadEnd(Hub w,Arms arms) {
+        if (w.kind()==Kind.WAYPOINT) return arms.partners().size()==1;
+        return arms.partners().isEmpty() && stranded(w) && !(RoadConfig.SWITCHBACKS.get() && !climb(w).isEmpty());
+    }
+
+    // Two dead ends could each lay a road toward the other. Toward a dead end with a lower key none is laid, as that one
+    // may lay it. Only that place's own roads are looked at, never the places it would try in turn, so the question
+    // costs one place's roads and does not run on across the map.
+    private boolean yields(Hub w,Hub b) {
+        return b.key()<w.key() && deadEnd(b,arms(b,settlementsNear(b),deadEndArms(b)));
+    }
+
+    /** A track to a landmark that neither its ordinary track nor a mountain road reached, from a settlement further off. */
+    private List<Route> distant(Hub landmark) {
+        return Caches.once(distant,landmark.key(),()->{
+            Hub home=nearestSettlement(landmark);
+            if (home!=null && (!link(home,landmark).isEmpty() || RoadConfig.SWITCHBACKS.get() && !climb(home,landmark).isEmpty()))
+                return List.of();
+            Hub steepest=null;
+            for (Hub b:destinations(landmark)) {
+                // The ordinary track from home was refused, and a mountain road tried already where it was too steep.
+                if (b==home) continue;
+                var tried=attempt(landmark,b,List.of(),false);
+                if (!tried.legs().isEmpty()) return tried.legs();
+                if (tried.steep() && steepest==null && climbable(landmark,b)) steepest=b;
+            }
+            return steepest==null?List.of():attempt(landmark,steepest,List.of(),true).legs();
+        });
+    }
+
+    // The settlements a landmark's distant track is tried toward: the nearest within a link's length.
+    private List<Hub> destinations(Hub landmark) {
+        var near=new ArrayList<Hub>();
+        for (Hub b:places.hubs(landmark.center(),MAX_LINK)) if (b.settlement()) near.add(b);
+        near.sort(Comparator.comparingLong((Hub b)->distance2(landmark,b)).thenComparingLong(Hub::key));
+        return near.size()>ONWARD_TRIES?List.copyOf(near.subList(0,ONWARD_TRIES)):near;
+    }
+
+    private record Attempt(List<Route> legs,boolean steep) {}
+
+    /**
+     * The road on from one place toward another, ending where it first meets an ordinary road on the way; with
+     * {@code climb}, a mountain road. No legs when it would only be a stub or would end on {@code own}, the road the
+     * place already has; steep when the slope turned it back.
+     */
+    private Attempt attempt(Hub from,Hub toward,List<Route> own,boolean climb) {
+        if (climb && !RoadConfig.SWITCHBACKS.get()) return new Attempt(List.of(),false);
+        // The ordinary roads it may meet on the way, apart from the one the place has: it ends at the first, so the
+        // ground beyond it, often the water that turned the ordinary road back, is never in question.
+        var meet=new ArrayList<Route>();
+        Point a=from.center(),b=toward.center();
+        for (Route r:ordinaryNear(Math.min(a.x(),b.x()),Math.min(a.z(),b.z()),Math.max(a.x(),b.x()),Math.max(a.z(),b.z())))
+            if (!own.contains(r)) meet.add(r);
+        var legs=timed("ONWARD",from,toward,()->clear(from,roads->{
+            var all=new ArrayList<Route>(meet);
+            for (Route r:roads) if (!all.contains(r)) all.add(r);
+            return planner.onward(from,toward,all,climb);
+        }));
+        if (legs.isEmpty()) return new Attempt(legs,steep(RoutePlanner.REFUSAL.get()));
+        int rows=0;
+        for (Route r:legs) rows+=r.length();
+        if (rows<ONWARD_SHORTEST) return dropped(from,"stub of "+rows);
+        var tail=legs.get(0).chain().tail();
+        if (tail.kind()==Route.End.TEE)
+            for (Route r:own)
+                if (r.contains(r.along(tail.point())) && r.passes(tail.point(),r.width()+4)) return dropped(from,"back onto its own road");
+        return new Attempt(legs,false);
+    }
+
+    private static Attempt dropped(Hub from,String why) {
+        if (TIMING) System.out.println("ONWARD-DROPPED "+from.center().x()+","+from.center().z()+" "+why);
+        return new Attempt(List.of(),false);
+    }
+
+    // True when a road's own end, not a junction on the way, is at this place.
+    private static boolean endsAt(List<Route> legs,Hub place) {
+        var chain=legs.get(0).chain();
+        return chain.head().kind()!=Route.End.TEE && chain.head().target().equals(place.center())
+                || chain.tail().kind()!=Route.End.TEE && chain.tail().target().equals(place.center());
+    }
+
+    // A point a little way out along the road that leaves a place.
+    private static Point ahead(List<Route> own,Hub place) {
+        for (Route r:own) {
+            if (r.first().kind()!=Route.End.TEE && r.first().target().equals(place.center()))
+                return r.point(Math.min(r.start()+ONWARD_LOOK,r.end()),0);
+            if (r.last().kind()!=Route.End.TEE && r.last().target().equals(place.center()))
+                return r.point(Math.max(r.end()-ONWARD_LOOK,r.start()),0);
+        }
+        return null;
+    }
+
+    // The cosine of the angle at {@code at} between the ways to two points.
+    private static double turn(Point at,Point a,Point b) {
+        double ax=a.x()-at.x(),az=a.z()-at.z(),bx=b.x()-at.x(),bz=b.z()-at.z();
+        double n=Math.sqrt((ax*ax+az*az)*(bx*bx+bz*bz));
+        return n==0?1:(ax*bx+az*bz)/n;
+    }
+
     /**
      * An added road never crosses another road without meeting it. Where its line, on the way from the place it serves,
      * runs into an ordinary road, it is laid again to end there at a junction, as a side road ends on a trunk road.
@@ -373,6 +595,11 @@ final class RoadNetwork {
             Point p=leg.point(t,0);
             minX=Math.min(minX,p.x()); minZ=Math.min(minZ,p.z()); maxX=Math.max(maxX,p.x()); maxZ=Math.max(maxZ,p.z());
         }
+        return ordinaryNear(minX,minZ,maxX,maxZ);
+    }
+
+    // The same for a box of ground.
+    private List<Route> ordinaryNear(int minX,int minZ,int maxX,int maxZ) {
         minX-=8; minZ-=8; maxX+=8; maxZ+=8;
         var middle=new Point((minX+maxX)/2,(minZ+maxZ)/2);
         int half=Math.max(maxX-minX,maxZ-minZ)/2+1;
