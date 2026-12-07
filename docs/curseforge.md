@@ -2,13 +2,52 @@
 
 [![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](https://github.com/grodionn/four-winds-roadworks/raw/main/art/four-winds-header.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
-Four Winds Roadworks adds roads to world generation. As you explore, the Overworld gets roads between villages, roads out to temples, outposts and other structures, and trunk roads across open country between crossroads. A road always leads to a place, and the signposts on it tell you which place and how far it is.
+Four Winds Roadworks is a world generation mod that builds roads across the Minecraft Overworld. As you explore, villages are joined by lanes, trunk roads cross open country between signposted crossroads, and tracks lead out to temples, outposts, taverns and other structures, including those of other mods. A road always leads to a place, and the signposts on it tell you which place and how far it is.
+
+### At a glance
+
+- Roads between villages, structures and crossroads, with signposts, bridges, inns, wells and milestones.
+- Each road takes its look from the biome it crosses: snow, desert, savanna, forest, wetland and jungle roads.
+- Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Compatibility**.
+- Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric. Install it on the client and the server.
+- Roads appear in newly generated chunks, so you can add it to an existing world.
+- Every part can be switched off in a settings file.
+
+### Screenshots
+
+[![An inn with a smoking chimney beside a road across the savanna](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/inn.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*An inn beside a road across the savanna.*
+
+[![A crossroads of two old imperial highways in the forest, with a roofed well, a stone trough and a notice board](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/well.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A crossroads of two old imperial highways, with a well, a trough and a notice board.*
+
+[![A lane enters a village under a timber gate, past a roofed signpost and a lamp](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/village-gate.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A lane enters a village under a timber gate.*
+
+[![An old imperial highway climbs to a cairn at the top of a savanna pass](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/cairn.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*An imperial highway climbs to a cairn at the top of a pass.*
+
+[![A rutted track across the savanna, with a sign warning of the pillager outpost it leads to](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/savanna-track.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A rutted savanna track, with a sign warning of the pillager outpost ahead.*
+
+[![A road through a dark oak forest](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/forest-road.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A road through a dark oak forest.*
+
+[![Trunk roads, lanes and tracks joining villages, landmarks and crossroads, drawn over a map of 3 km of land](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/map-network.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*The road network of 3 km round spawn, drawn from a saved world. [More screenshots and maps](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)*
 
 ### Roads (1.18.2 and newer)
 
 - Trunk roads, 5 blocks wide, between crossroads and distant villages. Open country has a crossroads every few hundred blocks, and there is usually one near spawn.
 - Lanes, 4 blocks wide, between neighbouring villages. A lane that reaches a trunk road joins it.
-- Tracks, 3 blocks wide, to pillager outposts, temples, witch huts, igloos and mansions.
+- Tracks, 3 blocks wide, to pillager outposts, temples, witch huts, igloos and mansions, and to the taverns and other landmarks of structure mods.
 - Narrow mountain roads with hairpin bends up to villages and landmarks on steep slopes.
 - Old, half-overgrown roads from some ruins to the nearest road.
 
@@ -31,19 +70,61 @@ Snowy roads are packed snow marked by poles. Desert roads are sand tracks with s
 
 ### Speed, advancements and settings
 
-Walking or riding on a road is 15% faster, and three advancements count the distance you travel on roads. Road styles, inns, wells, signs, the speed bonus and the other extras can each be turned off in `config/fourwindsroadworks.properties`.
+Walking or riding on a road is 15% faster, and three advancements count the distance you travel on roads. Road styles, inns, wells, signs, the roads to the places of other mods, the speed bonus and the other extras can each be turned off in `config/fourwindsroadworks.properties`.
 
 ### How the roads are laid
 
 Roads go round lakes and steep slopes, cross a ridge at its lowest point and cross a river where it is narrow. A crossroads that only one road reached gets a road on to the nearest village or road. There are no tunnels: a road climbs the hill or runs through an open cutting, and crosses a hollow on an earth bank. A tree in the way is cut down whole, and lava next to the road turns into obsidian and cobblestone. A seed gives the same roads whatever order the chunks are explored in.
 
+### Compatibility
+
+Roads are built only in the Overworld, in every biome, including biomes from other mods. The mods below were tested with a server that generated the land and recorded every planned road.
+
+**Structure mods: roads lead to their places** (NeoForge 1.21.1 and Forge 1.20.1)
+
+- **Dungeons and Taverns**: lanes to its villages, tracks to its taverns, forgotten roads from its ruins.
+- **Repurposed Structures**: lanes to its villages; tracks to its outposts, pyramids, temples, witch huts, igloos and mansions; forgotten roads from its ruins.
+- **YUNG's Better Desert Temples, Better Jungle Temples and Better Witch Huts**: tracks lead to the new temples and huts, and never to the vanilla ones they replace.
+- **Towns and Towers** and **ChoiceTheorem's Overhauled Village**: lanes to their villages, tracks to CTOV's outposts.
+- **Explorify**: tracks to its taverns, forgotten roads from its ruins.
+- **When Dungeons Arise**: a track to the Greenwood Pub.
+- **Structory**: forgotten roads from its ruins (Forge 1.20.1).
+- **Nature's Spirit**: lanes to its villages.
+- **Moog's Voyager Structures**, **Geophilic**, **YUNG's Bridges** and **Waystones** were in the same test pack and generate alongside the roads.
+
+A signpost names a tavern, a temple or an outpost for what it is. A village under the sea or a structure deep underground gets no road.
+
+**Terrain and biome mods: roads take the local style** (NeoForge 1.21.1)
+
+- **Terralith**, **Oh The Biomes We've Gone**, **Biomes O' Plenty** and **Regions Unexplored**: their snowy, desert, savanna, forest, wetland and jungle biomes get the matching road style.
+- **Tectonic**, alone and with Terralith: roads follow its terrain.
+- **TerraFirmaCraft**: roads and piers are built from TFC soil, stone and timber on Forge 1.12.2 (Classic), 1.18.2 and 1.20.1 and on NeoForge 1.21.1.
+
+**Performance mods** (NeoForge 1.21.1): with **C2ME**, **Lithium**, **Noisium**, **ModernFix** and **FerriteCore** the roads come out block for block the same as without them. **Sodium**, **Iris** and **Distant Horizons** were used on the client for the screenshots.
+
+**Other mods**: with **Ice and Fire** installed, tracks lead to its pixie villages, which gives a TerraFirmaCraft world, where there are no villages, somewhere to go. The trees of **Dynamic Trees** are cleared from the road like any other tree. **The Lost Cities** builds its cities in a dimension of its own, where there are no roads; if you set it to build them in the Overworld, the roads run straight through them.
+
+**For modpacks**: add structures to the `fourwindsroadworks:destinations`, `landmarks` and `ruins` structure tags, choose what a signpost calls a landmark with the `fourwindsroadworks:sign/` tags, and give a modded biome a road style with the `fourwindsroadworks:road_style/` biome tags. Any village in the `#minecraft:village` tag is joined automatically. The [README](https://github.com/grodionn/four-winds-roadworks#playing) lists the tags.
+
+### Questions
+
+**Does it work in an existing world?** Yes. Roads are built in chunks generated after you install the mod, so you find them in land you have not explored yet. Where old and new land meet, a road can start or stop at the edge.
+
+**Does it go on the server, the client or both?** Both, with the same file. Dedicated servers work.
+
+**Does it work in the Nether or the End?** No, roads are built only in the Overworld. A superflat, debug or empty sky-block world gets no roads.
+
+**Will an update move my roads?** Patch releases never move roads: every build checks that the route planner still lays the same lines. A new feature can change the look of new chunks, and you can switch any part off in the settings file.
+
+**Is it heavy?** Roads are planned on background threads from the ground the world generator would make, so no chunk waits for its neighbours. In the 0.2.0 benchmark, walking 1,280 blocks into a new Terralith and Tectonic world took 137 seconds with the mod and 126 seconds without it.
+
+**My structure mod is not listed. Will roads reach it?** Villages in the `#minecraft:village` tag get a lane anyway. For other structures a modpack can add them to the tags above, or open an issue and ask for the mod to be added.
+
+**Can I use it in my modpack?** Yes. The code is under the MIT licence.
+
 ### 1.16.5 and 1.12.2
 
 These versions use the older generator. Four main roads meet near the centre of the world, villages get short turnings, a mountain road can go through a tunnel, and some coastal roads end at a pier with a lighthouse. There are no road styles, fences, walls or roadside places. [Screenshots](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
-
-### Compatibility
-
-Roads are built only in the Overworld, in every biome, including biomes from other mods. On NeoForge 1.21.1 they have been checked with Terralith, Tectonic, Biomes O' Plenty, Oh The Biomes We've Gone and Regions Unexplored. TerraFirmaCraft is optional: with it installed, roads and piers are built from TFC materials on Forge 1.12.2, 1.18.2 and 1.20.1 and on NeoForge 1.21.1. A modpack can add its own structures as road destinations and give modded biomes a road style with tags; the [README](https://github.com/grodionn/four-winds-roadworks#playing) lists them.
 
 ### Installation
 

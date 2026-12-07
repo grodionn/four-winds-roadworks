@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- **Roads with C2ME.** With C2ME installed no road was built at all, because the mod could not read the lie of the land from a world generator that C2ME had compiled. It now asks that generator directly, and the roads come out the same as without C2ME.
+- **No more tracks to temples that are not there.** YUNG's Better Desert Temples, Better Jungle Temples and Better Witch Huts switch off the vanilla temples and huts, but a track could still lead to where one would have stood. Tracks now lead to YUNG's temples and huts instead.
+- **Roads to the places of structure mods.** Lanes now also join the villages of Dungeons and Taverns, and tracks lead to the taverns of Dungeons and Taverns, Explorify and When Dungeons Arise, and to the temples, witch huts, igloos, mansions and outposts of Repurposed Structures, Towns and Towers and CTOV. A signpost names a tavern, a temple or an outpost for what it is. A forgotten road can start at the ruins of Dungeons and Taverns, Repurposed Structures, Explorify and Structory. The villages of CTOV, Towns and Towers, Repurposed Structures and Nature's Spirit were already joined, but one under the sea or deep underground no longer gets a road.
+- **For modpacks.** The places from other mods are listed in the `fourwindsroadworks:mods/destinations`, `mods/landmarks` and `mods/ruins` structure tags, and the `fourwindsroadworks:sign/` tags choose what a signpost calls a landmark (`tavern`, `temple`, `pillager_outpost`, `swamp_hut` and so on). The new `modPlaces` setting turns them all off.
+- **Existing worlds** without structure mods keep exactly the same roads. With structure mods, new chunks can get roads to their places, and a track to a vanilla temple that YUNG's removed stops at the edge of the land you have already explored. Set `modPlaces=false` in `config/fourwindsroadworks.properties` to keep the roads of 0.4.0.
+
 ## 0.4.0
 
 - **Roads that fit the land.** On 1.18.2 and later each road takes its look from the country it crosses: packed snow with marker poles, sand tracks with sandstone ruts, double ruts across the savanna, soft forest rides, log roads through wetland, and mossy jungle trails that turn into broken temple paving near a jungle temple. Main roads stay paved for longer, little-used tracks are overgrown, and some trunk roads are old imperial highways with dressed paving, dry ditches and milestones that give the distance to the next crossroads. Fences and walls use the local wood and stone, and villages get trees, lamps and a board by the gate.

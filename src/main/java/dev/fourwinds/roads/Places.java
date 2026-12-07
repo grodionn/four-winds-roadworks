@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -91,6 +93,25 @@ final class Places {
         return Caches.once(sites,RoadGame.chunkKey(cx,cz),()->predict(cx,cz));
     }
 
+    // ---- other structure mods ------------------------------------------------------------------------------
+
+    /** The landmark kinds a signpost names, each with its {@code fourwindsroadworks:sign/} structure tag. */
+    private static final List<String> SIGNS=List.of("pillager_outpost","desert_pyramid","jungle_pyramid","temple",
+            "swamp_hut","igloo","mansion","tavern");
+    // Mods that switch a vanilla structure off in their code rather than in data. The game still reports its placement
+    // as live, so it would get a road to an empty site. Each maps to the structure the mod builds in its place.
+    private static final Map<String,String> REPLACED=Map.of(
+            "minecraft:desert_pyramid","betterdeserttemples:desert_temple",
+            "minecraft:jungle_pyramid","betterjungletemples:jungle_temple",
+            "minecraft:swamp_hut","betterwitchhuts:witch_hut");
+
+    // A structure of another mod that starts on the sea bed or deep underground has no door a road could reach. One
+    // standing in shallow water, as swamp and lakeside villages do, is reached like any other.
+    private boolean reachable(BlockPos at) {
+        int surface=ground.estimate(at.getX(),at.getZ()),top=Column.top(surface);
+        return !(Column.wet(surface) && at.getY()<top-1) && at.getY()>=top-BURIED;
+    }
+
     // The structures that may start in one CELL square.
     private List<Hub> predict(int cx,int cz) {
         var level=world.get();
@@ -99,11 +120,26 @@ final class Places {
         var result=new ArrayList<Hub>();
         int size=CELL/16,minX=cx*size,minZ=cz*size;
         var claimed=new HashSet<Long>();
-        for (boolean landmark:new boolean[]{false,true}) {
-            var tag=RoadApi.tag(registry,landmark?VillageAccess.LANDMARKS:VillageAccess.DESTINATIONS);
+        boolean mods=RoadConfig.MOD_PLACES.get();
+        // The places of 0.4.0 claim their start chunks first, so a structure of another mod never takes one of theirs.
+        var sources=mods?List.of(VillageAccess.DESTINATIONS,VillageAccess.LANDMARKS,VillageAccess.MOD_DESTINATIONS,VillageAccess.MOD_LANDMARKS)
+                :List.of(VillageAccess.DESTINATIONS,VillageAccess.LANDMARKS);
+        var replaced=new HashSet<String>();
+        if (mods) {
+            var present=new HashSet<String>();
+            RoadApi.tag(registry,VillageAccess.MOD_LANDMARKS).ifPresent(set->{
+                for (var h:set) h.unwrapKey().map(RoadGame::keyId).ifPresent(k->present.add(k.toString()));
+            });
+            REPLACED.forEach((vanilla,replacement)->{ if (present.contains(replacement)) replaced.add(vanilla); });
+        }
+        for (var source:sources) {
+            boolean landmark=source==VillageAccess.LANDMARKS || source==VillageAccess.MOD_LANDMARKS;
+            var tag=RoadApi.tag(registry,source);
             if (tag.isEmpty()) continue;
             for (var target:tag.get()) {
                 var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
+                if (id!=null && replaced.contains(id.toString())) continue;
+                boolean modded=mods && id!=null && !"minecraft".equals(id.getNamespace()) && !PIXIES.equals(id);
                 for (var placement:VillageAccess.placementsOf(level,target)) {
                     if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
                     int step=spread.spacing();
@@ -119,7 +155,7 @@ final class Places {
                             // Only a structure whose biome fits is located, and none of its pieces are assembled yet.
                             try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
                             catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
-                            if (at==null) continue;
+                            if (at==null || modded && !reachable(at)) continue;
                             claimed.add(chunk);
                             long key=mix(mix(seed^chunk)^(id==null?0:id.hashCode()));
                             boolean pixies=PIXIES.equals(id);
@@ -127,6 +163,11 @@ final class Places {
                             var center=pixies?new Point(pos.getBlockX(7),pos.getBlockZ(7)):new Point(at.getX(),at.getZ());
                             Kind kind=pixies?Kind.PIXIES:landmark?Kind.LANDMARK:Kind.VILLAGE;
                             String label=pixies?"pixies":landmark?(id==null?"landmark":id.getPath()):"village";
+                            // A landmark of another mod takes the name of its kind from the sign/ tags: a tavern, an outpost.
+                            if (landmark && mods) for (String sign:SIGNS) {
+                                var named=RoadApi.tag(registry,VillageAccess.sign(sign));
+                                if (named.isPresent() && named.get().contains(target)) { label=sign; break; }
+                            }
                             result.add(new Hub(key,kind,center,label,pos,target));
                         }
                 }
@@ -162,34 +203,37 @@ final class Places {
         var level=world.get();
         if (!VillageAccess.enabled(level)) return List.of();
         var registry=RoadApi.registry(level.registryAccess(),RoadApi.STRUCTURE);
-        var tag=RoadApi.tag(registry,VillageAccess.RUINS);
-        if (tag.isEmpty()) return List.of();
         var result=new ArrayList<Hub>();
         int size=CELL/16,minX=cx*size,minZ=cz*size;
         var claimed=new HashSet<Long>();
-        for (var target:tag.get()) {
-            var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
-            for (var placement:VillageAccess.placementsOf(level,target)) {
-                if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
-                int step=spread.spacing();
-                for (int x=Math.floorDiv(minX,step)*step;x<minX+size;x+=step)
-                    for (int z=Math.floorDiv(minZ,step)*step;z<minZ+size;z+=step) {
-                        ChunkPos pos=VillageAccess.potential(spread,seed,x,z);
-                        int px=RoadGame.chunkX(pos),pz=RoadGame.chunkZ(pos);
-                        if (px<minX || px>=minX+size || pz<minZ || pz>=minZ+size) continue;
-                        long chunk=RoadGame.chunkKey(pos);
-                        if (claimed.contains(chunk) || !VillageAccess.isStart(level,placement,pos)) continue;
-                        int surface=ground.estimate(pos.getMiddleBlockX(),pos.getMiddleBlockZ());
-                        if (Column.wet(surface)) continue;
-                        int y=Column.top(surface);
-                        BlockPos at;
-                        try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
-                        catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
-                        if (at==null || at.getY()<Column.top(ground.estimate(at.getX(),at.getZ()))-BURIED) continue;
-                        claimed.add(chunk);
-                        long key=mix(mix(seed^chunk^0x52a1e5L)^(id==null?0:id.hashCode()));
-                        result.add(new Hub(key,Kind.RUIN,new Point(at.getX(),at.getZ()),id==null?"ruins":id.getPath(),pos,target));
-                    }
+        var sources=RoadConfig.MOD_PLACES.get()?List.of(VillageAccess.RUINS,VillageAccess.MOD_RUINS):List.of(VillageAccess.RUINS);
+        for (var source:sources) {
+            var tag=RoadApi.tag(registry,source);
+            if (tag.isEmpty()) continue;
+            for (var target:tag.get()) {
+                var id=target.unwrapKey().map(RoadGame::keyId).orElse(null);
+                for (var placement:VillageAccess.placementsOf(level,target)) {
+                    if (!(placement instanceof RandomSpreadStructurePlacement spread)) continue;
+                    int step=spread.spacing();
+                    for (int x=Math.floorDiv(minX,step)*step;x<minX+size;x+=step)
+                        for (int z=Math.floorDiv(minZ,step)*step;z<minZ+size;z+=step) {
+                            ChunkPos pos=VillageAccess.potential(spread,seed,x,z);
+                            int px=RoadGame.chunkX(pos),pz=RoadGame.chunkZ(pos);
+                            if (px<minX || px>=minX+size || pz<minZ || pz>=minZ+size) continue;
+                            long chunk=RoadGame.chunkKey(pos);
+                            if (claimed.contains(chunk) || !VillageAccess.isStart(level,placement,pos)) continue;
+                            int surface=ground.estimate(pos.getMiddleBlockX(),pos.getMiddleBlockZ());
+                            if (Column.wet(surface)) continue;
+                            int y=Column.top(surface);
+                            BlockPos at;
+                            try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
+                            catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
+                            if (at==null || at.getY()<Column.top(ground.estimate(at.getX(),at.getZ()))-BURIED) continue;
+                            claimed.add(chunk);
+                            long key=mix(mix(seed^chunk^0x52a1e5L)^(id==null?0:id.hashCode()));
+                            result.add(new Hub(key,Kind.RUIN,new Point(at.getX(),at.getZ()),id==null?"ruins":id.getPath(),pos,target));
+                        }
+                }
             }
         }
         result.sort(Comparator.comparingLong(Hub::key));

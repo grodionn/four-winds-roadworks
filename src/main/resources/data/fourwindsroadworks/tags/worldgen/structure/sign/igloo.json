@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#repurposed_structures:collections/igloos", "required": false}
+  ]
+}

@@ -93,6 +93,12 @@ final class RoadConfig {
     static final Decimal FORGOTTEN_ROADS=decimal("forgottenRoads",0.35,0,1,
             "The share of ruins (trail ruins, ruined portals above ground) that an old overgrown road leads to from the "
           + "nearest village or crossroads. 0 turns forgotten roads off.");
+    static final Flag MOD_PLACES=flag("modPlaces",true,
+            "Roads to the villages, taverns, temples, witch huts, outposts and ruins of other structure mods (Dungeons "
+          + "and Taverns, YUNG's, Repurposed Structures, Towns and Towers, CTOV, Explorify, Structory and more), "
+          + "listed in the fourwindsroadworks:mods/ structure tags. A temple or witch hut that a YUNG's mod switches off "
+          + "gets no road, and no road leads to a structure on the sea bed or deep underground. false plans the "
+          + "same roads as 0.4.0, so a world started with 0.4.0 and structure mods keeps its roads.");
 
     // ---- gameplay: add keys below ----
 

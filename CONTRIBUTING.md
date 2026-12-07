@@ -47,7 +47,7 @@ With release `0.3.0`, the loader displays `0.3.0+mc1.20.1` on Minecraft 1.20.1. 
 
 1. Update `modVersion` and [the changelog](CHANGELOG.md). Build every project in the [loader table](ports/README.md) from the same commit.
 2. Run `python tools/package_release.py` with Python 3.11 or later. It checks the packaged versions, licences, loader descriptors, mixins and assets. The JARs and `SHA256SUMS.txt` appear in `build/distributions/v<version>/`.
-3. Create a draft GitHub release for the tested commit, attach those files and review the list against the loader table. When publishing on CurseForge, upload each JAR separately for its own Minecraft version and loader. Fabric API is required on Fabric 1.16.5 and later. TerraFirmaCraft is optional on the builds listed in the table. The [project description](docs/curseforge.md), [512-pixel cover](art/four-winds-preview.png) and [gallery](docs/gallery) are ready to use on the project page.
+3. Create a draft GitHub release for the tested commit, attach those files and review the list against the loader table. When publishing on CurseForge, upload each JAR separately for its own Minecraft version and loader. Fabric API is required on Fabric 1.16.5 and later. TerraFirmaCraft is optional on the builds listed in the table. On 1.18.2 and later, list as optional dependencies the structure and biome mods whose places or biomes the roads use, under each mod's project for that loader. The [project description](docs/curseforge.md), [512-pixel cover](art/four-winds-preview.png) and [gallery](docs/gallery) are ready to use on the project page.
 
 ## Working on generation
 
@@ -86,6 +86,12 @@ To investigate a floating dirt track, generate the same area twice with the same
 
 ```sh
 python tools/check_track_support.py path/to/road-world --control path/to/control-world --area 322 672 451 768
+```
+
+To see a generated area from above, `tools/draw_map.py` draws it the way a world map mod would, from the block textures in the client jar and any mod jars you add; it also needs `numpy` and `Pillow`. With `--network` it draws the routes of a `dumpNetwork` file over the map, with a mark for each village, landmark and crossroads.
+
+```sh
+python tools/draw_map.py path/to/world map.png -1024 -1024 1024 1024 --jar ~/.gradle/caches/neoformruntime/artifacts/minecraft_1.21.1_client.jar --width 1600 --network network.txt
 ```
 
 ## Working on structures and art
