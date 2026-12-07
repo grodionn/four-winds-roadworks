@@ -1,6 +1,6 @@
 **Developed with AI assistance. Screenshots are in-game captures, colour-graded; the title card was drawn by script.**
 
-[![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](https://github.com/grodionn/four-winds-roadworks/raw/main/art/four-winds-header.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](https://media.forgecdn.net/attachments/2302/175/four-winds-header-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 Four Winds Roadworks is a world generation mod that builds roads across the Minecraft Overworld. As you explore, villages are joined by lanes, trunk roads cross open country between signposted crossroads, and tracks lead out to temples, outposts, taverns and other structures, including those of other mods. A road always leads to a place, and the signposts on it tell you which place and how far it is.
 
@@ -15,31 +15,31 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 
 ### Screenshots
 
-[![An inn with a smoking chimney beside a road across the savanna](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/inn.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![An inn with a smoking chimney beside a road across the savanna](https://media.forgecdn.net/attachments/2351/0/roadside-inn-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *An inn beside a road across the savanna.*
 
-[![A crossroads of two old imperial highways in the forest, with a roofed well, a stone trough and a notice board](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/well.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![A crossroads of two old imperial highways in the forest, with a roofed well, a stone trough and a notice board](https://media.forgecdn.net/attachments/2351/1/crossroads-well-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *A crossroads of two old imperial highways, with a well, a trough and a notice board.*
 
-[![A lane enters a village under a timber gate, past a roofed signpost and a lamp](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/village-gate.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![A lane enters a village under a timber gate, past a roofed signpost and a lamp](https://media.forgecdn.net/attachments/2351/2/village-gate-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *A lane enters a village under a timber gate.*
 
-[![An old imperial highway climbs to a cairn at the top of a savanna pass](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/cairn.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![An old imperial highway climbs to a cairn at the top of a savanna pass](https://media.forgecdn.net/attachments/2351/3/mountain-pass-cairn-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *An imperial highway climbs to a cairn at the top of a pass.*
 
-[![A rutted track across the savanna, with a sign warning of the pillager outpost it leads to](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/savanna-track.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![A rutted track across the savanna, with a sign warning of the pillager outpost it leads to](https://media.forgecdn.net/attachments/2351/4/savanna-track-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *A rutted savanna track, with a sign warning of the pillager outpost ahead.*
 
-[![A road through a dark oak forest](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/forest-road.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![A road through a dark oak forest](https://media.forgecdn.net/attachments/2351/5/dark-forest-road-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *A road through a dark oak forest.*
 
-[![Trunk roads, lanes and tracks joining villages, landmarks and crossroads, drawn over a map of 3 km of land](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/map-network.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+[![Trunk roads, lanes and tracks joining villages, landmarks and crossroads, drawn over a map of 3 km of land](https://media.forgecdn.net/attachments/2351/6/road-network-map-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 *The road network of 3 km round spawn, drawn from a saved world. [More screenshots and maps](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)*
 
