@@ -23,6 +23,15 @@ final class VillageAccess {
     /** Ruins an old forgotten road leads to (road styles). */
     static final TagKey<Structure> RUINS =
             TagKey.create(RoadApi.STRUCTURE, FourWinds.id("ruins"));
+    /** Places from other structure mods, left out when the modPlaces setting is off. */
+    static final TagKey<Structure> MOD_DESTINATIONS =
+            TagKey.create(RoadApi.STRUCTURE, FourWinds.id("mods/destinations"));
+    static final TagKey<Structure> MOD_LANDMARKS =
+            TagKey.create(RoadApi.STRUCTURE, FourWinds.id("mods/landmarks"));
+    static final TagKey<Structure> MOD_RUINS =
+            TagKey.create(RoadApi.STRUCTURE, FourWinds.id("mods/ruins"));
+    /** The landmarks a signpost names with one word, such as a tavern ({@code sign.fourwindsroadworks.<name>}). */
+    static TagKey<Structure> sign(String name) { return TagKey.create(RoadApi.STRUCTURE, FourWinds.id("sign/" + name)); }
 
     static boolean enabled(ServerLevel level) { return level.structureManager().shouldGenerateStructures(); }
     static Structure type(StructureStart start) { return start.getStructure(); }

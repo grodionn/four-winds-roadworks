@@ -12,7 +12,7 @@ import static dev.fourwinds.roads.RoadLayout.*;
 
 /** A signpost where a road leaves a crossroads, a village or a structure. */
 record Signpost(Point p,int y,Route route,boolean toLast) {
-    private static final Set<String> NAMED=Set.of("village","pixies","crossing","pillager_outpost",
+    private static final Set<String> NAMED=Set.of("village","pixies","crossing","pillager_outpost","temple","tavern",
             "desert_pyramid","jungle_pyramid","swamp_hut","igloo","mansion");
 
     /** Every signpost that stands in or just beside the chunk being decorated. */

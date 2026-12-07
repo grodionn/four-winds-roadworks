@@ -315,7 +315,8 @@ final class RoadsideDressing {
 
     private static String name(Route.Terminal end) {
         return switch (end.label()) {
-            case "village", "pixies", "crossing", "pillager_outpost", "desert_pyramid", "jungle_pyramid", "swamp_hut", "igloo", "mansion" -> end.label();
+            case "village", "pixies", "crossing", "pillager_outpost", "desert_pyramid", "jungle_pyramid", "temple", "swamp_hut",
+                 "igloo", "mansion", "tavern" -> end.label();
             default -> "landmark";
         };
     }

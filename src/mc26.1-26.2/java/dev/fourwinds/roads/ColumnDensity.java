@@ -10,7 +10,8 @@ import net.minecraft.world.level.levelgen.DensityFunctions;
  * and a part the density reaches by several paths is worked out once per point. The answers are the same as
  * asking the density directly, only cheaper: the generator's own chunk filler caches the same parts.
  *
- * <p>The caches belong to one thread, so each thread keeps its own copy.
+ * <p>The caches belong to one thread, so each thread keeps its own copy. A density another mod has compiled and
+ * that refuses the caches is asked directly.
  */
 final class ColumnDensity {
     private static final ThreadLocal<ColumnDensity> LOCAL=new ThreadLocal<>();
@@ -19,7 +20,14 @@ final class ColumnDensity {
 
     private ColumnDensity(DensityFunction source) {
         this.source=source;
-        cached=source.mapAll(ColumnDensity::wrap);
+        cached=cache(source);
+    }
+
+    // A mod that compiles the density into a class of its own, such as C2ME, keeps its caches in fields of its own
+    // types and turns ours away. Its answers are the same and already quick, so it is asked directly.
+    private static DensityFunction cache(DensityFunction source) {
+        try { return source.mapAll(ColumnDensity::wrap); }
+        catch (RuntimeException e) { return source; }
     }
 
     static DensityFunction of(DensityFunction density) {
