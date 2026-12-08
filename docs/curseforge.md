@@ -79,11 +79,15 @@ Roads go round lakes and steep slopes, cross a ridge at its lowest point and cro
 
 ### Rammers: lay a road yourself (NeoForge 1.21.1)
 
-[![A player walks across a meadow with an iron rammer, and a cobbled road appears under their feet](IMG_GIF)](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+[![A player walks across a meadow with an iron rammer, and a cobbled road appears under their feet](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/rammer-laying.gif)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*The iron rammer lays a cobbled road as you walk.*
 
 A rammer is a hand tool for building roads. Use it once to start and again to stop: while it glints, the road is laid under you and a block and a half ahead as you walk, run or jump. Pave the way from your base to the nearest village, join two villages the world left apart, or lay a highway through your town at walking pace. The roads look like the ones the mod generates, built from the same vanilla blocks, with a kerb or verge along the edges and worn, mossy and mended patches.
 
-[![Four roads laid with the wooden, stone, iron and diamond rammers run side by side down to a bay](IMG_ROADS)](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+[![Four roads laid with the wooden, stone, iron and diamond rammers run side by side down to a bay](https://media.forgecdn.net/attachments/2357/71/rammer-roads-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A track, a lane, a road and a highway, one from each rammer.*
 
 - **Wooden rammer**: a track of trodden earth, 3 blocks wide.
 - **Stone rammer**: a gravel lane, 4 blocks wide.
@@ -92,15 +96,21 @@ A rammer is a hand tool for building roads. Use it once to start and again to st
 
 Rammers are crafted from three logs, stone, iron ingots or diamonds around two sticks. A higher grade takes over a lower one it crosses, so a track can become a road later.
 
-[![A track, a lane and a road step down grassy terraces, each following the ground](IMG_SLOPE)](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+[![A track, a lane and a road step down grassy terraces, each following the ground](https://media.forgecdn.net/attachments/2357/70/rammer-slope-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*Each road follows the ground down the terraces.*
 
 The road follows the ground as it lies: a rammer turns the top blocks of earth, sand, gravel, clay and mud into road and never digs or builds up, so a road climbs a hill and steps down terraces the way the land does. The iron and diamond rammers also pave over natural rock. Paths, farmland, cobblestone and the roads the mod generated are left alone. Breaking a road block gives back the ground it was made from.
 
-[![The mod's creative tab with the four rammers, the paving and the paving pack, and the iron rammer's tooltip](IMG_TAB)](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+[![The mod's creative tab with the four rammers, the paving and the paving pack, and the iron rammer's tooltip](https://media.forgecdn.net/attachments/2357/73/rammer-tab-png.png)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
-Each block of road uses one piece of paving from your inventory: **roadbed** (dirt, sand and gravel, four at a time) for the wooden and stone rammers, **setts** (cobblestone and roadbed) for the iron one and **paving bricks** (stone bricks and setts) for the diamond one. A **paving pack**, sewn from six leather and two string, holds nine stacks of paving, and the rammer takes from it when you have no loose paving. Fill and empty it with right-click, as with a bundle. Rammers wear by one for each block of road, mend on an anvil with what they were made of, and take Unbreaking and Mending. The rammers and paving have their own creative tab. With TerraFirmaCraft they are made from TFC lumber, cobblestone, wrought iron and steel, and the paving from TFC soil, stone and bricks.
+*The rammers, the paving and the paving pack have a creative tab of their own.*
 
-[![A stone-brick highway laid with the diamond rammer runs down to a bay](IMG_HIGHWAY)](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+Each block of road uses one piece of paving from your inventory: **roadbed** (dirt, sand and gravel, four at a time) for the wooden and stone rammers, **setts** (cobblestone and roadbed) for the iron one and **paving bricks** (stone bricks and setts) for the diamond one. A **paving pack**, sewn from six leather and two string, holds nine stacks of paving, and the rammer takes from it when you have no loose paving. Fill and empty it with right-click, as with a bundle. Rammers wear by one for each block of road, mend on an anvil with what they were made of, and take Unbreaking and Mending. With TerraFirmaCraft they are made from TFC lumber, cobblestone, wrought iron and steel, and the paving from TFC soil, stone and bricks.
+
+[![A stone-brick highway laid with the diamond rammer runs down to a bay](https://media.forgecdn.net/attachments/2357/72/rammer-highway-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+
+*A stone-brick highway from the diamond rammer.*
 
 On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
 
@@ -154,7 +164,7 @@ A signpost names a tavern, a temple or an outpost for what it is. A village unde
 
 ### 1.16.5 and 1.12.2
 
-These versions use the older generator. Four main roads meet near the centre of the world, villages get short turnings, a mountain road can go through a tunnel, and some coastal roads end at a pier with a lighthouse. There are no road styles, fences, walls or roadside places. [Screenshots](https://github.com/grodionn/four-winds-roadworks/blob/main/docs/gallery/README.md)
+These versions use the older generator. Four main roads meet near the centre of the world, villages get short turnings, a mountain road can go through a tunnel, and some coastal roads end at a pier with a lighthouse. There are no road styles, fences, walls or roadside places. [Screenshots](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
 ### Installation
 
