@@ -13,4 +13,6 @@ final class RammerWalker extends ServerPlayer {
     RammerWalker(ServerLevel level) { super(level.getServer(), level, PROFILE); }
 
     @Override public void displayClientMessage(Component message, boolean actionBar) {}
+    /** A claim mod tells a refused player in chat (Open Parties and Claims does). */
+    @Override public void sendSystemMessage(Component message, boolean overlay) {}
 }

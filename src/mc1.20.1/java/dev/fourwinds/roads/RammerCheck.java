@@ -70,6 +70,9 @@ final class RammerCheck {
         recipes(server);
         pack(level, walker, new BlockPos(spawn.getX(), level.getMaxBuildHeight() - 3, spawn.getZ()));
         if ("items".equals(System.getProperty("fourwinds.rammerCheck.only"))) return;
+        // QA with a claim mod (-Dfourwinds.rammerCheck.claims=opac or flan): real claims across the first two lines, instead
+        // of the walks below.
+        if (RammerClaims.MOD != null) { claims(level, walker, x0, x1, z0); return; }
 
         // 1. A track along a winding line, then a lane along the same line: every track block becomes lane. Earth is
         // neither made nor lost: the soft ground in the area plus the earth in the walker's inventory stays the same.
@@ -221,6 +224,41 @@ final class RammerCheck {
         // 9. Cost of the budget.
         LOG.info("Rammer check: budget {} us a tick at the current tick time of {} ms", RoadLaying.budgetNanos(server) / 1000,
                 ToolApi.tickMillis(server));
+    }
+
+    // A track across a claim of another player's, then of the server's, each on its own line; then the same claim is
+    // given to the walker and the track walked again along the same line, where it must now be laid.
+    private static void claims(ServerLevel level, ServerPlayer walker, int x0, int x1, int z) {
+        int mid = (x0 + x1) / 2;
+        for (String owner : List.of(RammerClaims.OTHER, RammerClaims.SERVER)) {
+            int[] box;
+            try {
+                box = RammerClaims.claim(level, owner, walker.getUUID(), mid - 24, z - 25, mid + 23, z + 25);
+                int[] refused = claimWalk(level, walker, x0, x1, z, box, owner);
+                RammerClaims.giveTo(level, walker.getUUID());
+                int[] own = claimWalk(level, walker, x0, x1, z, box, owner + ", then given to " + RammerClaims.SELF);
+                expect(refused[0] == 0, RammerClaims.MOD + ": nothing is laid in a claim of " + owner);
+                expect(refused[1] > 100, RammerClaims.MOD + ": the road goes on outside the claim of " + owner);
+                expect(own[0] > 20, RammerClaims.MOD + ": road is laid on the same line once the claim is the walker's");
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("claim with " + RammerClaims.MOD, e);
+            }
+            z += 60;
+        }
+    }
+
+    // Walks a track along the line and counts the road blocks inside and outside the box.
+    private static int[] claimWalk(ServerLevel level, ServerPlayer walker, int x0, int x1, int z, int[] box, String owner) {
+        walker.getInventory().clearContent();
+        long laid = RoadLaying.laid;
+        walk(level, walker, RoadGrade.TRACK, x0, x1, z, true);
+        int inside = 0, outside = 0;
+        for (var s : scan(level, x0, x1, z)) {
+            if (s.getX() >= box[0] && s.getX() <= box[2] && s.getZ() >= box[1] && s.getZ() <= box[3]) inside++; else outside++;
+        }
+        LOG.info("Rammer check: {} claim of {} from x {} z {} to x {} z {}: laid {} columns, {} road blocks inside, {} outside",
+                RammerClaims.MOD, owner, box[0], box[1], box[2], box[3], RoadLaying.laid - laid, inside, outside);
+        return new int[]{inside, outside};
     }
 
     /** Every recipe of ours loads, and each of its slots takes at least one item, in this game's set of mods. */
