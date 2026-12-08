@@ -91,6 +91,12 @@ final class ToolApi {
     static boolean infinite(Player player) { return player.hasInfiniteMaterials(); }
     static String name(Player player) { return player.getGameProfile().getName(); }
 
+    /** A line over the hotbar. */
+    static void overlay(ServerPlayer player, Component text) { player.displayClientMessage(text, true); }
+
+    /** Drops a stack at the player's feet, as when it does not fit the inventory. */
+    static void drop(ServerPlayer player, ItemStack stack) { player.drop(stack, false); }
+
     static void wear(ItemStack stack, int amount, ServerLevel level, ServerPlayer player, Runnable broken) {
         stack.hurtAndBreak(amount, level, player, item -> broken.run());
     }

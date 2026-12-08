@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "fourwindsroadworks:wooden_rammer",
+    "fourwindsroadworks:stone_rammer",
+    "fourwindsroadworks:iron_rammer",
+    "fourwindsroadworks:diamond_rammer"
+  ]
+}

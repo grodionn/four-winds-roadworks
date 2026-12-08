@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Stampers staan uit in het instellingenbestand (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Four Winds-wegen genereren",
   "gamerule.generateFourWindsRoads.description":"Wegen, wegwijzers en rustplaatsen langs de weg in nieuwe chunks. Uit: de mod voegt alleen de stampers toe.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Four Winds-wegen genereren",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Wegen, wegwijzers en rustplaatsen langs de weg in nieuwe chunks. Uit: de mod voegt alleen de stampers toe.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Straatmakersrugzak",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

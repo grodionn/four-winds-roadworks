@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Tokmaklar ayar dosyasında kapalı (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Four Winds yollarını oluştur",
   "gamerule.generateFourWindsRoads.description":"Yeni chunk'larda yollar, yön tabelaları ve yol kenarı duraklar. Kapalı: mod yalnızca tokmakları ekler.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Four Winds yollarını oluştur",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Yeni chunk'larda yollar, yön tabelaları ve yol kenarı duraklar. Kapalı: mod yalnızca tokmakları ekler.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Döşemeci Sırt Çantası",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

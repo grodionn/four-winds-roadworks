@@ -7,13 +7,16 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.DensityFunction;
@@ -24,10 +27,15 @@ import net.minecraft.world.level.levelgen.blending.Blender;
 final class RoadVersion {
     static final String DEFAULT_SOIL = "entisol";
     static final Block SHORT_GRASS = Blocks.SHORT_GRASS;
+    /** Pistons leave the block where it is (renamed in 26.3). */
+    static final PushReaction IMMOVABLE = PushReaction.BLOCK;
 
     static String tfcMaterial(String path) {
         return path;
     }
+
+    /** Drops a stack at the player's feet, from the server. */
+    static void drop(ServerPlayer player, ItemStack stack) { player.drop(stack, false); }
 
     static boolean lit(ChunkAccess chunk) { return chunk.getPersistedStatus().isOrAfter(ChunkStatus.LIGHT); }
     static CompoundTag saveEntity(BlockEntity entity, WorldGenRegion level) { return entity.saveWithFullMetadata(level.registryAccess()); }

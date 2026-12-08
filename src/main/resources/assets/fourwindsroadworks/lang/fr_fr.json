@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Les dames sont désactivées dans le fichier de configuration (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Générer les routes Four Winds",
   "gamerule.generateFourWindsRoads.description":"Routes, panneaux indicateurs et haltes dans les nouveaux tronçons. Désactivé : le mod n'ajoute que les dames.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Générer les routes Four Winds",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Routes, panneaux indicateurs et haltes dans les nouveaux tronçons. Désactivé : le mod n'ajoute que les dames.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Sac de paveur",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",
