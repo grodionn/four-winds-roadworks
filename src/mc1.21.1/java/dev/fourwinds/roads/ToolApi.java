@@ -8,6 +8,10 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -41,14 +45,18 @@ final class ToolApi {
     /** Registries besides blocks and items that {@link #register} adds to, for a loader that registers directly. */
     static final List<ResourceKey<? extends net.minecraft.core.Registry<?>>> EXTRA = List.of(Registries.DATA_COMPONENT_TYPE);
 
-    /** What a {@link PavingPack} holds, as the data component {@code fourwindsroadworks:paving_pack}. */
+    /**
+     * What a {@link PavingPack} holds, as the data component {@code fourwindsroadworks:paving_pack}: a list of item ids
+     * and counts. An entry whose item is gone (its mod was removed) is left out and the rest is kept, as on 1.20.1.
+     */
     private static final Codec<Paving.Stored> STORED = RecordCodecBuilder.create(i -> i.group(
-            BuiltInRegistries.ITEM.byNameCodec().fieldOf("id").forGetter(Paving.Stored::item),
-            ExtraCodecs.POSITIVE_INT.fieldOf("count").forGetter(Paving.Stored::count)).apply(i, Paving.Stored::new));
+            Codec.STRING.fieldOf("id").forGetter(s -> BuiltInRegistries.ITEM.getKey(s.item()).toString()),
+            ExtraCodecs.POSITIVE_INT.fieldOf("count").forGetter(Paving.Stored::count)).apply(i, ToolApi::stored));
+    private static final String PACK_KEY = FourWinds.ID + ":paving_pack";
     private static final StreamCodec<RegistryFriendlyByteBuf,Paving.Stored> STORED_STREAM = StreamCodec.composite(
             ByteBufCodecs.registry(Registries.ITEM), Paving.Stored::item, ByteBufCodecs.VAR_INT, Paving.Stored::count, Paving.Stored::new);
     static final DataComponentType<Paving.Contents> PACK_CONTENTS = DataComponentType.<Paving.Contents>builder()
-            .persistent(STORED.listOf().xmap(Paving.Contents::new, Paving.Contents::stored))
+            .persistent(STORED.listOf().xmap(ToolApi::known, Paving.Contents::stored))
             .networkSynchronized(STORED_STREAM.apply(ByteBufCodecs.list()).map(Paving.Contents::new, Paving.Contents::stored))
             .cacheEncoding().build();
 
@@ -73,9 +81,35 @@ final class ToolApi {
 
     // ---- the pack --------------------------------------------------------------------------------------------
 
-    static Paving.Contents contents(ItemStack pack) { return pack.getOrDefault(PACK_CONTENTS, Paving.Contents.EMPTY); }
+    private static Paving.Stored stored(String id, int count) {
+        var location = ResourceLocation.tryParse(id);
+        Item item = location == null ? Items.AIR : BuiltInRegistries.ITEM.get(location);
+        return new Paving.Stored(item, count);   // air when the item is gone, left out by known()
+    }
+
+    private static Paving.Contents known(List<Paving.Stored> stored) {
+        return new Paving.Contents(stored.stream().filter(s -> s.item() != Items.AIR).toList());
+    }
+
+    static Paving.Contents contents(ItemStack pack) {
+        var contents = pack.get(PACK_CONTENTS);
+        if (contents != null) return contents;
+        // A pack from a 1.20.1 world: the game moved its tag into custom data on the way to 1.21.1.
+        var custom = pack.get(DataComponents.CUSTOM_DATA);
+        if (custom == null || !custom.contains(PACK_KEY)) return Paving.Contents.EMPTY;
+        ListTag list = custom.copyTag().getList(PACK_KEY, Tag.TAG_COMPOUND);
+        var out = new java.util.ArrayList<Paving.Stored>();
+        for (int i = 0; i < list.size(); i++) {
+            var entry = list.getCompound(i);
+            int count = entry.getInt("count");
+            if (count > 0) out.add(stored(entry.getString("id"), count));
+        }
+        return known(out);
+    }
 
     static void setContents(ItemStack pack, Paving.Contents contents) {
+        var custom = pack.get(DataComponents.CUSTOM_DATA);
+        if (custom != null && custom.contains(PACK_KEY)) CustomData.update(DataComponents.CUSTOM_DATA, pack, tag -> tag.remove(PACK_KEY));
         if (contents.stored().isEmpty()) pack.remove(PACK_CONTENTS); else pack.set(PACK_CONTENTS, contents);
     }
 
@@ -92,7 +126,11 @@ final class ToolApi {
     static String name(Player player) { return player.getGameProfile().getName(); }
 
     static void wear(ItemStack stack, int amount, ServerLevel level, ServerPlayer player, Runnable broken) {
-        stack.hurtAndBreak(amount, level, player, item -> broken.run());
+        // A worn-out rammer counts as broken in the player's statistics, as any tool does (and as on 1.20.1).
+        stack.hurtAndBreak(amount, level, player, item -> {
+            player.awardStat(Stats.ITEM_BROKEN.get(item));
+            broken.run();
+        });
     }
 
     static double tickMillis(MinecraftServer server) { return server.getAverageTickTimeNanos() / 1e6; }

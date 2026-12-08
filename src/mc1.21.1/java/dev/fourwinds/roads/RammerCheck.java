@@ -310,6 +310,22 @@ final class RammerCheck {
         for (var e : level.getEntitiesOfClass(ItemEntity.class, box)) if (e.getItem().is(roadbed)) dropped += e.getItem().getCount();
         level.getEntitiesOfClass(ItemEntity.class, box).forEach(e -> e.discard());
         expect(dropped == 40 && Paving.contents(entity.getItem()).total() == 0, "a destroyed pack drops what it held, once");
+        // A pack from a 1.20.1 world (its tag moved into custom data), holding paving of a mod that was removed too.
+        var old = new ItemStack(RoadTools.pack);
+        var list = new net.minecraft.nbt.ListTag();
+        for (String[] e : new String[][]{{"fourwindsroadworks:roadbed", "30"}, {"gonemod:gravel", "12"}}) {
+            var entry = new net.minecraft.nbt.CompoundTag();
+            entry.putString("id", e[0]);
+            entry.putInt("count", Integer.parseInt(e[1]));
+            list.add(entry);
+        }
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.put(FourWinds.ID + ":paving_pack", list);
+        old.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        int fromOld = Paving.contents(old).total();
+        Paving.removeOne(old);
+        expect(fromOld == 30 && Paving.contents(old).total() == 0 && !old.has(DataComponents.CUSTOM_DATA),
+                "a pack from 1.20.1 keeps its paving, drops a removed mod's, and moves to the new form");
         LOG.info("Rammer check: pack took {} of {} roadbed offered, gave back {}, a burnt pack dropped {}", held, made, out, dropped);
         inventory.clearContent();
     }
