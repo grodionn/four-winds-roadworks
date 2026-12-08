@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "edge=false,look=0": {
+      "model": "fourwindsroadworks:block/road/stone_bricks_slab"
+    },
+    "edge=false,look=1": {
+      "model": "fourwindsroadworks:block/road/mossy_stone_bricks_slab"
+    },
+    "edge=false,look=2": {
+      "model": "fourwindsroadworks:block/road/cobblestone_slab"
+    },
+    "edge=true,look=0": {
+      "model": "fourwindsroadworks:block/road/polished_andesite_slab"
+    },
+    "edge=true,look=1": {
+      "model": "fourwindsroadworks:block/road/mossy_stone_bricks_slab"
+    },
+    "edge=true,look=2": {
+      "model": "fourwindsroadworks:block/road/polished_andesite_slab"
+    }
+  }
+}

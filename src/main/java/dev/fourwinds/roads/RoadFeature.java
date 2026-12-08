@@ -14,10 +14,17 @@ import static dev.fourwinds.roads.RoadLayout.*;
 
 /** Builds the roads of the chunk being decorated. The feature registered with the game calls {@link #place}. */
 final class RoadFeature {
+    /**
+     * A loader's own switch for a world, asked with {@link RoadConfig#ROADS} before a chunk's roads are built: on
+     * NeoForge 1.21.1 the game rule {@code generateFourWindsRoads}. Every world builds roads when none is set.
+     */
+    static volatile java.util.function.Predicate<net.minecraft.server.level.ServerLevel> allowed=level->true;
+
     private RoadFeature() {}
 
     static boolean place(WorldGenLevel world) {
         if (!(world instanceof WorldGenRegion level) || level.getLevel().dimension()!=Level.OVERWORLD) return false;
+        if (!RoadConfig.ROADS.get() || !allowed.test(level.getLevel())) return false;
         var chunk=level.getCenter();
         // An error here would fail the whole chunk, so a road that cannot be built is left out instead.
         try { return build(level,chunk); }

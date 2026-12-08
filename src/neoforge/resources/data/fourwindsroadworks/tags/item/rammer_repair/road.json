@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#c:ingots/iron",
+    {
+      "id": "#c:ingots/wrought_iron",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "fourwindsroadworks:trodden_earth",
+    "fourwindsroadworks:trodden_earth_slab",
+    "fourwindsroadworks:packed_gravel",
+    "fourwindsroadworks:packed_gravel_slab"
+  ]
+}
