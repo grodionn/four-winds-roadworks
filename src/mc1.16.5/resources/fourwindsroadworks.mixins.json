@@ -4,7 +4,22 @@
   "package": "dev.fourwinds.roads.mixin",
   "compatibilityLevel": "JAVA_8",
   "refmap": "fourwindsroadworks.refmap.json",
-  "mixins": ["ClassicFeatureSurveyMixin", "ClassicLightingMixin", "ClassicSurveyStorageMixin", "ClassicSurveyNbtMixin"],
-  "client": ["client.SignRendererMixin"],
-  "injectors": {"defaultRequire": 1}
+  "mixins": [
+    "ClassicFeatureSurveyMixin",
+    "ClassicLightingMixin",
+    "ClassicSurveyStorageMixin",
+    "ClassicSurveyNbtMixin",
+    "RoadChunkMixin",
+    "RoadProtoChunkMixin",
+    "RoadChunkNbtMixin",
+    "PackClickMixin",
+    "PackEntityMixin"
+  ],
+  "client": [
+    "client.SignRendererMixin",
+    "client.PackBarMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -73,7 +73,7 @@ public final class Roads116 implements LegacyRoads.Land {
     // The feature neighbourhood still contains distant settlement starts. Keep their coordinates
     // until lighting, when trees from neighbouring chunks have finished growing across the lane.
     public static void survey(WorldGenRegion region) {
-        if (region.getLevel().dimension() != Level.OVERWORLD) return;
+        if (region.getLevel().dimension() != Level.OVERWORLD || !RoadTools.generate(region.getLevel())) return;
         // An error here would fail the whole chunk, so a road that cannot be built is left out instead.
         try { look(region); }
         catch (RuntimeException | LinkageError e) { failed(e); }
@@ -183,6 +183,14 @@ public final class Roads116 implements LegacyRoads.Land {
         if (mat==LegacyRoads.Material.BANK_SURFACE) {
             region.setBlock(new BlockPos(x,y,z),region.getBlockState(new BlockPos(x,bed(x,z),z)),18);
             return;
+        }
+        // The floor of the road is kept with the chunk: a rammer leaves it as it is.
+        switch (mat) {
+            case STONE: case DRESSED: case WORN: case COBBLE: case GRAVEL: case PATH: case EARTH:
+                if (x >> 4 == region.getCenterX() && z >> 4 == region.getCenterZ())
+                    RoadChunks.floor(region.getChunk(x >> 4, z >> 4), x, y, z);
+                break;
+            default:
         }
         Block block;
         switch (mat) {
