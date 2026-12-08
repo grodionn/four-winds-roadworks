@@ -442,6 +442,10 @@ final class RammerCheck {
             int bx = (int)Math.floor(x), bz = (int)Math.floor(z);
             level.getChunk(bx >> 4, bz >> 4);
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+            // Above the ground: above every column the walker's feet cover, and above the leaves, as a flying player
+            // who brushes the slope beside them or a leaf is held to be on the ground.
+            if (above > 0) for (double cx : new double[]{x - 0.3, x + 0.3}) for (double cz : new double[]{z - 0.3, z + 0.3})
+                y = Math.max(y, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int)Math.floor(cx), (int)Math.floor(cz)));
             walker.setPos(x, y + above, z);
             if (paving) topUp(walker, grade);
             long t = System.nanoTime();
