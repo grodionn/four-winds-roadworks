@@ -8,7 +8,10 @@
     "minecraft:cobbled_deepslate",
     "minecraft:infested_stone",
     "minecraft:infested_deepslate",
-    "minecraft:reinforced_deepslate",
+    {
+      "id": "minecraft:reinforced_deepslate",
+      "required": false
+    },
     {
       "id": "#c:cobblestones",
       "required": false

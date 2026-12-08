@@ -8,6 +8,8 @@ if (minecraftVersion != '1.18.2') sourceSets.main.java.srcDir(new File(commonRoo
 if (minecraftVersion in ['1.21.1', '1.20.1']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.20-plus/java'))
 if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.20-minus/java'))
 if (minecraftVersion in ['1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.19-minus/java'))
+// The rammers on 1.18.2 and 1.19.2 (not in mc1.19-minus: 1.16.5 compiles that one too).
+if (minecraftVersion in ['1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new File(commonRoot, 'src/mc1.18-1.19/java'))
 sourceSets.main.java.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/java"))
 sourceSets.main.resources.srcDir(new File(commonRoot, 'src/main/resources'))
 sourceSets.main.resources.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/resources"))
