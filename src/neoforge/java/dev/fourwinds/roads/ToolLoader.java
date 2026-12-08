@@ -67,6 +67,10 @@ final class ToolLoader {
 
     /** Sets a block as the player placing it would: an {@code EntityPlaceEvent}; a cancelled one puts the old block back. */
     static int place(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state, int flags) {
+        // What is there is asked as a break first, as on Fabric: a claim mod may guard only placings into air (Open Parties
+        // and Claims does), and the road replaces the ground.
+        BlockState was = level.getBlockState(pos);
+        if (!was.isAir() && !mayBreak(level, player, pos, was)) return REFUSED;
         BlockSnapshot before = BlockSnapshot.create(level.dimension(), level, pos, flags);
         if (!level.setBlock(pos, state, flags)) return NOT_SET;
         if (EventHooks.onBlockPlace(player, before, Direction.UP)) {
