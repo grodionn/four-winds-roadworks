@@ -1,12 +1,10 @@
 <h1><img src="src/main/resources/four-winds.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
 
-**Мод сделан с помощью ИИ. Скриншоты сняты в игре и прошли цветокоррекцию, табличка с названием нарисована скриптом.**
+**Мод сделан с помощью ИИ. Скриншоты сняты в игре.**
 
 [Установка](#как-играть) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/grodions-four-winds-roadworks) · [Галерея](docs/gallery/README.ru.md) · [Сообщить о проблеме](https://github.com/grodionn/four-winds-roadworks/issues/new/choose) · [Работа над модом](CONTRIBUTING.md) · [English](README.md)
 
 Four Winds Roadworks прокладывает по Верхнему миру дороги, которые ведут из одного места в другое: между деревнями, перекрёстками и ориентирами. На пустых землях каждые несколько сотен блоков стоит перекрёсток с указателем, и тракты связывают их между собой. Если у точки появления нет деревни, а земля там сухая и ровная, перекрёсток будет рядом со спавном.
-
-[![Название Four Winds Roadworks над торговцем с двумя ламами на каменном мосту в закатном свете](art/four-winds-header.jpg)](docs/gallery/README.ru.md)
 
 Что строится на 1.18.2 и новее:
 
