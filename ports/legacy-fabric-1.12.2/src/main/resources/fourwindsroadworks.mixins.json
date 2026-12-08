@@ -6,12 +6,25 @@
   "refmap": "fourwindsroadworks.refmap.json",
   "mixins": [
     "FabricClassicPopulationMixin",
-    "FabricClassicWorldMixin"
+    "FabricClassicWorldMixin",
+    "RammerAdvancementMixin",
+    "RammerBlockMixin",
+    "RammerChunkMixin",
+    "RammerCommandMixin",
+    "RammerGameRuleMixin",
+    "RammerItemMixin",
+    "RammerPackClickMixin",
+    "RammerPackEntityMixin",
+    "RammerRecipeMixin",
+    "RammerServerMixin",
+    "RammerShovelAccess"
   ],
   "client": [
     "FabricClassicAssetsMixin",
     "FabricClassicModelMixin",
-    "FabricClassicSignMixin"
+    "FabricClassicSignMixin",
+    "RammerModelMixin",
+    "RammerPackBarMixin"
   ],
   "injectors": {
     "defaultRequire": 1

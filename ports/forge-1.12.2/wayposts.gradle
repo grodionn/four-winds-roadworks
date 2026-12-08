@@ -35,6 +35,15 @@ task classicWaypostAssets {
         }
         fileTree(new File(assets, 'lang')).matching { include '*.json' }.each { translation ->
             def entries = json.parse(translation)
+            // 1.12.2 names an item item.<mod>.<name>.name and a block tile.<mod>.<name>.name.
+            def named = [:]
+            entries.each { key, value ->
+                def item = key =~ /^item\.fourwindsroadworks\.([a-z_]+)$/
+                def block = key =~ /^block\.fourwindsroadworks\.([a-z_]+)$/
+                if (item.matches()) named["${key}.name"] = value
+                if (block.matches()) named["tile.fourwindsroadworks.${block.group(1)}.name"] = value
+            }
+            entries.putAll(named)
             def name = translation.name.replaceFirst(/\.json$/, '.lang')
             write("lang/${name}", entries.collect { key,value -> "${key}=${value}" }.join('\n')+'\n')
         }

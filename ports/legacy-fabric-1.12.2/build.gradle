@@ -4,6 +4,7 @@ plugins {
 }
 
 apply from: '../forge-1.12.2/wayposts.gradle'
+apply from: '../forge-1.12.2/rammers.gradle'
 apply from: '../../gradle/release.gradle'
 base.archivesName = 'four-winds-roadworks-legacy-fabric'
 java.toolchain.languageVersion = JavaLanguageVersion.of(8)
@@ -26,7 +27,7 @@ tasks.named('compileJava') {
 processResources {
     from('../../src/main/resources') { include 'four-winds.png' }
     from('../../src/mc1.12.2/resources') { include 'assets/fourwindsroadworks/structures/coastal_lighthouse.nbt' }
-    exclude 'assets/fourwindsroadworks/blockstates/**', 'assets/fourwindsroadworks/models/block/tfc/**'
+    exclude 'assets/fourwindsroadworks/blockstates/*waypost*', 'assets/fourwindsroadworks/models/block/tfc/**'
     inputs.property('modVersion', project.version)
     filesMatching('fabric.mod.json') { expand(modVersion: project.version) }
 }

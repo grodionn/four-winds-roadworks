@@ -1,0 +1,20 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    "BB",
+    "SS"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:stonebrick",
+      "data": 32767
+    },
+    "S": {
+      "item": "fourwindsroadworks:setts"
+    }
+  },
+  "result": {
+    "item": "fourwindsroadworks:paving_bricks",
+    "count": 4
+  }
+}

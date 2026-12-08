@@ -14,7 +14,28 @@ tasks.named('compileJava') {
     }
 }
 processResources {
-    from('../../src/main/resources') { include 'four-winds.png', 'assets/fourwindsroadworks/**' }
+    from('../../src/main/resources') {
+        include 'four-winds.png', 'assets/fourwindsroadworks/**'
+        // The rammers' road: dirt_path is grass_path on 1.16.5; rooted dirt is not in the game yet, plain dirt stands in.
+        filesMatching('assets/fourwindsroadworks/models/block/road/*.json') {
+            filter { String line -> line.replace('minecraft:block/dirt_path_', 'minecraft:block/grass_path_').replace('minecraft:block/rooted_dirt', 'minecraft:block/dirt') }
+        }
+        // Fabric's creative tab is named <mod>.<path>: the same name under that key too.
+        filesMatching('assets/fourwindsroadworks/lang/*.json') {
+            filter { String line -> line.contains('"itemGroup.fourwindsroadworks":') ? line + '\n' + line.replace('"itemGroup.fourwindsroadworks":', '"itemGroup.fourwindsroadworks.roadworks":') : line }
+        }
+    }
+    // The rammers' item tags as on the newer versions; the block tags, which name blocks 1.16.5 lacks, are its own.
+    from('../../src/main/resources/data/fourwindsroadworks/tags/item') {
+        include 'paving/**', 'paving_pack.json', 'rammer_repair/**', 'ingredients/**'
+        into 'data/fourwindsroadworks/tags/items'
+    }
+    // Recipes and their unlocking advancements in the 1.20.1-and-older format; TerraFirmaCraft has no 1.16.5 version.
+    from('../../src/mc1.20-minus/resources/data/fourwindsroadworks') {
+        exclude '**/*_tfc.json', 'recipe/roadbed.json'
+        into 'data/fourwindsroadworks'
+        eachFile { it.path = it.path.replace('/recipe/', '/recipes/').replace('/advancement/', '/advancements/') }
+    }
     inputs.property('modVersion', project.version)
 }
 

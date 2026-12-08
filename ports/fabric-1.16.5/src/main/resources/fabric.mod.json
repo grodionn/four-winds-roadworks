@@ -15,6 +15,9 @@
   "icon": "four-winds.png",
   "environment": "*",
   "entrypoints": {
+    "main": [
+      "dev.fourwinds.roads.FourWinds"
+    ],
     "client": [
       "dev.fourwinds.roads.client.WaypostModels"
     ]
