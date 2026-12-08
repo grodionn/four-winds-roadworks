@@ -5,7 +5,7 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 ### At a glance
 
 - Roads between villages, structures and crossroads, with signposts, bridges, inns, wells and milestones.
-- New in 0.5.0 on NeoForge 1.21.1: rammers, hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. See **Rammers**.
+- Rammers, hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. New in 0.6.0: on every version and loader. See **Rammers**.
 - Each road takes its look from the biome it crosses: snow, desert, savanna, forest, wetland and jungle roads.
 - Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Compatibility**.
 - Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric. Install it on the client and the server.
@@ -75,7 +75,7 @@ Walking or riding on a road is 15% faster, and three advancements count the dist
 
 Roads go round lakes and steep slopes, cross a ridge at its lowest point and cross a river where it is narrow. A crossroads that only one road reached gets a road on to the nearest village or road. There are no tunnels: a road climbs the hill or runs through an open cutting, and crosses a hollow on an earth bank. A tree in the way is cut down whole, and lava next to the road turns into obsidian and cobblestone. A seed gives the same roads whatever order the chunks are explored in.
 
-### Rammers: lay a road yourself (NeoForge 1.21.1)
+### Rammers: lay a road yourself
 
 [![A player walks across a meadow with an iron rammer, and a cobbled road appears under their feet](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/rammer-laying.gif)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
@@ -110,7 +110,7 @@ Each block of road uses one piece of paving from your inventory: **roadbed** (di
 
 *A stone-brick highway from the diamond rammer.*
 
-On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
+On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. On Legacy Fabric 1.12.2 claim mods can't stop a rammer, because that loader has no block-break event for them; spawn protection still does. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
 
 ### Compatibility
 
@@ -156,7 +156,7 @@ A signpost names a tavern, a temple or an outpost for what it is. A village unde
 
 **My structure mod is not listed. Will roads reach it?** Villages in the `#minecraft:village` tag get a lane anyway. For other structures a modpack can add them to the tags above, or open an issue and ask for the mod to be added.
 
-**Can I use only the rammers, without the generated roads?** Yes. Set `roads=false` in `config/fourwindsroadworks.properties`, or turn off the `generateFourWindsRoads` game rule when you create a single-player world. The rammers are on NeoForge 1.21.1 only for now.
+**Can I use only the rammers, without the generated roads?** Yes. Set `roads=false` in `config/fourwindsroadworks.properties`, or turn off the `generateFourWindsRoads` game rule when you create a single-player world (on Minecraft 26.x the rule is `fourwindsroadworks:generate_four_winds_roads`; on 1.12.2, set it with `/gamerule`).
 
 **Can I use it in my modpack?** Yes. The code is under the MIT licence.
 
