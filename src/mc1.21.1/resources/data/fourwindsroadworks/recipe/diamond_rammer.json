@@ -27,15 +27,13 @@
       }
     }
   ],
-  "forge:conditions": [
-    {
-      "type": "forge:not",
-      "value": {
-        "type": "forge:mod_loaded",
-        "modid": "tfc"
-      }
+  "forge:condition": {
+    "type": "forge:not",
+    "value": {
+      "type": "forge:mod_loaded",
+      "modid": "tfc"
     }
-  ],
+  },
   "fabric:load_conditions": [
     {
       "condition": "fabric:not",
