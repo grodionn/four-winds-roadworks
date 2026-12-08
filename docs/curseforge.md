@@ -5,7 +5,7 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 ### At a glance
 
 - Roads between villages, structures and crossroads, with signposts, bridges, inns, wells and milestones.
-- Rammers, hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. New in 0.6.0: on every version and loader. See **Rammers**.
+- Rammers, hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. New in 0.6.0: on every version and loader except Legacy Fabric 1.12.2. See **Rammers**.
 - Each road takes its look from the biome it crosses: snow, desert, savanna, forest, wetland and jungle roads.
 - Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Compatibility**.
 - Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric. Install it on the client and the server.
@@ -110,7 +110,7 @@ Each block of road uses one piece of paving from your inventory: **roadbed** (di
 
 *A stone-brick highway from the diamond rammer.*
 
-On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. On Legacy Fabric 1.12.2 claim mods can't stop a rammer, because that loader has no block-break event for them; spawn protection still does. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
+On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
 
 ### Compatibility
 

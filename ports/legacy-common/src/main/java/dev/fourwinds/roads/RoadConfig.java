@@ -49,7 +49,7 @@ final class RoadConfig {
     /** Master switch for the generated roads. */
     static final Flag ROADS=flag("roads",true,
             "Roads in the world: false builds no road, signpost or roadside stop in the chunks generated from then on, "
-          + "for a server that wants only the rammers. Roads already built stay. A world has the same switch as the "
+          + "for a server that wants none. Roads already built stay. A world has the same switch as the "
           + "game rule generateFourWindsRoads.");
 
     // ---- key types --------------------------------------------------------------------------------------

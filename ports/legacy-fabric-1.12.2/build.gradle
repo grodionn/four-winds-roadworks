@@ -4,7 +4,6 @@ plugins {
 }
 
 apply from: '../forge-1.12.2/wayposts.gradle'
-apply from: '../forge-1.12.2/rammers.gradle'
 apply from: '../../gradle/release.gradle'
 base.archivesName = 'four-winds-roadworks-legacy-fabric'
 java.toolchain.languageVersion = JavaLanguageVersion.of(8)
@@ -17,7 +16,14 @@ dependencies {
     modImplementation 'net.fabricmc:fabric-loader:0.17.3'
 }
 
-sourceSets.main.java.srcDir('../legacy-common/src/main/java')
+sourceSets.main.java {
+    srcDir('../legacy-common/src/main/java')
+    // No rammers on Legacy Fabric: it has no block-break event, so a claim mod could not stop one.
+    exclude 'dev/fourwinds/roads/ClassicCheck.java', 'dev/fourwinds/roads/PackClicks.java', 'dev/fourwinds/roads/Paving.java',
+            'dev/fourwinds/roads/RammerLists.java', 'dev/fourwinds/roads/RammerLog.java', 'dev/fourwinds/roads/RammerPlatform.java',
+            'dev/fourwinds/roads/RammerSwitch.java', 'dev/fourwinds/roads/RoadBases.java', 'dev/fourwinds/roads/RoadGrade.java',
+            'dev/fourwinds/roads/RoadLaying.java'
+}
 tasks.named('compileJava') {
     source fileTree('../../src/main/java') {
         include 'dev/fourwinds/roads/RoadLayout.java', 'dev/fourwinds/roads/RoadSection.java',
@@ -27,7 +33,7 @@ tasks.named('compileJava') {
 processResources {
     from('../../src/main/resources') { include 'four-winds.png' }
     from('../../src/mc1.12.2/resources') { include 'assets/fourwindsroadworks/structures/coastal_lighthouse.nbt' }
-    exclude 'assets/fourwindsroadworks/blockstates/*waypost*', 'assets/fourwindsroadworks/models/block/tfc/**'
+    exclude 'assets/fourwindsroadworks/blockstates/**', 'assets/fourwindsroadworks/textures/item/**', 'assets/fourwindsroadworks/models/block/tfc/**'
     inputs.property('modVersion', project.version)
     filesMatching('fabric.mod.json') { expand(modVersion: project.version) }
 }

@@ -166,11 +166,6 @@ public final class FabricClassicWorld implements LegacyRoads.Land {
         BlockState state=block.stateFromData(meta);
         if(block instanceof StairsBlock) state=state.with(StairsBlock.FACING,dx>0?Direction.EAST:dx<0?Direction.WEST:dz>0?Direction.SOUTH:Direction.NORTH);
         world.setBlockState(new BlockPos(x,y,z),state,18);
-        // The road's own floor: a rammer leaves it as it is.
-        switch(mat) {
-            case STONE:case DRESSED:case WORN:case COBBLE:case GRAVEL:case PATH:case EARTH:FabricChunks.floor(world,x,y,z);break;
-            default:break;
-        }
     }
     @Override public void waypost(int x,int y,int z,Spur dest) {
         world.setBlockState(new BlockPos(x,y,z),Blocks.OAK_FENCE.getDefaultState(),18);

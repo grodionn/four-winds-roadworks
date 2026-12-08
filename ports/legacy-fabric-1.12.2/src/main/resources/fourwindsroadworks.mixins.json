@@ -7,24 +7,13 @@
   "mixins": [
     "FabricClassicPopulationMixin",
     "FabricClassicWorldMixin",
-    "RammerAdvancementMixin",
-    "RammerBlockMixin",
-    "RammerChunkMixin",
-    "RammerCommandMixin",
-    "RammerGameRuleMixin",
-    "RammerItemMixin",
-    "RammerPackClickMixin",
-    "RammerPackEntityMixin",
-    "RammerRecipeMixin",
-    "RammerServerMixin",
-    "RammerShovelAccess"
+    "RoadGameRuleMixin",
+    "RoadSettingsMixin"
   ],
   "client": [
     "FabricClassicAssetsMixin",
     "FabricClassicModelMixin",
-    "FabricClassicSignMixin",
-    "RammerModelMixin",
-    "RammerPackBarMixin"
+    "FabricClassicSignMixin"
   ],
   "injectors": {
     "defaultRequire": 1
