@@ -457,11 +457,13 @@ final class RammerCheck {
         return out;
     }
 
-    // The items, and the most of each, that 100 rolls of a block's drops gave.
+    // The items, and the most of each, that 100 rolls of a block's drops gave. Roll i of every block is seeded with i,
+    // so the road and its ground are compared roll for roll: gravel in an explosion gives flint in only one roll of 40,
+    // and two unseeded sets of 100 rolls then differ by chance about one time in seven.
     private static Map<String,Integer> rolls(ServerLevel level, BlockState state, ItemStack tool, Float blast, Vec3 origin) {
         var out = new TreeMap<String,Integer>();
         for (int i = 0; i < 100; i++) {
-            var params = new LootContext.Builder(level)
+            var params = new LootContext.Builder(level).withRandom(RoadGame.random(i))
                     .withParameter(LootContextParams.ORIGIN, origin)
                     .withParameter(LootContextParams.TOOL, tool);
             if (blast != null) params.withParameter(LootContextParams.EXPLOSION_RADIUS, blast);
