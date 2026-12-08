@@ -2,6 +2,20 @@
 
 [Back to the mod](../../README.md) · [Russian edition](README.ru.md)
 
+## Rammers (0.5)
+
+Minecraft 1.21.1 on NeoForge, vanilla seed `38473917`, Complementary Reimagined. Every road here was laid by hand with the rammers.
+
+[![A player walks across a meadow with an iron rammer, and a cobbled road appears under their feet](rammer-laying.gif)](rammer-laying.gif)
+
+[![A track, a lane and a road step down grassy terraces, each following the ground](rammer-slope.jpg)](rammer-slope.jpg)
+
+[![Four roads laid with the wooden, stone, iron and diamond rammers run side by side down to a bay](rammer-roads.jpg)](rammer-roads.jpg)
+
+[![A stone-brick highway laid with the diamond rammer runs down to a bay](rammer-highway.jpg)](rammer-highway.jpg)
+
+[![The mod's creative tab with the four rammers, the paving and the paving pack, and the iron rammer's tooltip](rammer-tab.png)](rammer-tab.png)
+
 ## The roads of 0.4
 
 Minecraft 1.21.1, vanilla seed `-8631096647508339464`, Complementary Reimagined. Nothing was built or placed by hand.

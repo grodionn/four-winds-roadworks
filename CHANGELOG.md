@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **Rammers after spectator mode** (NeoForge 1.21.1). A player who switched from spectator to creative mode was left flying at ground level, and a rammer laid nothing while they walked on. Flying with your feet on the ground now lays road; flying above it still lays none.
+- **Existing worlds** keep exactly the same roads.
+
 ## 0.5.0
 
 - **Lay a road yourself with a rammer** (NeoForge 1.21.1). Four rammers lay the roads the mod builds as you walk, run or jump: the wooden one a track of trodden earth 3 blocks wide, the stone one a gravel lane 4 blocks wide, the iron one a cobbled road 5 blocks wide and the diamond one a stone-brick highway 5 blocks wide, with a kerb or verge and worn, mossy and mended patches, all from vanilla blocks. Use a rammer once to start and again to stop. A higher grade takes over a lower one it crosses.
