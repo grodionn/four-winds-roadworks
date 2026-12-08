@@ -481,6 +481,8 @@ final class RammerCheck {
     private static Map<String,Integer> rolls(ServerLevel level, BlockState state, ItemStack tool, Float blast, Vec3 origin) {
         var out = new TreeMap<String,Integer>();
         for (int i = 0; i < 100; i++) {
+            // Roll i of the road and roll i of its ground draw the same numbers, so they are compared roll for roll.
+            level.getRandom().setSeed(i);
             var params = new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, origin)
                     .withParameter(LootContextParams.TOOL, tool);

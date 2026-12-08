@@ -102,12 +102,21 @@ final class ToolApi {
     static NonNullList<ItemStack> offhand(Player player) { return player.getInventory().offhand; }
     static boolean infinite(Player player) { return player.getAbilities().instabuild; }
     static String name(Player player) { return player.getGameProfile().getName(); }
+    static void overlay(ServerPlayer player, Component text) { player.displayClientMessage(text, true); }
+    static void drop(ServerPlayer player, ItemStack stack) { player.drop(stack, false); }
 
     static void wear(ItemStack stack, int amount, ServerLevel level, ServerPlayer player, Runnable broken) {
         stack.hurtAndBreak(amount, player, p -> broken.run());
     }
 
-    static double tickMillis(MinecraftServer server) { return server.getAverageTickTime(); }
+    /** The mean of the last 100 ticks, in milliseconds, as on the other versions. */
+    static double tickMillis(MinecraftServer server) {
+        long sum = 0;
+        for (long t : server.tickTimes) sum += t;
+        return sum / (double)Math.min(100, Math.max(server.getTickCount(), 1)) / 1e6;
+    }
+
+    static net.minecraft.world.level.Level level(net.minecraft.world.entity.Entity entity) { return entity.level(); }
 
     static boolean operator(CommandSourceStack source) { return source.hasPermission(2); }
 

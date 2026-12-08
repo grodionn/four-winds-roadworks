@@ -122,6 +122,8 @@ final class ToolApi {
     static NonNullList<ItemStack> offhand(Player player) { return player.getInventory().offhand; }
     static boolean infinite(Player player) { return player.getAbilities().instabuild; }
     static String name(Player player) { return player.getGameProfile().getName(); }
+    static void overlay(ServerPlayer player, Component text) { player.displayClientMessage(text, true); }
+    static void drop(ServerPlayer player, ItemStack stack) { player.drop(stack, false); }
     static Level level(Entity entity) { return entity.level; }
 
     /** Wears the tool as any tool wears: Unbreaking counts, creative mode does not wear, a broken one is counted in the statistics. */
