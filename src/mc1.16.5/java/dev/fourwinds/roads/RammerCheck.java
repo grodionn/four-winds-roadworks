@@ -488,7 +488,8 @@ final class RammerCheck {
     private static Map<String,Integer> rolls(ServerLevel level, BlockState state, ItemStack tool, Float blast, Vec3 origin) {
         Map<String,Integer> out = new TreeMap<>();
         for (int i = 0; i < 400; i++) {
-            LootContext.Builder params = new LootContext.Builder(level)
+            // The same random for both sides of a comparison: gravel's flint comes on the same rolls.
+            LootContext.Builder params = new LootContext.Builder(level).withRandom(new java.util.Random(i))
                     .withParameter(LootContextParams.ORIGIN, origin)
                     .withParameter(LootContextParams.TOOL, tool);
             if (blast != null) params.withParameter(LootContextParams.EXPLOSION_RADIUS, blast);
