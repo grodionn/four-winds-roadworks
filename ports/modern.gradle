@@ -11,6 +11,8 @@ if (minecraftVersion in ['1.19.2', '1.18.2']) sourceSets.main.java.srcDir(new Fi
 sourceSets.main.java.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/java"))
 sourceSets.main.resources.srcDir(new File(commonRoot, 'src/main/resources'))
 sourceSets.main.resources.srcDir(new File(commonRoot, "src/mc${minecraftVersion}/resources"))
+// Recipes and their unlocking advancements in the format of 1.20.1 and older.
+if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) sourceSets.main.resources.srcDir(new File(commonRoot, 'src/mc1.20-minus/resources'))
 sourceSets.test.java.srcDir(new File(commonRoot, 'src/test/java'))
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('processResources') { inputs.property('modVersion', project.version) }
@@ -21,6 +23,7 @@ if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) {
         eachFile { entry ->
             entry.path = entry.path.replace('/tags/block/', '/tags/blocks/').replace('/tags/fluid/', '/tags/fluids/')
                     .replace('/advancement/', '/advancements/')
+                    .replace('/recipe/', '/recipes/').replace('/tags/item/', '/tags/items/')
             if (minecraftVersion == '1.18.2') entry.path = entry.path.replace('/tags/worldgen/structure/', '/tags/worldgen/configured_structure_feature/')
         }
         filesMatching('pack.mcmeta') {
