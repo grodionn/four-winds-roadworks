@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- **Lay a road yourself with a rammer** (NeoForge 1.21.1). Four rammers lay the roads the mod builds as you walk, run or jump: the wooden one a track of trodden earth 3 blocks wide, the stone one a gravel lane 4 blocks wide, the iron one a cobbled road 5 blocks wide and the diamond one a stone-brick highway 5 blocks wide, with a kerb or verge and worn, mossy and mended patches, all from vanilla blocks. Use a rammer once to start and again to stop. A higher grade takes over a lower one it crosses.
+- **Paving.** Each block of road uses one piece of paving: roadbed (dirt, sand and gravel) for the wooden and stone rammers, setts (cobblestone and roadbed) for the iron one and paving bricks (stone bricks and setts) for the diamond one. Paving is only material and can't be placed. A paving pack, sewn from six leather and two string, holds nine stacks of paving and nothing else; fill and empty it with right-click, as with a bundle, and the rammer takes from it when you have no loose paving. The rammers and paving have a creative tab of their own.
+- **The road follows the ground.** A rammer only turns the top blocks into road where they lie and never digs out or adds a block. Only earth, sand, gravel, clay and mud become road, and natural rock as well for the iron and diamond rammers. Other mods' soils count through the common tags, and modpacks can change the list with the `fourwindsroadworks:rammer/soft`, `rammer/rock` and `rammer/never` block tags. Breaking a road block gives back the ground it was made from, so nothing is gained by laying and breaking road.
+- **Safe on servers.** A rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record each block. Operators can stop every rammer with `/fourwinds rammers off`, and `logs/fourwinds-rammers.log` records who laid which stretch. A rammer wears by one for each block of road, mends on an anvil with what it was made of and takes Unbreaking and Mending.
+- **TerraFirmaCraft.** With TFC the rammers are made from lumber, cobblestone, wrought iron or steel, and roadbed, setts and paving bricks take TFC dirt, sand, gravel, cobblestone and bricks.
+- **Settings.** `roadTools`, `roadToolPaving`, `roadToolBudget`, `roadToolSlowdown` and `roadToolLog` switch the rammers off, change how much paving they use, limit how much of each server tick they take and turn off their log. With `roadToolEarthworks=true` a rammer keeps an even grade instead, digging through rises and banking up hollows with earth from your inventory.
+- **Rammers without the generated roads.** The new `roads` setting, on every build from 1.18.2, stops roads from being built in new chunks. On NeoForge 1.21.1 a single-player world can also turn off the `generateFourWindsRoads` game rule when it is created.
+- **Translations.** The mod's text is now also in German, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Turkish, Ukrainian, Japanese, Korean and Chinese (simplified and traditional), on 1.16.5 and later.
+- **Existing worlds** keep exactly the same roads. The rammers add nothing to world generation.
+
 ## 0.4.1
 
 - **Roads with C2ME.** With C2ME installed no road was built at all, because the mod could not read the lie of the land from a world generator that C2ME had compiled. It now asks that generator directly, and the roads come out the same as without C2ME.

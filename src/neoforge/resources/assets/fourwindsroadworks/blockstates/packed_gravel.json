@@ -1,0 +1,106 @@
+{
+  "variants": {
+    "edge=false,look=0": [
+      {
+        "model": "fourwindsroadworks:block/road/gravel"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 270
+      }
+    ],
+    "edge=false,look=1": [
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 270
+      }
+    ],
+    "edge=false,look=2": [
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 270
+      }
+    ],
+    "edge=true,look=0": [
+      {
+        "model": "fourwindsroadworks:block/road/gravel"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/gravel",
+        "y": 270
+      }
+    ],
+    "edge=true,look=1": [
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/coarse_dirt",
+        "y": 270
+      }
+    ],
+    "edge=true,look=2": [
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path"
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 90
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 180
+      },
+      {
+        "model": "fourwindsroadworks:block/road/dirt_path",
+        "y": 270
+      }
+    ]
+  }
+}

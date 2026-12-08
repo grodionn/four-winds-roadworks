@@ -22,6 +22,7 @@ public final class FourWinds {
 
     public FourWinds(IEventBus bus) {
         ChunkField.register(bus);
+        RoadTools.register(bus);
         DeferredRegister<Feature<?>> features = DeferredRegister.create(Registries.FEATURE, ID);
         features.register("roads", RoadsFeature::new);
         features.register(bus);

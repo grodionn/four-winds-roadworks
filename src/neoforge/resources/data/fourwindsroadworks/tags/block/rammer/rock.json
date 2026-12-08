@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:base_stone_overworld",
+    "#minecraft:terracotta",
+    "minecraft:terracotta",
+    "minecraft:calcite",
+    "minecraft:dripstone_block",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    {
+      "id": "#c:stones",
+      "required": false
+    },
+    {
+      "id": "#c:stones/raw",
+      "required": false
+    },
+    {
+      "id": "#c:stones/hardened",
+      "required": false
+    }
+  ]
+}

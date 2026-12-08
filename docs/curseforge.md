@@ -11,6 +11,7 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 - Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Compatibility**.
 - Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric. Install it on the client and the server.
 - Roads appear in newly generated chunks, so you can add it to an existing world.
+- On NeoForge 1.21.1, rammers let you lay the same roads yourself. See **Rammers**.
 - Every part can be switched off in a settings file.
 
 ### Screenshots
@@ -70,11 +71,26 @@ Snowy roads are packed snow marked by poles. Desert roads are sand tracks with s
 
 ### Speed, advancements and settings
 
-Walking or riding on a road is 15% faster, and three advancements count the distance you travel on roads. Road styles, inns, wells, signs, the roads to the places of other mods, the speed bonus and the other extras can each be turned off in `config/fourwindsroadworks.properties`.
+Walking or riding on a road is 15% faster, and three advancements count the distance you travel on roads. Road styles, inns, wells, signs, the roads to the places of other mods, the speed bonus and the other extras can each be turned off in `config/fourwindsroadworks.properties`, and `roads=false` turns off the generated roads altogether.
 
 ### How the roads are laid
 
 Roads go round lakes and steep slopes, cross a ridge at its lowest point and cross a river where it is narrow. A crossroads that only one road reached gets a road on to the nearest village or road. There are no tunnels: a road climbs the hill or runs through an open cutting, and crosses a hollow on an earth bank. A tree in the way is cut down whole, and lava next to the road turns into obsidian and cobblestone. A seed gives the same roads whatever order the chunks are explored in.
+
+### Rammers: lay a road yourself (NeoForge 1.21.1)
+
+The mod also adds a tool for building roads by hand. Use a rammer once to start and again to stop: while it glints, the road is laid under you and a little ahead as you walk, run or jump. The roads look like the ones the mod generates, built from vanilla blocks, with a kerb or verge and worn, mossy and mended patches.
+
+- **Wooden rammer**: a track of trodden earth, 3 blocks wide.
+- **Stone rammer**: a gravel lane, 4 blocks wide.
+- **Iron rammer**: a cobbled road, 5 blocks wide.
+- **Diamond rammer**: a stone-brick highway, 5 blocks wide.
+
+Each block of road uses one piece of paving from your inventory: **roadbed** (dirt, sand and gravel) for the wooden and stone rammers, **setts** (cobblestone and roadbed) for the iron one and **paving bricks** (stone bricks and setts) for the diamond one. A **paving pack**, sewn from leather and string, holds nine stacks of paving, and the rammer takes from it when you have no loose paving. The rammers and paving have their own creative tab.
+
+The road follows the ground as it lies: a rammer turns the top blocks of earth, sand, gravel, clay and mud into road and never digs or builds up. The iron and diamond rammers also pave over natural rock. Breaking a road block gives back the ground it was made from. Rammers wear out, mend on an anvil and take Unbreaking and Mending. With TerraFirmaCraft they are made from TFC lumber, cobblestone, wrought iron and steel, and the paving from TFC soil, stone and bricks.
+
+On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. For a server that only wants the rammers, the generated roads can be switched off.
 
 ### Compatibility
 
@@ -119,6 +135,8 @@ A signpost names a tavern, a temple or an outpost for what it is. A village unde
 **Is it heavy?** Roads are planned on background threads from the ground the world generator would make, so no chunk waits for its neighbours. In the 0.2.0 benchmark, walking 1,280 blocks into a new Terralith and Tectonic world took 137 seconds with the mod and 126 seconds without it.
 
 **My structure mod is not listed. Will roads reach it?** Villages in the `#minecraft:village` tag get a lane anyway. For other structures a modpack can add them to the tags above, or open an issue and ask for the mod to be added.
+
+**Can I use only the rammers, without the generated roads?** Yes. Set `roads=false` in `config/fourwindsroadworks.properties`, or turn off the `generateFourWindsRoads` game rule when you create a single-player world. The rammers are on NeoForge 1.21.1 only for now.
 
 **Can I use it in my modpack?** Yes. The code is under the MIT licence.
 

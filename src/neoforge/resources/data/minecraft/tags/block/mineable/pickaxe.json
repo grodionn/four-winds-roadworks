@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "fourwindsroadworks:sett_road",
+    "fourwindsroadworks:sett_road_slab",
+    "fourwindsroadworks:brick_road",
+    "fourwindsroadworks:brick_road_slab"
+  ]
+}
