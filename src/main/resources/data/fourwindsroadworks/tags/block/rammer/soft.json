@@ -14,6 +14,14 @@
       "required": false
     },
     {
+      "id": "#forge:sand",
+      "required": false
+    },
+    {
+      "id": "#forge:gravel",
+      "required": false
+    },
+    {
       "id": "#tfc:dirt",
       "required": false
     },
