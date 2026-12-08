@@ -1,0 +1,36 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:dirt_path",
+    "minecraft:farmland",
+    "minecraft:cobblestone",
+    "minecraft:mossy_cobblestone",
+    "minecraft:cobbled_deepslate",
+    "minecraft:infested_stone",
+    "minecraft:infested_deepslate",
+    {
+      "id": "minecraft:reinforced_deepslate",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones/normal",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones/mossy",
+      "required": false
+    },
+    {
+      "id": "#tfc:paths",
+      "required": false
+    },
+    {
+      "id": "#tfc:farmlands",
+      "required": false
+    }
+  ]
+}

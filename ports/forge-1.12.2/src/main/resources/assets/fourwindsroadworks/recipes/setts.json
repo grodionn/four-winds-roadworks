@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CC",
+    "RR"
+  ],
+  "key": {
+    "C": {
+      "type": "forge:ore_dict",
+      "ore": "cobblestone"
+    },
+    "R": {
+      "item": "fourwindsroadworks:roadbed"
+    }
+  },
+  "result": {
+    "item": "fourwindsroadworks:setts",
+    "count": 4
+  }
+}

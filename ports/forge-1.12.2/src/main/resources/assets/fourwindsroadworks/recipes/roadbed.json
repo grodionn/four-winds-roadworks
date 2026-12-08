@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      {
+        "item": "minecraft:dirt",
+        "data": 32767
+      },
+      {
+        "item": "minecraft:grass"
+      },
+      {
+        "item": "minecraft:mycelium"
+      },
+      {
+        "type": "forge:ore_dict",
+        "ore": "dirt"
+      }
+    ],
+    {
+      "type": "forge:ore_dict",
+      "ore": "sand"
+    },
+    {
+      "type": "forge:ore_dict",
+      "ore": "gravel"
+    }
+  ],
+  "result": {
+    "item": "fourwindsroadworks:roadbed",
+    "count": 4
+  }
+}

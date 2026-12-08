@@ -1,0 +1,57 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+// The rammers' road blocks and items on Minecraft 1.12.2, made from the newer versions' assets: blockstates name
+// their models without "block/", and the vanilla textures have their 1.12.2 names. Rooted dirt is not in 1.12.2:
+// plain dirt stands in. Applied by the Forge and the Legacy Fabric build.
+def rammerAssets = file('../../src/main/resources/assets/fourwindsroadworks')
+def rammerDest = file("$buildDir/generated/rammers/assets/fourwindsroadworks")
+def textures112 = [
+        'minecraft:block/andesite': 'minecraft:blocks/stone_andesite',
+        'minecraft:block/polished_andesite': 'minecraft:blocks/stone_andesite_smooth',
+        'minecraft:block/coarse_dirt': 'minecraft:blocks/coarse_dirt',
+        'minecraft:block/cobblestone': 'minecraft:blocks/cobblestone',
+        'minecraft:block/dirt': 'minecraft:blocks/dirt',
+        'minecraft:block/rooted_dirt': 'minecraft:blocks/dirt',
+        'minecraft:block/dirt_path_side': 'minecraft:blocks/grass_path_side',
+        'minecraft:block/dirt_path_top': 'minecraft:blocks/grass_path_top',
+        'minecraft:block/gravel': 'minecraft:blocks/gravel',
+        'minecraft:block/mossy_cobblestone': 'minecraft:blocks/cobblestone_mossy',
+        'minecraft:block/mossy_stone_bricks': 'minecraft:blocks/stonebrick_mossy',
+        'minecraft:block/stone_bricks': 'minecraft:blocks/stonebrick',
+]
+
+task classicRammerAssets {
+    inputs.dir new File(rammerAssets, 'blockstates')
+    inputs.dir new File(rammerAssets, 'models')
+    outputs.dir rammerDest
+    doLast {
+        project.delete(rammerDest)
+        def json = new JsonSlurper()
+        def write = { String name, Object content ->
+            def out = new File(rammerDest, name)
+            out.parentFile.mkdirs()
+            out.setText(JsonOutput.prettyPrint(JsonOutput.toJson(content)), 'UTF-8')
+        }
+        fileTree(new File(rammerAssets, 'blockstates')).matching { exclude '*waypost*' }.each { file ->
+            def states = json.parse(file)
+            states.variants.each { key, value ->
+                (value instanceof List ? value : [value]).each { it.model = it.model.replace('fourwindsroadworks:block/', 'fourwindsroadworks:') }
+            }
+            write("blockstates/${file.name}", states)
+        }
+        fileTree(new File(rammerAssets, 'models/block')).matching { include 'road/**', 'road_*.json' }.each { file ->
+            def model = json.parse(file)
+            model.textures?.each { key, value ->
+                if (value.startsWith('minecraft:')) {
+                    if (!textures112.containsKey(value)) throw new GradleException("No 1.12.2 name for the texture $value in $file")
+                    model.textures[key] = textures112[value]
+                }
+            }
+            write('models/block/' + new File(rammerAssets, 'models/block').toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/' as char), model)
+        }
+        fileTree(new File(rammerAssets, 'models/item')).each { file -> write("models/item/${file.name}", json.parse(file)) }
+    }
+}
+processResources.dependsOn classicRammerAssets
+sourceSets.main.resources.srcDir "$buildDir/generated/rammers"

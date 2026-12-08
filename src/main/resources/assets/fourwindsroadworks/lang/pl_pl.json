@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Ubijaki są wyłączone w pliku ustawień (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Generuj drogi Four Winds",
   "gamerule.generateFourWindsRoads.description":"Drogi, drogowskazy i przydrożne postoje w nowych chunkach. Wyłączone: mod dodaje tylko ubijaki.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Generuj drogi Four Winds",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Drogi, drogowskazy i przydrożne postoje w nowych chunkach. Wyłączone: mod dodaje tylko ubijaki.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Plecak brukarza",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

@@ -1,0 +1,30 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:grass_path",
+    "minecraft:farmland",
+    "minecraft:cobblestone",
+    "minecraft:mossy_cobblestone",
+    "minecraft:infested_stone",
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones/normal",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones/mossy",
+      "required": false
+    },
+    {
+      "id": "#tfc:paths",
+      "required": false
+    },
+    {
+      "id": "#tfc:farmlands",
+      "required": false
+    }
+  ]
+}

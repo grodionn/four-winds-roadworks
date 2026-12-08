@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"設定ファイルでランマーが無効になっています（roadTools=false）",
   "gamerule.generateFourWindsRoads":"Four Winds の道を生成する",
   "gamerule.generateFourWindsRoads.description":"新しいチャンクに道、道標、道端の休憩所を生成する。オフの場合、Modはランマーだけを追加する。",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Four Winds の道を生成する",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"新しいチャンクに道、道標、道端の休憩所を生成する。オフの場合、Modはランマーだけを追加する。",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"舗装材リュック",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

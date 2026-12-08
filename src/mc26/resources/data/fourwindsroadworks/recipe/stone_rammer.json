@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " X ",
+    "XSX",
+    " S "
+  ],
+  "key": {
+    "X": "#minecraft:stone_tool_materials",
+    "S": "#fourwindsroadworks:ingredients/wooden_rods"
+  },
+  "result": {
+    "id": "fourwindsroadworks:stone_rammer",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "tfc"
+      }
+    }
+  ],
+  "forge:condition": {
+    "type": "forge:not",
+    "value": {
+      "type": "forge:mod_loaded",
+      "modid": "tfc"
+    }
+  },
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "fabric:all_mods_loaded",
+        "values": [
+          "tfc"
+        ]
+      }
+    }
+  ]
+}

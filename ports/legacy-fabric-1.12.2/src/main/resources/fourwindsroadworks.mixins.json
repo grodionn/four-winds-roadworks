@@ -6,7 +6,9 @@
   "refmap": "fourwindsroadworks.refmap.json",
   "mixins": [
     "FabricClassicPopulationMixin",
-    "FabricClassicWorldMixin"
+    "FabricClassicWorldMixin",
+    "RoadGameRuleMixin",
+    "RoadSettingsMixin"
   ],
   "client": [
     "FabricClassicAssetsMixin",

@@ -1,6 +1,7 @@
 package dev.fourwinds.roads.mixin;
 
 import dev.fourwinds.roads.FabricClassicWorld;
+import dev.fourwinds.roads.FabricRoadSwitch;
 import net.minecraft.server.world.ChunkGenerator;
 import net.minecraft.world.World;
 import org.apache.logging.log4j.LogManager;
@@ -13,6 +14,8 @@ abstract class FabricClassicWorldMixin implements FabricClassicWorld.Owner {
     @Unique private boolean fourwinds$checked;
     @Unique private boolean fourwinds$failed;
     @Override public void fourwinds$populate(ChunkGenerator generator,int cx,int cz) {
+        // The settings file's roads and the game rule generateFourWindsRoads.
+        if (!FabricRoadSwitch.generate((World)(Object)this)) return;
         if (!fourwinds$checked) {
             fourwinds$roads=FabricClassicWorld.create((World)(Object)this,generator);
             fourwinds$checked=true;

@@ -1,0 +1,45 @@
+{
+  "type": "fourwindsroadworks:pick",
+  "plain": {
+    "type": "minecraft:crafting_shaped",
+    "pattern": [
+      " X ",
+      "XSX",
+      " S "
+    ],
+    "key": {
+      "X": {
+        "type": "forge:ore_dict",
+        "ore": "ingotIron"
+      },
+      "S": {
+        "type": "forge:ore_dict",
+        "ore": "stickWood"
+      }
+    },
+    "result": {
+      "item": "fourwindsroadworks:iron_rammer"
+    }
+  },
+  "tfc": {
+    "type": "minecraft:crafting_shaped",
+    "pattern": [
+      " X ",
+      "XSX",
+      " S "
+    ],
+    "key": {
+      "X": {
+        "type": "forge:ore_dict",
+        "ore": "ingotWroughtIron"
+      },
+      "S": {
+        "type": "forge:ore_dict",
+        "ore": "stickWood"
+      }
+    },
+    "result": {
+      "item": "fourwindsroadworks:iron_rammer"
+    }
+  }
+}

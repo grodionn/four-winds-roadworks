@@ -34,6 +34,7 @@ public final class FourWinds {
                     Holder.direct(configured), List.of()));
         });
         features.register(context.getModEventBus());
+        ToolLoader.register(context.getModEventBus());
         // Every biome carries the roads, so a modded biome with an unexpected category does not cut them off.
         // The feature itself only builds in the Overworld.
         MinecraftForge.EVENT_BUS.addListener((BiomeLoadingEvent event) ->

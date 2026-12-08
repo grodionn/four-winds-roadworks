@@ -23,6 +23,7 @@ public final class FourWinds {
 
     public FourWinds(IEventBus bus) {
         ChunkField.register(bus);
+        ToolLoader.register(bus);
         DeferredRegister<MapCodec<? extends Feature>> features = DeferredRegister.create(Registries.FEATURE_TYPE, ID);
         features.register("roads", () -> RoadsFeature.CODEC);
         features.register(bus);

@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:sand",
+    "minecraft:red_sand",
+    {
+      "id": "#c:sands",
+      "required": false
+    },
+    {
+      "id": "#forge:sand",
+      "required": false
+    }
+  ]
+}

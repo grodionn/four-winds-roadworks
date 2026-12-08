@@ -15,6 +15,7 @@ public final class FourWinds implements ModInitializer {
 
     @Override public void onInitialize() {
         RoadData.ALL.forEach(ChunkField::register);
+        ToolLoader.register();
         Registry.register(RoadApi.FEATURES, id("roads"), new RoadsFeature());
         BiomeModifications.addFeature(BiomeSelectors.foundInOverworld()
                 .and(ctx -> !ctx.getBiomeKey().location().getNamespace().equals("tfc")),

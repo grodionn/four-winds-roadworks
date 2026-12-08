@@ -54,8 +54,8 @@ final class RoadConfig {
     static final Flag ROADS=flag("roads",true,
             "Roads in the world: false builds no road, signpost or roadside stop in the chunks generated from then on, "
           + "for a server that wants only the rammers. Roads already built stay. A single player world has the same "
-          + "switch as the game rule generateFourWindsRoads, on the Game Rules screen when the world is created "
-          + "(NeoForge 1.21.1).");
+          + "switch as the game rule generateFourWindsRoads (fourwindsroadworks:generate_four_winds_roads on "
+          + "Minecraft 26.x), on the Game Rules screen when the world is created.");
 
     /** Master switch for every look added in 0.4. Off: roads, bridges and stops are built exactly as in 0.3.1. */
     static final Flag STYLES=flag("styles",true,
@@ -297,6 +297,12 @@ final class RoadConfig {
         String forced=System.getProperty("fourwinds.configFile");
         if (forced!=null && !forced.isBlank()) return Path.of(forced);
         return configFolder().resolve(FILE);
+    }
+
+    /** The game folder the loader was started with: the parent of its config folder. For the rammers' log. */
+    static Path gameFolder() {
+        Path parent=configFolder().toAbsolutePath().getParent();
+        return parent==null?Path.of("").toAbsolutePath():parent;
     }
 
     // The loader's config folder. Each loader keeps it under the game directory it was started with, which on a

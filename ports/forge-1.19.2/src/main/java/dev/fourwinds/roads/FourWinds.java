@@ -20,6 +20,7 @@ public final class FourWinds {
         var features = DeferredRegister.create(ForgeRegistries.FEATURES, ID);
         features.register("roads", RoadsFeature::new);
         features.register(context.getModEventBus());
+        ToolLoader.register(context.getModEventBus());
         MinecraftForge.EVENT_BUS.addListener((ChunkDataEvent.Load event) ->
                 ChunkField.load(event.getChunk(), event.getData()));
         MinecraftForge.EVENT_BUS.addListener((ChunkDataEvent.Save event) ->

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BB",
+    "SS"
+  ],
+  "key": {
+    "B": {
+      "tag": "minecraft:stone_bricks"
+    },
+    "S": {
+      "item": "fourwindsroadworks:setts"
+    }
+  },
+  "result": {
+    "item": "fourwindsroadworks:paving_bricks",
+    "count": 4
+  }
+}

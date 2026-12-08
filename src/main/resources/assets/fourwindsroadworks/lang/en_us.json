@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Rammers are switched off in the settings file (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Generate Four Winds roads",
   "gamerule.generateFourWindsRoads.description":"Roads, signposts and roadside stops in new chunks. Off: the mod adds only the rammers.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Generate Four Winds roads",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Roads, signposts and roadside stops in new chunks. Off: the mod adds only the rammers.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Paving Pack",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

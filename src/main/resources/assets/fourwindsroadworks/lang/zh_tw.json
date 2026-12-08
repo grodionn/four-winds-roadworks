@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"夯錘已在設定檔中停用（roadTools=false）",
   "gamerule.generateFourWindsRoads":"生成 Four Winds 道路",
   "gamerule.generateFourWindsRoads.description":"在新區塊中生成道路、路標和路邊驛站。關閉時，本模組只新增夯錘。",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"生成 Four Winds 道路",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"在新區塊中生成道路、路標和路邊驛站。關閉時，本模組只新增夯錘。",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"鋪路材料背包",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",
