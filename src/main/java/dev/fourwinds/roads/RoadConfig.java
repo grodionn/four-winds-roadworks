@@ -299,6 +299,12 @@ final class RoadConfig {
         return configFolder().resolve(FILE);
     }
 
+    /** The game folder the loader was started with: the parent of its config folder. For the rammers' log. */
+    static Path gameFolder() {
+        Path parent=configFolder().toAbsolutePath().getParent();
+        return parent==null?Path.of("").toAbsolutePath():parent;
+    }
+
     // The loader's config folder. Each loader keeps it under the game directory it was started with, which on a
     // client launched by a launcher need not be the working directory.
     private static Path configFolder() {

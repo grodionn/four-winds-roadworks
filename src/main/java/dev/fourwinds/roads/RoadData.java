@@ -10,7 +10,9 @@ final class RoadData {
     static final ChunkField<CompoundTag> SURFACE=tag("surveyed_surface");
     /** The floor of every road tile laid in the chunk, for the speed bonus; see {@link RoadPace}. */
     static final ChunkField<CompoundTag> TREAD=tag("road_tread");
-    static final List<ChunkField<?>> ALL=List.of(PENDING,SURFACE,TREAD);
+    /** The ground under every block of road a rammer laid; see {@link RoadBases}. */
+    static final ChunkField<RoadBases> GROUND=new ChunkField<>("road_ground",RoadBases::new,RoadBases.CODEC);
+    static final List<ChunkField<?>> ALL=List.of(PENDING,SURFACE,TREAD,GROUND);
 
     private static ChunkField<CompoundTag> tag(String name) {
         return new ChunkField<>(name,CompoundTag::new,CompoundTag.CODEC);
