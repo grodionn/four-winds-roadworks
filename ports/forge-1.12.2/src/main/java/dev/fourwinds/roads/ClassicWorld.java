@@ -168,6 +168,11 @@ final class ClassicWorld implements LegacyRoads.Land {
         if(mat==LegacyRoads.Material.BEAM && state.getPropertyKeys().contains(BlockLog.LOG_AXIS))
             state=state.withProperty(BlockLog.LOG_AXIS,dx==0?BlockLog.EnumAxis.X:BlockLog.EnumAxis.Z);
         world.setBlockState(pos.setPos(x,y,z),state,18);
+        // The road's own floor: a rammer leaves it as it is.
+        switch(mat) {
+            case STONE:case DRESSED:case WORN:case COBBLE:case GRAVEL:case PATH:case EARTH:ClassicChunks.floor(world,x,y,z);break;
+            default:break;
+        }
     }
     @Override public void lighthouse(PierLayout p, int tileX, int tileZ) {
         Rotation rotation = p.eastWest()
