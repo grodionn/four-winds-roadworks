@@ -24,9 +24,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
@@ -90,6 +92,7 @@ final class ToolApi {
     static NonNullList<ItemStack> offhand(Player player) { return player.getInventory().offhand; }
     static boolean infinite(Player player) { return player.hasInfiniteMaterials(); }
     static String name(Player player) { return player.getGameProfile().getName(); }
+    static Level level(Entity entity) { return entity.level(); }
 
     static void wear(ItemStack stack, int amount, ServerLevel level, ServerPlayer player, Runnable broken) {
         stack.hurtAndBreak(amount, level, player, item -> broken.run());

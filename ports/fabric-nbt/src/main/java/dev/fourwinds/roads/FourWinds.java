@@ -14,6 +14,7 @@ public final class FourWinds implements ModInitializer {
     public static ResourceLocation id(String path) { return RoadGame.id(ID, path); }
 
     @Override public void onInitialize() {
+        ToolLoader.register();
         Registry.register(Registry.FEATURE, id("roads"), new RoadsFeature());
         BiomeModifications.addFeature(BiomeSelectors.foundInOverworld()
                 .and(ctx -> !ctx.getBiomeKey().location().getNamespace().equals("tfc")),

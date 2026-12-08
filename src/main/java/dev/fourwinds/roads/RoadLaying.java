@@ -316,7 +316,7 @@ final class RoadLaying {
         // creative, and walks there as on foot; that lays road.
         private static boolean inFlight(ServerPlayer player, Entity mover) {
             return player.getAbilities().flying && !RoadPaceApi.onGround(mover)
-                    && mover.level().noCollision(mover, mover.getBoundingBox().move(0, -1.0 / 16, 0));
+                    && ToolApi.level(mover).noCollision(mover, mover.getBoundingBox().move(0, -1.0 / 16, 0));
         }
 
         // A new stretch: road under the walker and ahead of them, the way they face.
