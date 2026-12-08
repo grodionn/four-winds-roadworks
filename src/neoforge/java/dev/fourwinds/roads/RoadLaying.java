@@ -42,8 +42,8 @@ import net.neoforged.neoforge.event.level.BlockEvent;
  * player starts, the block under them and the one in front are laid at once, and as they walk the line is stamped on
  * from where it reached to the new point ahead. A disc as wide as the road is stamped every half block along it, and
  * every column it covers waits in the crew's queue; the outer columns are the road's {@link LaidRoadBlock#EDGE}.
- * Walking, running and jumping lay road; flying, gliding, swimming, a boat or a minecart lay none, and a jump of more
- * than 16 blocks starts a new stretch.
+ * Walking, running and jumping lay road, and so does flying with the feet on the ground; flying above it, gliding,
+ * swimming, a boat or a minecart lay none, and a jump of more than 16 blocks starts a new stretch.
  *
  * <p><b>The grade.</b> The height of the road is taken from the ground ahead, not from the walker, so a jump or a
  * leap down a slope does not dent it: the ground is read at five points round the point ahead, the highest and the
@@ -284,7 +284,7 @@ final class RoadLaying {
             Entity vehicle = player.getVehicle();
             Entity mover = vehicle == null ? player : vehicle;
             if (vehicle != null && !(vehicle instanceof LivingEntity)
-                    || player.isSpectator() || !player.mayBuild() || player.getAbilities().flying || player.isFallFlying()
+                    || player.isSpectator() || !player.mayBuild() || player.isFallFlying() || inFlight(player, mover)
                     || mover.isInWater() || mover.isInLava()) {
                 pause();
                 return;
@@ -305,6 +305,13 @@ final class RoadLaying {
             py = y;
             pz = z;
             reach();
+        }
+
+        // Flying above the ground. A player can be left flying at ground level, as after leaving spectator mode for
+        // creative, and walks there as on foot; that lays road.
+        private static boolean inFlight(ServerPlayer player, Entity mover) {
+            return player.getAbilities().flying && !mover.onGround()
+                    && mover.level().noCollision(mover, mover.getBoundingBox().move(0, -1.0 / 16, 0));
         }
 
         // A new stretch: road under the walker and ahead of them, the way they face.

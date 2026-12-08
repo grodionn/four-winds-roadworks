@@ -169,6 +169,19 @@ final class RammerCheck {
         LOG.info("Rammer check: track from a pack of 64 roadbed laid {} columns, {} left in the pack", RoadLaying.laid - laid, left);
         expect(RoadLaying.laid - laid > 0 && RoadLaying.laid - laid + left == 64, "a pack's paving is used one for each block of road");
 
+        // 4c. Flying: at ground level, as a player is left after spectator mode, the road is laid; a block up, none.
+        walker.getInventory().clearContent();
+        walker.getAbilities().flying = true;
+        laid = RoadLaying.laid;
+        walk(level, walker, RoadGrade.TRACK, x0, x1, z0 - 240, true);
+        long low = RoadLaying.laid - laid;
+        laid = RoadLaying.laid;
+        walk(level, walker, RoadGrade.TRACK, x0, x1, z0 - 300, true, 1);
+        long high = RoadLaying.laid - laid;
+        walker.getAbilities().flying = false;
+        LOG.info("Rammer check: flying at ground level laid {} columns, a block above the ground {}", low, high);
+        expect(low > 0 && high == 0, "flying lays road at ground level and none above it");
+
         // 5. Drops: a road block gives what its ground gives, by hand, with silk touch and in an explosion, also when
         // it is asked after the block is gone; with no ground kept it gives nothing.
         drops(level, new BlockPos(spawn.getX(), level.getMaxBuildHeight() - 3, spawn.getZ()));
@@ -384,6 +397,12 @@ final class RammerCheck {
     // Walks the stand-in east along the line z = z0 + 12 sin(x / 25), a quarter of a block a tick, as a player would,
     // keeping the paving topped up. Returns the nanoseconds spent following and laying, without loading chunks.
     private static long walk(ServerLevel level, FakePlayer walker, RoadGrade grade, int x0, int x1, int z0, boolean paving) {
+        return walk(level, walker, grade, x0, x1, z0, paving, 0);
+    }
+
+    // The same, with the walker's feet {@code above} blocks over the ground.
+    private static long walk(ServerLevel level, FakePlayer walker, RoadGrade grade, int x0, int x1, int z0, boolean paving,
+                             double above) {
         var stack = new ItemStack(RoadTools.rammer(grade));
         stack.set(DataComponents.UNBREAKABLE, new Unbreakable(false));
         var crew = new RoadLaying.Crew(walker, grade);
@@ -396,7 +415,7 @@ final class RammerCheck {
             int bx = (int)Math.floor(x), bz = (int)Math.floor(z);
             level.getChunk(bx >> 4, bz >> 4);
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
-            walker.setPos(x, y, z);
+            walker.setPos(x, y + above, z);
             if (paving) topUp(walker, grade);
             long t = System.nanoTime();
             crew.follow(walker);
