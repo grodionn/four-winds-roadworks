@@ -170,6 +170,7 @@ final class ToolApi {
 
     /** A line over the hotbar. */
     static void overlay(ServerPlayer player, Component text) { player.sendOverlayMessage(text); }
+    static net.minecraft.world.level.Level level(net.minecraft.world.entity.Entity entity) { return entity.level(); }
 
     /** Drops a stack at the player's feet, as when it does not fit the inventory. */
     static void drop(ServerPlayer player, ItemStack stack) { RoadVersion.drop(player, stack); }

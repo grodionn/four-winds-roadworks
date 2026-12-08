@@ -15,8 +15,8 @@ import static dev.fourwinds.roads.RoadLayout.*;
 /** Builds the roads of the chunk being decorated. The feature registered with the game calls {@link #place}. */
 final class RoadFeature {
     /**
-     * A loader's own switch for a world, asked with {@link RoadConfig#ROADS} before a chunk's roads are built: on
-     * NeoForge 1.21.1 the game rule {@code generateFourWindsRoads}. Every world builds roads when none is set.
+     * A loader's own switch for a world, asked with {@link RoadConfig#ROADS} before a chunk's roads are built: the
+     * game rule {@code generateFourWindsRoads}, set by {@link RoadTools#init}. Every world builds roads when none is set.
      */
     static volatile java.util.function.Predicate<net.minecraft.server.level.ServerLevel> allowed=level->true;
 

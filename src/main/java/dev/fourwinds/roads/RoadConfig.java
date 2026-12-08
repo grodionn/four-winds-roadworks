@@ -54,8 +54,8 @@ final class RoadConfig {
     static final Flag ROADS=flag("roads",true,
             "Roads in the world: false builds no road, signpost or roadside stop in the chunks generated from then on, "
           + "for a server that wants only the rammers. Roads already built stay. A single player world has the same "
-          + "switch as the game rule generateFourWindsRoads, on the Game Rules screen when the world is created "
-          + "(NeoForge 1.21.1).");
+          + "switch as the game rule generateFourWindsRoads (fourwindsroadworks:generate_four_winds_roads on "
+          + "Minecraft 26.x), on the Game Rules screen when the world is created.");
 
     /** Master switch for every look added in 0.4. Off: roads, bridges and stops are built exactly as in 0.3.1. */
     static final Flag STYLES=flag("styles",true,
