@@ -167,6 +167,10 @@ final class ClassicToolApi extends RammerPlatform<WorldServer, EntityPlayerMP, I
     @Override int place(WorldServer level, EntityPlayerMP player, int x, int y, int z, IBlockState state, boolean sameShape) {
         BlockPos pos = new BlockPos(x, y, z);
         int flags = sameShape ? 2 | 16 : 3;
+        // What is there is asked as a break first, as on Fabric: a claim mod may guard only placings into air (Open Parties
+        // and Claims does), and the road replaces the ground.
+        IBlockState was = level.getBlockState(pos);
+        if (was.getMaterial() != Material.AIR && !mayBreak(level, player, x, y, z, was)) return REFUSED;
         BlockSnapshot before = BlockSnapshot.getBlockSnapshot(level, pos, flags);
         if (!level.setBlockState(pos, state, flags)) return NOT_SET;
         if (ForgeEventFactory.onPlayerBlockPlace(player, before, EnumFacing.UP, EnumHand.MAIN_HAND).isCanceled()) {
