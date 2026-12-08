@@ -1,12 +1,10 @@
 <h1><img src="src/main/resources/four-winds.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
 
-**Developed with AI assistance. Screenshots are in-game captures, colour-graded; the title card was drawn by script.**
+**Developed with AI assistance. Screenshots are in-game captures.**
 
 [Installation](#playing) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/grodions-four-winds-roadworks) · [Gallery](docs/gallery/README.md) · [Report an issue](https://github.com/grodionn/four-winds-roadworks/issues/new/choose) · [Contributing](CONTRIBUTING.md) · [Russian edition](README.ru.md)
 
 Four Winds Roadworks lays roads across the Overworld that go from one place to another: between villages, crossroads and landmarks. Open country gets a signposted crossroads every few hundred blocks, and trunk roads link them up. If there is no village at spawn and the ground there is dry and level, you get a crossroads near spawn.
-
-[![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](art/four-winds-header.jpg)](docs/gallery/README.md)
 
 What gets built on 1.18.2 and newer:
 

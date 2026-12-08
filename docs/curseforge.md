@@ -1,6 +1,4 @@
-**Developed with AI assistance. Screenshots are in-game captures, colour-graded; the title card was drawn by script.**
-
-[![The Four Winds Roadworks title over a trader and two llamas crossing a stone bridge at sunset](https://media.forgecdn.net/attachments/2302/175/four-winds-header-jpg.jpg)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
+**Developed with AI assistance. Screenshots are in-game captures.**
 
 Four Winds Roadworks is a world generation mod that builds roads across the Minecraft Overworld. As you explore, villages are joined by lanes, trunk roads cross open country between signposted crossroads, and tracks lead out to temples, outposts, taverns and other structures, including those of other mods. A road always leads to a place, and the signposts on it tell you which place and how far it is.
 
