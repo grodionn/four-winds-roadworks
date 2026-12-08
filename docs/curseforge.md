@@ -1,13 +1,13 @@
-**Developed with AI assistance. Screenshots are in-game captures.**
+Four Winds Roadworks puts roads into the Minecraft Overworld. Leave a village by its gate and the lane takes you to the next village. Wider trunk roads cross open country from one crossroads to the next, and tracks turn off to temples, outposts, taverns and the structures of other mods. Every road goes somewhere, and the signpost where it starts names the place and tells you how far it is.
 
-Four Winds Roadworks is a world generation mod that builds roads across the Minecraft Overworld. As you explore, villages are joined by lanes, trunk roads cross open country between signposted crossroads, and tracks lead out to temples, outposts, taverns and other structures, including those of other mods. A road always leads to a place, and the signposts on it tell you which place and how far it is.
+If the world left your base off the map, craft a rammer and lay a road to it yourself as you walk.
 
 ### At a glance
 
 - Roads between villages, structures and crossroads, with signposts, bridges, inns, wells and milestones.
-- Rammers, hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. New in 0.6.0: on every version and loader except Legacy Fabric 1.12.2. See **Rammers**.
+- Rammers: hand tools that lay the same roads under your feet as you walk, from a dirt track to a stone-brick highway. New in 0.6.0: on every version and loader except Legacy Fabric 1.12.2. See **Rammers**.
 - Each road takes its look from the biome it crosses: snow, desert, savanna, forest, wetland and jungle roads.
-- Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Compatibility**.
+- Works with structure mods and biome mods: roads lead to their villages, taverns and temples, and their biomes get road styles. See **Mod compatibility**.
 - Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric. Install it on the client and the server.
 - Roads appear in newly generated chunks, so you can add it to an existing world.
 - Every part can be switched off in a settings file.
@@ -42,7 +42,7 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 
 *The road network of 3 km round spawn, drawn from a saved world. [More screenshots and maps](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)*
 
-### Roads (1.18.2 and newer)
+### Roads between villages and structures (1.18.2 and newer)
 
 - Trunk roads, 5 blocks wide, between crossroads and distant villages. Open country has a crossroads every few hundred blocks, and there is usually one near spawn.
 - Lanes, 4 blocks wide, between neighbouring villages. A lane that reaches a trunk road joins it.
@@ -56,26 +56,26 @@ Four Winds Roadworks is a world generation mod that builds roads across the Mine
 - Timber bridges over streams and stone arch bridges over rivers.
 - Covered bridges in snowy country and deep forest, timber trestles over deep gullies, and fords with stepping stones across shallow streams. A long bridge on a main road has a keeper's hut.
 
-### The road surface depends on the biome
+### Road styles by biome
 
 Snowy roads are packed snow marked by poles. Desert roads are sand tracks with sandstone ruts, savanna roads are two deep ruts with grass between them, and in deep forest the road is podzol and moss. Wetland roads are logs laid side by side. In the jungle a mossy trail turns into broken temple paving near a jungle temple. Some trunk roads are old imperial highways with stone paving, ditches and milestones that show the distance to the next crossroads. Busy roads stay paved, and little-used tracks are overgrown.
 
-### Along the road
+### Inns, wells and other roadside places
 
 - Fences, dry-stone walls and hedges from the local wood and stone, milestones, benches and mounting stones.
 - A gate, trees and lamps where a road enters a village.
 - An inn with a stable halfway along a long road, or a caravan camp in the desert.
 - Wells at some crossroads, notice boards where several roads meet, wayside shrines, a cairn at the top of a pass and a warning sign before a pillager outpost.
 
-### Speed, advancements and settings
+### Speed bonus, advancements and config
 
 Walking or riding on a road is 15% faster, and three advancements count the distance you travel on roads. Road styles, inns, wells, signs, the roads to the places of other mods, the speed bonus and the other extras can each be turned off in `config/fourwindsroadworks.properties`, and `roads=false` turns off the generated roads altogether.
 
-### How the roads are laid
+### How road generation works
 
 Roads go round lakes and steep slopes, cross a ridge at its lowest point and cross a river where it is narrow. A crossroads that only one road reached gets a road on to the nearest village or road. There are no tunnels: a road climbs the hill or runs through an open cutting, and crosses a hollow on an earth bank. A tree in the way is cut down whole, and lava next to the road turns into obsidian and cobblestone. A seed gives the same roads whatever order the chunks are explored in.
 
-### Rammers: lay a road yourself
+### Rammers: tools for laying a road yourself
 
 [![A player walks across a meadow with an iron rammer, and a cobbled road appears under their feet](https://github.com/grodionn/four-winds-roadworks/raw/main/docs/gallery/rammer-laying.gif)](https://github.com/grodionn/four-winds-roadworks/tree/main/docs/gallery)
 
@@ -110,9 +110,9 @@ Each block of road uses one piece of paving from your inventory: **roadbed** (di
 
 *A stone-brick highway from the diamond rammer.*
 
-On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it, and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
+On a server a rammer works only where the player could break and place blocks by hand, so claims, colonies and spawn protection stop it (claims checked with Open Parties and Claims and Flan), and block-logging mods record every block. Operators can switch all rammers off with `/fourwinds rammers off`, and a log file records who laid which stretch. Settings change how much paving a rammer uses and how much of each server tick it may take. For a server that only wants the rammers, the generated roads can be switched off.
 
-### Compatibility
+### Mod compatibility
 
 Roads are built only in the Overworld, in every biome, including biomes from other mods. The mods below were tested with a server that generated the land and recorded every planned road.
 
@@ -142,7 +142,9 @@ A signpost names a tavern, a temple or an outpost for what it is. A village unde
 
 **For modpacks**: add structures to the `fourwindsroadworks:destinations`, `landmarks` and `ruins` structure tags, choose what a signpost calls a landmark with the `fourwindsroadworks:sign/` tags, and give a modded biome a road style with the `fourwindsroadworks:road_style/` biome tags. Any village in the `#minecraft:village` tag is joined automatically. The [README](https://github.com/grodionn/four-winds-roadworks#playing) lists the tags.
 
-### Questions
+### FAQ
+
+**How is it different from other road mods?** The roads are planned from the seed as part of the terrain, so the same seed always gives the same roads. On 1.18.2 and newer they stay on the surface: a road goes over the hill or through an open cutting, and there are no tunnels. Signposts name the place ahead and the distance to it, and there are inns, wells and wayside shrines along the way. It runs on Minecraft 1.12.2 to 26.3 on NeoForge, Forge and Fabric, and builds from local soil and stone in a TerraFirmaCraft world.
 
 **Does it work in an existing world?** Yes. Roads are built in chunks generated after you install the mod, so you find them in land you have not explored yet. Where old and new land meet, a road can start or stop at the edge.
 
@@ -175,8 +177,10 @@ Put the file for your Minecraft version and loader on both the client and the se
 
 Fabric 1.16.5 and newer needs Fabric API. [Tested loader and dependency versions](https://github.com/grodionn/four-winds-roadworks/blob/main/ports/README.md)
 
-### Bugs and help
+### Bugs, help and Discord
 
-If a road looks wrong, open an issue with the seed, the coordinates and a screenshot. You can use the mod in modpacks. The code is under the MIT licence.
+If a road looks wrong, open an issue with the seed, the coordinates and a screenshot. For questions, or to show a road you found, come to the [Discord server](https://discord.gg/5bNDnt4768). You can use the mod in modpacks. The code is under the MIT licence.
+
+The mod is written with the help of AI tools. Every screenshot on this page was taken in the game.
 
 [Report a problem](https://github.com/grodionn/four-winds-roadworks/issues/new/choose) · [Contribute](https://github.com/grodionn/four-winds-roadworks/blob/main/CONTRIBUTING.md) · [MIT licence](https://github.com/grodionn/four-winds-roadworks/blob/main/LICENSE)
