@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Los pisones están desactivados en el archivo de configuración (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Generar caminos de Four Winds",
   "gamerule.generateFourWindsRoads.description":"Caminos, postes indicadores y paradas junto al camino en los chunks nuevos. Desactivado: el mod solo añade los pisones.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Generar caminos de Four Winds",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Caminos, postes indicadores y paradas junto al camino en los chunks nuevos. Desactivado: el mod solo añade los pisones.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Mochila de pavimentador",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

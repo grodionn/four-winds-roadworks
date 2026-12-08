@@ -693,7 +693,7 @@ final class RoadLaying {
             grow(pos);
             wear(1);
             if (ToolApi.infinite(player)) return;
-            for (var drop : drops) if (!player.getInventory().add(drop)) player.drop(drop, false);
+            for (var drop : drops) if (!player.getInventory().add(drop)) ToolApi.drop(player, drop);
         }
 
         private void breakPlants(BlockPos pos) {
@@ -776,7 +776,7 @@ final class RoadLaying {
             long now = level.getGameTime();
             if (now - told[which] < 100) return;
             told[which] = now;
-            player.displayClientMessage(RoadGame.translated(key), true);
+            ToolApi.overlay(player, RoadGame.translated(key));
         }
 
         // Widens the stretch's box for the log.

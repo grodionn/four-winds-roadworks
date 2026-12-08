@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Stampfer sind in der Einstellungsdatei deaktiviert (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Four-Winds-Straßen generieren",
   "gamerule.generateFourWindsRoads.description":"Straßen, Wegweiser und Rastplätze in neuen Chunks. Aus: Die Mod fügt nur die Stampfer hinzu.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Four-Winds-Straßen generieren",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Straßen, Wegweiser und Rastplätze in neuen Chunks. Aus: Die Mod fügt nur die Stampfer hinzu.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Pflasterrucksack",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

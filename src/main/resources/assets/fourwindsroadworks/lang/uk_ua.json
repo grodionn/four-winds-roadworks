@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Трамбівки вимкнено у файлі налаштувань (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Генерувати дороги Four Winds",
   "gamerule.generateFourWindsRoads.description":"Дороги, вказівники й придорожні зупинки в нових чанках. Вимкнено: мод додає лише трамбівки.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Генерувати дороги Four Winds",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Дороги, вказівники й придорожні зупинки в нових чанках. Вимкнено: мод додає лише трамбівки.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Рюкзак дорожника",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",

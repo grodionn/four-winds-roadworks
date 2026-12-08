@@ -25,6 +25,7 @@ public final class FourWinds {
     public static Identifier id(String path) { return Identifier.tryBuild(ID, path); }
 
     public FourWinds(FMLJavaModLoadingContext context) {
+        ToolLoader.register(context.getModBusGroup());
         DeferredRegister<Feature<?>> features = DeferredRegister.create(Registries.FEATURE, ID);
         features.register("roads", RoadsFeature::new);
         features.register(context.getModBusGroup());

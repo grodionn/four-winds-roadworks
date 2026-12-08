@@ -128,6 +128,12 @@ final class ToolApi {
     static String name(Player player) { return player.getGameProfile().getName(); }
     static Level level(Entity entity) { return entity.level(); }
 
+    /** A line over the hotbar. */
+    static void overlay(ServerPlayer player, Component text) { player.displayClientMessage(text, true); }
+
+    /** Drops a stack at the player's feet, as when it does not fit the inventory. */
+    static void drop(ServerPlayer player, ItemStack stack) { player.drop(stack, false); }
+
     static void wear(ItemStack stack, int amount, ServerLevel level, ServerPlayer player, Runnable broken) {
         // A worn-out rammer counts as broken in the player's statistics, as any tool does (and as on 1.20.1).
         stack.hurtAndBreak(amount, level, player, item -> {

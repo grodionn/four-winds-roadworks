@@ -106,6 +106,8 @@
   "commands.fourwindsroadworks.rammers.settings":"Os soquetes estão desativados no arquivo de configurações (roadTools=false)",
   "gamerule.generateFourWindsRoads":"Gerar estradas do Four Winds",
   "gamerule.generateFourWindsRoads.description":"Estradas, placas de direção e paradas à beira da estrada em novos chunks. Desativado: o mod só adiciona os soquetes.",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads":"Gerar estradas do Four Winds",
+  "gamerule.fourwindsroadworks.generate_four_winds_roads.description":"Estradas, placas de direção e paradas à beira da estrada em novos chunks. Desativado: o mod só adiciona os soquetes.",
   "itemGroup.fourwindsroadworks":"Four Winds Roadworks",
   "item.fourwindsroadworks.paving_pack":"Mochila de calceteiro",
   "item.fourwindsroadworks.paving_pack.holds":"%s × %s",
