@@ -48,6 +48,8 @@ Roads are built only in the Overworld, in every biome it has. On NeoForge 1.21.1
 
 Roads also lead to the villages, taverns, temples, witch huts, igloos, mansions, outposts and ruins of structure mods. On NeoForge 1.21.1 and Forge 1.20.1 this has been checked with Dungeons and Taverns, Repurposed Structures, Towns and Towers, ChoiceTheorem's Overhauled Village, YUNG's Better Desert Temples, Better Jungle Temples and Better Witch Huts, Explorify, When Dungeons Arise, Structory (on Forge 1.20.1), Nature's Spirit and Moog's Voyager Structures. A village under the sea or a structure deep underground gets no road. With C2ME, Lithium, Noisium, ModernFix and FerriteCore the roads come out the same as without them, and the trees of Dynamic Trees are cleared from the road like any other. The Lost Cities builds its cities in a dimension of its own, where there are no roads; if you set it to build them in the Overworld, the roads run straight through them.
 
+With Via Romana (checked on NeoForge 1.21.1), the generated roads and the roads laid with a rammer count as paths for its fast travel between signs. Only the bare stretches of a desert sand track or an overgrown jungle trail need a few slabs or dirt paths before it will chart them.
+
 ### Building
 
 For the NeoForge build, install JDK 21 and run `./gradlew build` on Linux or macOS, or `.\gradlew.bat build` on Windows. The finished JAR is in `build/libs/`. The 26.x builds need JDK 25 and the Gradle 9 wrapper in `ports/gradle9`, for example `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [Build history](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
