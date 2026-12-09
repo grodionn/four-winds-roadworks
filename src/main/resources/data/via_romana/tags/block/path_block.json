@@ -1,13 +1,37 @@
 {
   "replace": false,
   "values": [
-    "fourwindsroadworks:trodden_earth",
-    "fourwindsroadworks:trodden_earth_slab",
-    "fourwindsroadworks:packed_gravel",
-    "fourwindsroadworks:packed_gravel_slab",
-    "fourwindsroadworks:sett_road",
-    "fourwindsroadworks:sett_road_slab",
-    "fourwindsroadworks:brick_road",
-    "fourwindsroadworks:brick_road_slab"
+    {
+      "id": "fourwindsroadworks:trodden_earth",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:trodden_earth_slab",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:packed_gravel",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:packed_gravel_slab",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:sett_road",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:sett_road_slab",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:brick_road",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:brick_road_slab",
+      "required": false
+    }
   ]
 }
