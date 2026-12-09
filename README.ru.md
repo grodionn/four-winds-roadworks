@@ -48,6 +48,8 @@ Four Winds Roadworks прокладывает по Верхнему миру д�
 
 Дороги ведут и к деревням, тавернам, храмам, хижинам ведьм, иглу, особнякам, аванпостам и руинам из модов на постройки. На NeoForge 1.21.1 и Forge 1.20.1 это проверено с Dungeons and Taverns, Repurposed Structures, Towns and Towers, ChoiceTheorem's Overhauled Village, YUNG's Better Desert Temples, Better Jungle Temples и Better Witch Huts, Explorify, When Dungeons Arise, Structory (на Forge 1.20.1), Nature's Spirit и Moog's Voyager Structures. К деревне под водой и к постройке глубоко под землёй дорога не ведёт. С C2ME, Lithium, Noisium, ModernFix и FerriteCore дороги получаются такими же, как без них, а деревья Dynamic Trees убираются с дороги, как обычные. The Lost Cities строит свои города в отдельном измерении, где дорог нет. Если настроить её строить города в Верхнем мире, дороги пройдут прямо сквозь них.
 
+Via Romana 2.2 (проверено на NeoForge и Fabric 1.21.1 и на Forge и Fabric 1.20.1) считает и дороги мода, и дороги, проложенные трамбовкой, путями для быстрого перемещения между табличками. Только голые участки песчаной тропы в пустыне и заросшей тропы в джунглях она не засчитает, пока там не положить несколько плит или тропинок. На Forge 1.19.2 есть только старая Via Romana 1.1.3, и она засчитывает в основном мощёные магистрали.
+
 ### Как собрать и предложить правку
 
 Для сборки под NeoForge 1.21.1 установите JDK 21. В корне проекта выполните `.\gradlew.bat build` в Windows или `./gradlew build` в Linux и macOS. Готовый мод появится в `build/libs/`. Сборкам для 26.x нужны JDK 25 и обёртка Gradle 9 из `ports/gradle9`, например `ports/gradle9/gradlew -p ports/neoforge-26.3 build`. [История сборок](https://github.com/grodionn/four-winds-roadworks/actions/workflows/build.yml)
