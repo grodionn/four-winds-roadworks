@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- **Via Romana counts the rammer roads.** The road blocks a rammer lays count as paths for Via Romana's fast travel between signs on every build Via Romana exists for. On Forge 1.19.2, where only the older Via Romana 1.1.3 exists, they did not count before. Via Romana 2.2 on 1.21.1 and 1.20.1 already counted them, and the generated roads; now they stay counted when a server trims Via Romana's list of path blocks.
+- **Existing worlds** keep exactly the same roads.
+
 ## 0.6.0
 
 - **Rammers on every version.** The rammers, the paving, the paving pack and the road blocks, until now only on NeoForge 1.21.1, are on NeoForge, Forge and Fabric for 26.3, 26.2, 26.1.2, 1.21.1, 1.20.1, 1.19.2 and 1.18.2, on Forge and Fabric 1.16.5 and on Forge 1.12.2. Legacy Fabric 1.12.2 has none: that loader has no block-break event, so a claim mod could not stop a rammer. They lay the same roads and use the same paving, recipes and settings everywhere. With TerraFirmaCraft they are made from TFC materials on Forge 1.12.2, 1.18.2 and 1.20.1 and on NeoForge 1.21.1.
