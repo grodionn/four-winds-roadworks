@@ -140,7 +140,7 @@ A signpost names a tavern, a temple or an outpost for what it is. A village unde
 
 **Other mods**: with **Ice and Fire** installed, tracks lead to its pixie villages, which gives a TerraFirmaCraft world, where there are no villages, somewhere to go. The trees of **Dynamic Trees** are cleared from the road like any other tree. **The Lost Cities** builds its cities in a dimension of its own, where there are no roads; if you set it to build them in the Overworld, the roads run straight through them.
 
-**Via Romana** (NeoForge 1.21.1): the generated roads and the roads laid with a rammer count as paths for its fast travel between signs. Only the bare stretches of a desert sand track or an overgrown jungle trail need a few slabs or dirt paths before it will chart them.
+**Via Romana** (1.21.1 and 1.20.1): the generated roads and the roads laid with a rammer count as paths for its fast travel between signs. Only the bare stretches of a desert sand track or an overgrown jungle trail need a few slabs or dirt paths before it will chart them.
 
 **For modpacks**: add structures to the `fourwindsroadworks:destinations`, `landmarks` and `ruins` structure tags, choose what a signpost calls a landmark with the `fourwindsroadworks:sign/` tags, and give a modded biome a road style with the `fourwindsroadworks:road_style/` biome tags. Any village in the `#minecraft:village` tag is joined automatically. The [README](https://github.com/grodionn/four-winds-roadworks#playing) lists the tags.
 

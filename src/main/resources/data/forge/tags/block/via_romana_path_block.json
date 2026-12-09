@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "fourwindsroadworks:trodden_earth",
+    "fourwindsroadworks:trodden_earth_slab",
+    "fourwindsroadworks:packed_gravel",
+    "fourwindsroadworks:packed_gravel_slab",
+    "fourwindsroadworks:sett_road",
+    "fourwindsroadworks:sett_road_slab",
+    "fourwindsroadworks:brick_road",
+    "fourwindsroadworks:brick_road_slab"
+  ]
+}
