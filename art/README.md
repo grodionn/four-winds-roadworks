@@ -2,7 +2,7 @@
 
 ![Four Winds Roadworks cover at 512 × 512](four-winds-preview.png)
 
-The 512 × 512 cover is the project avatar on CurseForge and the logo in the READMEs. The mod's crossroads waypost leans out of a gold frame with stepped corners. The roof and the signs lie over the frame, and the bottom edge of the pearl background cuts off the post, so only the head of the sign shows.
+The 512 × 512 cover is the project avatar on CurseForge and the logo in the READMEs. The mod's crossroads waypost leans out of a banded gold frame with three-step corners. The roof and the signs lie over the frame, and the bottom edge of the pearl background cuts off the post, so only the head of the sign shows.
 
 For another Grodion's mod, keep the same frame and pearl background, and let a model from the new mod lean out of it in the same way.
 
