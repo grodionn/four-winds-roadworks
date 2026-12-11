@@ -2,8 +2,8 @@
 
 ![Four Winds Roadworks cover at 512 × 512](four-winds-preview.png)
 
-Four Winds uses a field atlas as its cover. The oak waypost sits over a compass set into the oxblood leather. The [64 × 64 original](four-winds.ora) opens in Krita or GIMP. The dial, boards, post, lettering, shadow, binding and fittings can each be edited separately.
+The 512 × 512 cover is the project avatar on CurseForge and the logo in the READMEs. The mod's crossroads waypost leans out of a gold frame with stepped corners. The roof and the signs lie over the frame, and the bottom edge of the pearl background cuts off the post, so only the head of the sign shows.
 
-For another Grodion's mod, place the [transparent brass frame](cover-frame.png) on top of a 64 × 64 canvas. It includes the clipped corners and the enamel G plate. Use `#4C2938` for the leather surround and leave a few pixels between the subject and the brass. Choose a centrepiece from the new mod, as Four Winds uses its four-way sign.
+For another Grodion's mod, keep the same frame and pearl background, and let a model from the new mod lean out of it in the same way.
 
-Export the [in-game PNG](../src/main/resources/four-winds.png) at native size. The 512 × 512 preview is also the project avatar for CurseForge. Each source pixel occupies an 8 × 8 square.
+The in-game icon is a separate 64 × 64 picture. It shows the oak waypost over a compass set into oxblood leather. The [original](four-winds.ora) opens in Krita or GIMP. The dial, boards, post, lettering, shadow, binding and fittings can each be edited separately. Its [transparent brass frame](cover-frame.png) has clipped corners and the enamel G plate. Export the [in-game PNG](../src/main/resources/four-winds.png) at native size.
