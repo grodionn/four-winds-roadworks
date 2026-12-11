@@ -1,4 +1,4 @@
-<h1><img src="src/main/resources/four-winds.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
+<h1><img src="art/four-winds-preview.png" width="64" height="64" align="absmiddle" alt=""> Grodion's Four Winds Roadworks</h1>
 
 **Мод сделан с помощью ИИ. Скриншоты сняты в игре.**
 
