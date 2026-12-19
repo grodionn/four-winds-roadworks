@@ -227,7 +227,11 @@ final class LinkPlanner {
 
         @Override public int height(int x,int z) { return Math.max(Column.top(ground.estimate(x,z)),floor); }
         @Override public boolean wet(int x,int z) { return ground.wet(x,z); }
-        @Override public boolean sea(int x,int z) { return wet(x,z) && places.ocean(x,sea,z); }
+        @Override public int column(int x,int z) {
+            int value=ground.estimate(x,z);
+            return Column.pack(Math.max(Column.top(value),floor),Column.wet(value));
+        }
+        @Override public boolean sea(int x,int z) { return places.ocean(x,sea,z); }
 
         @Override public int occupied(int x,int z,int y) {
             var p=new Point(x,z);

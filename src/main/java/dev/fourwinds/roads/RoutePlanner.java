@@ -19,7 +19,12 @@ final class RoutePlanner {
     interface Ground {
         int height(int x,int z);
         boolean wet(int x,int z);
-        /** Open sea or ocean: never laid across. */
+        /** A full lattice sample. A survey can supply both answers in one lookup. */
+        default int column(int x,int z) {
+            boolean water=wet(x,z);
+            return Column.pack(height(x,z),water);
+        }
+        /** Open sea or ocean: never laid across. Called only for a known wet column. */
         boolean sea(int x,int z);
         /** Extra cost for a tile, for example a building or another road's river crossing. */
         default int occupied(int x,int z,int y) { return 0; }

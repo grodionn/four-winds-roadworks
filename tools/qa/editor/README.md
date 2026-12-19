@@ -7,7 +7,7 @@ This check drives the installed NeoForge 1.21.1 client through two disposable wo
 Use JDK 21 and Python 3.11+. From the repository root, choose a directory that does not yet exist, then supply the game JAR to test.
 
 ```sh
-python tools/qa/editor/prepare.py path/to/new-profile path/to/four-winds-roadworks-1.21.1-neoforge-0.7.1.jar
+python tools/qa/editor/prepare.py path/to/new-profile path/to/four-winds-roadworks-1.21.1-neoforge-0.7.2.jar
 ```
 
 Pass `--jdk path/to/jdk-21` if the compiler and JAR tool are outside your PATH. The script creates a fresh muted profile with English controls, a 1280 × 720 window, GUI scale 2 and a single mod. It prints the mod fingerprint and the JVM argument for the agent.

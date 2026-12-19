@@ -71,7 +71,20 @@ public final class RoadPace {
     private void step(ServerPlayer player) {
         double bonus=RoadConfig.ROAD_SPEED.get();
         boolean stages=RoadConfig.ROAD_ADVANCEMENTS.get();
-        if (bonus<=0 && !stages && quickened==null) return;
+        // Keep earned distance, but never count a step across a pause in tracking.
+        if (!stages) travelling=false;
+        if (bonus<=0 && !stages) {
+            if (quickened!=null) {
+                RoadPaceApi.unboost(quickened);
+                if (LOGGING) LOG.info("[road pace] {} back to normal (disabled)",player.getName().getString());
+                quickened=null;
+            }
+            // No contact checks while disabled. Start fresh even on the same block after re-enabling.
+            streak=grace=0;
+            probedLevel=null;
+            ownPace=false;
+            return;
+        }
         Entity vehicle=player.getVehicle();
         Entity carrier=vehicle!=null?vehicle:player;
         // A boat or a minecart has no pace of its own; an animal does when the player steers it.

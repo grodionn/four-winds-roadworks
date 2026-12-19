@@ -63,6 +63,8 @@ python tools/check_road_changes.py path/to/world-A path/to/world-B --chunks 125 
 
 The report lists changed tread coordinates, changed block types at shared coordinates, moved signposts and counts of empty surface tags. Only `MATCH` returns zero. `NO_ROAD` means this sample cannot demonstrate equivalence. To reconstruct a walk from `results.jsonl`, divide each spawn coordinate in `at` by 16 and round down. Add `13 + 8 * first_strip` to X and subtract 6 from Z. Each strip adds 8 chunks east and spans 12 chunks south. A full walk starts at strip zero.
 
+On Minecraft 1.21.1 the server checker waits for three points in the final strip to unload after removing its tickets, then flushes the save. This happens outside the walk timer. A completed check requires a successful save after the stop command. Preserve shutdown timeouts and earlier attempts even if a later attempt passes.
+
 ## How to report the result
 
 - A broken invariant, crash or hang needs investigation even if a timing improved. Retain the first failed log alongside any retry.

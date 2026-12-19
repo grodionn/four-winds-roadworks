@@ -66,6 +66,8 @@ public final class WorldPreview {
             T_COLOUR=new java.util.concurrent.atomic.AtomicLong(),T_PUBLISH=new java.util.concurrent.atomic.AtomicLong();
     private static final int THREADS=Math.max(1,Integer.getInteger("fourwinds.preview.threads",
             PreviewTerrain.workers(Runtime.getRuntime().availableProcessors())));
+    private static final boolean ASSIST=PreviewTerrain.canAssist(Runtime.getRuntime().availableProcessors(),THREADS,
+            System.getProperty("fourwinds.preview.threads")!=null || Boolean.getBoolean("fourwinds.preview.noAssist"));
     /** Blocks to a pixel of the map, which is about 512 pixels across. */
     public static final int PIXEL=Math.max(1,2*RADIUS/512);
     // Blocks between two samples of the ground: one map pixel, so the map shows each of its pixels as the game's own
@@ -448,6 +450,7 @@ public final class WorldPreview {
         private final Map<String,Route> found=new ConcurrentHashMap<>();
         // The block in the middle of the view; the plan works outwards from it.
         private volatile int lookX,lookZ;
+        private volatile long movedAt;
         private final Object wake=new Object();
         // Each road's box, min x, min z, max x, max z: the screen leaves out roads not in view.
         private final Map<Route,int[]> boxes=new com.google.common.collect.MapMaker().weakKeys().makeMap();
@@ -581,9 +584,14 @@ public final class WorldPreview {
             int x1=(int)Math.ceil(minX+(u+width)*PIXEL),z1=(int)Math.ceil(minZ+(v+height)*PIXEL);
             int l=Math.floorDiv(x0-margin,RoadNetwork.TILE),r=Math.floorDiv(x1+margin-1,RoadNetwork.TILE);
             int t=Math.floorDiv(z0-margin,RoadNetwork.TILE),b=Math.floorDiv(z1+margin-1,RoadNetwork.TILE);
-            lookX=x0+(x1-x0)/2;
-            lookZ=z0+(z1-z0)/2;
-            if (west==l && east==r && north==t && south==b && fine==closeUp) return;
+            int cx=x0+(x1-x0)/2,cz=z0+(z1-z0)/2;
+            boolean same=west==l && east==r && north==t && south==b && fine==closeUp;
+            if (!same || lookX!=cx || lookZ!=cz) {
+                movedAt=System.nanoTime();
+                lookX=cx;
+                lookZ=cz;
+            }
+            if (same) return;
             west=l; east=r; north=t; south=b;
             var next=new HashSet<Long>();
             for (int tx=l;tx<=r;tx++) for (int tz=t;tz<=b;tz++) next.add(tile(tx,tz));
@@ -625,7 +633,8 @@ public final class WorldPreview {
             Set<Long> ordered=null;
             var order=new ArrayList<Long>();
             var roadOrder=new ArrayList<Long>();
-            int publishedRoads=0;
+            int publishedRoads=0,reported=-1;
+            boolean assist=ASSIST && !console && !AFTER && id==1;
             while (run.get()==id) {
                 for (var it=running.entrySet().iterator();it.hasNext();) {
                     var job=it.next();
@@ -675,7 +684,7 @@ public final class WorldPreview {
                             running.put(kind+""+key,pool.submit(()->job(id,network,kind,key)));
                         }
                 }
-                if (!running.isEmpty() && !busy) { busy=true; start=System.nanoTime(); }
+                if (!running.isEmpty() && !busy) { busy=true; start=System.nanoTime(); reported=-1; }
                 long now=System.nanoTime();
                 if ((!changed.isEmpty() || publishedRoads!=found.size()) && (running.isEmpty() || now-shownAt>180_000_000L)) {
                     long c0=System.nanoTime();
@@ -706,7 +715,25 @@ public final class WorldPreview {
                     if (needsDetail(key,fineView)) left++;
                     if (!plannedTiles.containsKey(key)) left+=2;
                 }
-                status=tr("status.planning",String.valueOf((all-left)*100/Math.max(1,all)));
+                int progress=(all-left)*100/Math.max(1,all);
+                if (progress!=reported) {
+                    reported=progress;
+                    status=tr("status.planning",String.valueOf(progress));
+                }
+                // Once coarse ground is visible, road searches can occupy the whole pool
+                // for seconds. Use one otherwise idle wait for a single detail tile.
+                // Only this thread submits work. With only roads in flight no sample
+                // can race another one for the same tile. Never hold wake while sampling.
+                if (assist && !planned.isDone() && movedAt!=0 && now-movedAt>=250_000_000L
+                        && running.size()==2*THREADS && running.keySet().stream().allMatch(name->name.charAt(0)=='r')) {
+                    for (long key:order) if (needsDetail(key,fineView)) {
+                        if (view==wanted && run.get()==id && !decision.isDone()) {
+                            job(id,network,'f',key);
+                            changed.add(key);
+                        }
+                        break;
+                    }
+                }
                 synchronized (wake) {
                     try { wake.wait(40); }
                     catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }

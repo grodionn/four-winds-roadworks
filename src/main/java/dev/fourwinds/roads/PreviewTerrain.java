@@ -7,18 +7,28 @@ final class PreviewTerrain {
     // The client still has to render and accept input. Count all tile and road workers together.
     static int workers(int processors) { return Math.max(1,Math.min(4,processors/2)); }
 
+    // On a steady initial view the plan thread can refine a tile while the pool is
+    // busy with routes. Leave a processor for the game and never exceed four workers.
+    static boolean canAssist(int processors,int workers,boolean limited) {
+        return !limited && workers>=2 && workers<4 && processors>=workers+2;
+    }
+
     interface Tiles { int[] get(int x,int z); }
 
     /** Fetch a tile once per visible tile row. At close zoom many rows use the very same terrain. */
     static void draw(int[] out,int width,int edge,double x0,double z0,double step,int unknown,Tiles tiles) {
-        int[] sx=new int[width];
-        int[][] colours=new int[width][];
-        int[] column=new int[width];
+        // Keep one source and one end coordinate per tile span. Project each column
+        // once, then copy entire repeated rows and fill missing spans in one go.
+        int[] column=new int[width],ends=new int[width],xs=new int[width];
+        int spans=0;
         for (int i=0;i<width;i++) {
-            sx[i]=(int)Math.floor(x0+(i+0.5)*step);
-            column[i]=Math.floorMod(sx[i],edge);
+            int sx=(int)Math.floor(x0+(i+0.5)*step),tx=Math.floorDiv(sx,edge);
+            if (i==0 || tx!=xs[spans-1]) xs[spans++]=tx;
+            ends[spans-1]=i+1;
+            column[i]=sx-tx*edge;
         }
-        int previous=0;
+        int[][] sources=new int[spans][];
+        int previous=0,band=0;
         for (int j=0;j<out.length/width;j++) {
             int sz=(int)Math.floor(z0+(j+0.5)*step),offset=j*width;
             if (j>0 && sz==previous) {
@@ -26,19 +36,17 @@ final class PreviewTerrain {
                 continue;
             }
             int tz=Math.floorDiv(sz,edge);
-            if (j==0 || tz!=Math.floorDiv(previous,edge)) {
-                int last=0;
-                int[] tile=null;
-                for (int i=0;i<width;i++) {
-                    int tx=Math.floorDiv(sx[i],edge);
-                    if (i==0 || tx!=last) { tile=tiles.get(tx,tz); last=tx; }
-                    colours[i]=tile;
-                }
+            if (j==0 || tz!=band) {
+                for (int k=0;k<spans;k++) sources[k]=tiles.get(xs[k],tz);
+                band=tz;
             }
-            int row=(sz-tz*edge)*edge;
-            for (int i=0;i<width;i++) {
-                int[] tile=colours[i];
-                out[offset+i]=tile==null?unknown:tile[row+column[i]];
+            int row=(sz-tz*edge)*edge,start=0;
+            for (int k=0;k<spans;k++) {
+                int[] tile=sources[k];
+                int end=ends[k];
+                if (tile==null) java.util.Arrays.fill(out,offset+start,offset+end,unknown);
+                else for (int i=start;i<end;i++) out[offset+i]=tile[row+column[i]];
+                start=end;
             }
             previous=sz;
         }

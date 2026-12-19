@@ -23,6 +23,16 @@ final class Column {
     static int surface(int bottom,int top,int sea,boolean waterOnly,java.util.function.IntPredicate solid) {
         int hi=top;
         if (solid.test(hi)) return pack(hi,false);
+        if (waterOnly) {
+            // Any solid 64-block step at or above the waterline proves dry land. Try the
+            // lowest such step first. If it is empty, still check every higher step for
+            // overhangs before descending below it. Keep the original grid and bisection.
+            int steps=(top-Math.max(bottom,sea-1))/64;
+            if (steps>0) {
+                hi=top-steps*64;
+                for (int y=hi;y<top;y+=64) if (solid.test(y)) return DRY_ONLY;
+            }
+        }
         while (hi>bottom) {
             int lo=Math.max(bottom,hi-64);
             if (!solid.test(lo)) { hi=lo; continue; }

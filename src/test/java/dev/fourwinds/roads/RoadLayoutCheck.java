@@ -60,7 +60,7 @@ public class RoadLayoutCheck {
         }
         int[] probes={0};
         assert Column.surface(-64,319,63,true,y->{ probes[0]++; return y<=72; })==Column.DRY_ONLY;
-        assert probes[0]==5 : probes[0];
+        assert probes[0]==2 : probes[0]; // Top, then the lowest whole step above the waterline.
         assert Column.surface(-64,319,63,false,y->y<=72)==Column.pack(72,false);
         assert Column.surface(-64,319,63,false,y->false)==Integer.MIN_VALUE;
         assert Column.surface(-64,319,-20,false,y->y<=-10)==Column.pack(-10,false);

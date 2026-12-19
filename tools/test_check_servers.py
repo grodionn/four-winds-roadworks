@@ -85,6 +85,29 @@ class ServerChecks(unittest.TestCase):
         self.assertEqual(result['at'], [212, 240])
         self.assertEqual(result['strips'], [])
 
+    def test_wait_for_release_checks_tickets_without_loading_or_removing_other_chunks(self):
+        console = Mock()
+        console.run.side_effect = ['Test failed', 'Test passed', 'Test passed', 'Test passed', 'Saved the game']
+        with patch.object(check.time, 'sleep') as pause:
+            check.drain_last_strip(console, -2, -1, check.time.monotonic() + 10)
+        pause.assert_called_once()
+        self.assertEqual([call.args[0] for call in console.run.call_args_list], [
+            'execute unless loaded -24 0 -8', 'execute unless loaded -24 0 -8',
+            'execute unless loaded 40 0 88', 'execute unless loaded 88 0 168', 'save-all flush'])
+
+    def test_unload_timeout_and_bad_command_are_not_success(self):
+        for reply, error in [('Test failed', 'still loaded'), ('Unknown command', 'unexpected')]:
+            console = Mock()
+            console.run.return_value = reply
+            with self.subTest(reply=reply), self.assertRaisesRegex(RuntimeError, error):
+                check.drain_last_strip(console, 0, 0, check.time.monotonic() - 1)
+
+    def test_early_save_does_not_certify_shutdown(self):
+        for log in ['All dimensions are saved', 'All dimensions are saved\nStopping server\nSaving worlds']:
+            with self.assertRaisesRegex(RuntimeError, 'final dimension save'):
+                check.require_final_save(log)
+        check.require_final_save('Stopping server\nSaving worlds\nAll dimensions are saved')
+
     def test_wait_for_rammers_handles_split_log_line(self):
         log = self.root / 'latest.log'
         log.write_bytes(b'Rammer check: PAS')

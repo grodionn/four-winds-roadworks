@@ -218,6 +218,31 @@ def wait_for_strip(console, cx0, z0, deadline, number):
             time.sleep(0.1)
 
 
+def drain_last_strip(console, cx0, z0, deadline):
+    """Keep 1.21.1 ticking while the last force-load tickets expire, outside the walk timer."""
+    # In 1.21.1 stopping immediately after ticket removal can spin in ChunkMap.processUnloads.
+    # 'unless loaded' does not load chunks. Watch both ends and the middle of the test strip.
+    for dx, dz in ((0, 0), (4, 6), (7, 11)):
+        pos = f'{(cx0 + dx) * 16 + 8} 0 {(z0 + dz) * 16 + 8}'
+        while True:
+            answer = console.run('execute unless loaded ' + pos).strip()
+            if answer.startswith('Test passed'):
+                break
+            if not answer.startswith('Test failed'):
+                raise RuntimeError(f'unexpected unload check response {answer[:150]!r}')
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f'last test strip still loaded at {pos}')
+            time.sleep(0.1)
+    console.run('save-all flush')
+
+
+def require_final_save(text):
+    # The initial save-all (and any flush after the walk) can print the same success marker.
+    _, marker, after_stop = text.rpartition('Stopping server')
+    if not marker or 'All dimensions are saved' not in after_stop:
+        raise RuntimeError('missing final dimension save after stop')
+
+
 def run_twice(row, source, work, loader, mc, mod, java, log, **options):
     """Some loaders now and then fail while writing their first config (Forge 1.18.2 does): one more try."""
     try:
@@ -310,6 +335,8 @@ def run_server(source, srv, loader, mc, mod, java, log, extra_args=(), walk=Fals
                     result['strips'].append(round(time.monotonic() - began, 2))
                     console.run(f'forceload remove {cx0 * 16} {z0 * 16} {cx0 * 16 + 127} {z0 * 16 + 191}')
                 result['walk'] = round(sum(result['strips']), 1)
+                if mc == '1.21.1' and strips:
+                    drain_last_strip(console, cx0, z0, time.monotonic() + 120)
             try:
                 console.run('stop')
             except (OSError, RuntimeError):
@@ -322,6 +349,8 @@ def run_server(source, srv, loader, mc, mod, java, log, extra_args=(), walk=Fals
                 proc.wait()
     if proc.returncode:
         raise RuntimeError(f'server exited with code {proc.returncode}, see {log.name}')
+    if mc == '1.21.1':
+        require_final_save(log.read_text(encoding='utf8', errors='replace'))
     if mc == '1.12.2':
         result['at'] = world_spawn(srv)
     started = time.monotonic()

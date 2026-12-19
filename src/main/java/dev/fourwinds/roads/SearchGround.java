@@ -47,8 +47,9 @@ final class SearchGround {
         int x=(i0+k%w)*spacing,z=(j0+k/w)*spacing;
         if (Math.hypot(x-a.x(),z-a.z())+Math.hypot(x-b.x(),z-b.z())>reach+2*spacing) f=OUTSIDE;
         else {
-            boolean wet=ground.wet(x,z);
-            height[k]=ground.height(x,z);
+            int column=ground.column(x,z);
+            boolean wet=Column.wet(column);
+            height[k]=Column.top(column);
             f=(byte)((wet?WET:0)|(wet && ground.sea(x,z)?SEA:0));
             if ((f&SEA)!=0) sawSea=true;
             // Buildings are a detail for the fine lattice; the coarse one only looks for water and sea.

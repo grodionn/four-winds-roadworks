@@ -9,7 +9,8 @@ if (roadworksMinecraft != '1.12.2') {
 task checkRoads(type: JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    workingDir = temporaryDir
+    // A clean in the same invocation removes directories created during configuration.
+    doFirst { workingDir = temporaryDir }
     if (gradle.gradleVersion.startsWith('4.')) main = checks
     else mainClass = checks
     enableAssertions = true
@@ -21,7 +22,7 @@ if (roadworksMinecraft == '1.16.5') {
     task checkNetwork(type: JavaExec) {
         dependsOn testClasses
         classpath = sourceSets.test.runtimeClasspath
-        workingDir = temporaryDir
+        doFirst { workingDir = temporaryDir }
         mainClass = 'dev.fourwinds.roads.RoadLayoutCheck'
         enableAssertions = true
     }

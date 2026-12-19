@@ -124,10 +124,20 @@ final class RoadTerrain {
                 found = new RoadColumn(y, state, water, shoal || water && marine(pos,state));
                 break;
             }
-            if (!RoadBlocks.canClear(state)) break;
+            if (!RoadBlocks.canClear(state) && !wildFruit(p,pos,state)) break;
         }
         samples.put(key, found);
         return found;
+    }
+
+    // TFC generates wild fruit with a block entity. Never add the whole block type to roadside_growth.
+    // Only the decorating chunk may inspect the fruit, and only outside protected structures.
+    private boolean wildFruit(Point p,BlockPos pos,BlockState state) {
+        if (materials.usesLanterns() || !RoadCompat.hasBlockEntity(state) || !owns(p)) return false;
+        String id=RoadApi.blockId(state.getBlock()).toString();
+        if (!WildFruit.fruit(id) || protectedAt(p,pos.getY(),pos.getY(),false)) return false;
+        var entity=level.getBlockEntity(pos.immutable());
+        return entity!=null && WildFruit.matches(id,RoadVersion.saveEntity(entity,level));
     }
 
     private boolean waterUnderIce(BlockPos surface) {
@@ -239,7 +249,7 @@ final class RoadTerrain {
         for (int y = surface + 1; y <= top; y++) {
             BlockState s = level.getBlockState(RoadCompat.atY(pos, y));
             if (!RoadBlocks.canClear(s) && !RoadBlocks.naturalGround(s) && !RoadBlocks.water(s) && !s.is(RoadBlocks.ICE)
-                    && !(tunnel && s.getFluidState().is(FluidTags.LAVA))) return false;
+                    && !(tunnel && s.getFluidState().is(FluidTags.LAVA)) && !wildFruit(p,pos,s)) return false;
         }
         // A spring can sit in a hollow immediately above a road under water. Preserve the streambed when
         // the last solid course is excavated, before flowing water receives its first tick.

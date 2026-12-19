@@ -6,6 +6,22 @@ import java.util.List;
 /** Count terrain requests as well as checking their results. */
 final class TerrainProbeCheck {
     static void check() {
+        // An isolated overhang can be the only solid sample above a flooded cave.
+        for (int ledge:new int[]{63,127,191,255,319}) {
+            java.util.function.IntPredicate solid=y->y==ledge || y<=-1;
+            int wet=Column.surface(-64,319,63,true,solid);
+            assert wet==(ledge==319?Column.pack(319,false):Column.DRY_ONLY):ledge;
+            assert Column.surface(-64,319,63,false,solid)==Column.pack(ledge,false);
+        }
+        // Jumping straight to sea level would mistake this thin ledge for dry ground.
+        var seen=new boolean[384];
+        int flooded=Column.surface(-64,319,63,true,y->{
+            assert !seen[y+64]:"duplicate density probe "+y;
+            seen[y+64]=true;
+            return y==62 || y<=-1;
+        });
+        assert flooded==Column.pack(62,true);
+
         // A solid half-space has a known exact answer, including the last partial 64-block interval.
         for (int sea:new int[]{-88,0,63,320}) for (int surface=-97;surface<=319;surface++) {
             int level=surface;
@@ -65,6 +81,16 @@ final class TerrainProbeCheck {
         grid=grid(coarse,64);
         assert !grid.shoreCell(0,0) && grid.occupiedCell(0,0)==0;
         assert coarse.queries==2 && coarse.heights==1 && coarse.waters==1;
+
+        // A real survey returns both values in one lookup, even for wet cells.
+        var combined=new Land() {
+            int columns;
+            public int column(int x,int z) { columns++; return Column.pack(x+z-112,z==112); }
+        };
+        grid=grid(combined,16);
+        assert grid.height(-8,8)==-112 && combined.columns==4;
+        assert grid.seaCell(0,112) && grid.seaCell(0,112) && combined.columns==5;
+        assert combined.heights==0 && combined.waters==0;
     }
 
     private static SearchGround grid(Land land,int spacing) {
@@ -72,7 +98,7 @@ final class TerrainProbeCheck {
         return new SearchGround(a,b,512,land,spacing,List.of(a,b));
     }
 
-    private static final class Land implements RoutePlanner.Ground {
+    private static class Land implements RoutePlanner.Ground {
         int queries,heights,waters;
         public int height(int x,int z) { queries++; heights++; return x+z-112; }
         public boolean wet(int x,int z) { queries++; waters++; return z==112 || x==-8 && z==0; }

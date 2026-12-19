@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- **Road Editor.** Moving and zooming the map reuses terrain samples and road drawing buffers. The editor limits background work and lets the game use more of the CPU while the map is open. On the first view, the planning thread can help finish terrain once the map is still.
+- **World generation.** Road searches skip redundant terrain samples, reuse height and water readings and queue fewer tasks. Existing road plans and saves keep their format. Both 1.12.2 builds retain their original four roads.
+- **Travel speed.** Disabling both the road speed bonus and road advancements now clears the previous road contact. Turning them back on off the road no longer brings back a speed bonus from an earlier trip.
+- **TerraFirmaCraft.** Wild pumpkins and melons marked by TFC can be cleared when generating a road outside protected structures. Blocks with missing or unrecognised data stay in place.
+
 ## 0.7.1
 
 - **Structure whitelist.** In the Road Editor, open **Generation → All Settings… → Places** and turn on **Structure whitelist**. Pick the structures or mods that roads should lead to. With an empty list, roads still run between crossroads. The old exclusion list is kept if you switch back.

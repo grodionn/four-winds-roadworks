@@ -2,6 +2,7 @@ package dev.fourwinds.roads;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -28,6 +29,23 @@ final class PlanningJobsCheck {
         }));
         assert order.equals(List.of("first","second")) && calls.get()==2;
         assert PlanningJobs.all(List.of()).isEmpty();
+
+        // With every worker busy the caller can finish the tile on its own. When
+        // those workers finally catch up, none of the links may run a second time.
+        var queue=new ArrayList<Runnable>();
+        var work=new ArrayList<Supplier<Integer>>();
+        var runs=new AtomicInteger();
+        for (int i=0;i<257;i++) {
+            int id=i;
+            work.add(()->{ runs.incrementAndGet(); return id; });
+        }
+        assert PlanningJobs.all(work.subList(0,1),queue::add).equals(List.of(0)) && queue.isEmpty();
+        var result=PlanningJobs.all(work,queue::add);
+        assert queue.size()>=1 && queue.size()<=4:queue.size();
+        assert result.size()==work.size();
+        for (int i=0;i<result.size();i++) assert result.get(i)==i;
+        queue.forEach(Runnable::run);
+        assert runs.get()==258;
 
         // Two links claim the same column. They must see precisely one completed value.
         Cache<Long,Object> cache=CacheBuilder.newBuilder().maximumSize(1).build();

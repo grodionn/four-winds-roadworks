@@ -72,21 +72,33 @@ final class PreviewRoads {
         double walked=0;
         for (int k=2;k<points.length;k+=2) {
             double x=(points[k-2]-left)*perBlock,z=(points[k-1]-top)*perBlock;
+            // A straight stretch has the same round ends as the union of all its short
+            // segments. Keep every track segment so the dash phase remains bit-for-bit stable.
+            if (dash==0 && k+2<points.length) {
+                int axis=points[k-1]==points[k+1]?0:points[k-2]==points[k]?1:-1;
+                if (axis>=0) {
+                    float direction=points[k+axis]-points[k-2+axis];
+                    while (k+2<points.length && points[k+1-axis]==points[k+3-axis]
+                            && direction*(points[k+2+axis]-points[k+axis])>0) k+=2;
+                }
+            }
             double u=(points[k]-left)*perBlock,v=(points[k+1]-top)*perBlock;
             double dx=u-x,dz=v-z,length2=dx*dx+dz*dz;
-            double length=Math.sqrt(length2);
-            int x0=Math.max(0,(int)Math.floor(Math.min(x,u)-reach));
-            int z0=Math.max(0,(int)Math.floor(Math.min(z,v)-reach));
-            int x1=Math.min(width,(int)Math.ceil(Math.max(x,u)+reach));
-            int z1=Math.min(height,(int)Math.ceil(Math.max(z,v)+reach));
+            double length=dash==0?0:Math.sqrt(length2);
+            // Only centres inside this box can be covered. Test cheap end caps before division.
+            int x0=Math.max(0,(int)Math.ceil(Math.min(x,u)-reach-0.5));
+            int z0=Math.max(0,(int)Math.ceil(Math.min(z,v)-reach-0.5));
+            int x1=Math.min(width,(int)Math.floor(Math.max(x,u)+reach+0.5));
+            int z1=Math.min(height,(int)Math.floor(Math.max(z,v)+reach+0.5));
             if (x0<x1) for (int j=z0;j<z1;j++) for (int i=x0;i<x1;i++) {
                 double a=i+0.5-x,b=j+0.5-z;
-                double t=length2==0?0:Math.max(0,Math.min(1,(a*dx+b*dz)/length2));
-                if (dash>0 && (walked+t*length)%(dash*1.7)>dash) continue;
+                double dot=a*dx+b*dz;
+                double t=dot<=0?0:dot>=length2?1:dot/length2;
                 a-=dx*t;
                 b-=dz*t;
                 double d2=a*a+b*b;
                 if (d2>=reach*reach) continue;
+                if (dash>0 && (walked+t*length)%(dash*1.7)>dash) continue;
                 int strength=(int)Math.round(31*Math.min(1,(reach-Math.sqrt(d2))/(feather*1.1)));
                 if (strength>0) cover(j*width+i,strength,style);
             }

@@ -16,6 +16,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -147,6 +150,7 @@ public final class Gameplay {
             log("reload checked tread coordinates, player sign, rammer and 16384 map pixels");
         } else {
             snapshot.setProperty("treads", Arrays.toString(floors));
+            wildFruit();
             ground();
             // A disposable staging area in a loaded chunk, clear of the actual generated road.
             for (int x = -1; x <= 12; x++)
@@ -160,6 +164,41 @@ public final class Gameplay {
     private static void stand(LivingEntity actor, BlockPos block) {
         actor.setPos(block.getX() + 0.5, block.getY() + 1, block.getZ() + 0.5);
         actor.setOnGround(true);
+    }
+
+    // Saved TFC fruit at (-951,85,-403) on 1.18.2 and (-1884,71,2500) on 1.21.1.
+    private static void wildFruit() throws Exception {
+        Method match;
+        try {
+            match = method("WildFruit", "matches", String.class, CompoundTag.class);
+        } catch (ClassNotFoundException old) {
+            if (!Boolean.getBoolean("fourwinds.check.baseline")) throw old;
+            log("SKIP wild fruit on the old baseline");
+            return;
+        }
+        for (String id : new String[]{"tfc:pumpkin", "tfc:melon"}) {
+            var entity = new CompoundTag();
+            entity.putString("id", "tfc:decaying");
+            var item = new CompoundTag();
+            item.putString("id", id);
+            entity.put("item", item);
+            var data = new CompoundTag();
+            item.put(id.equals("tfc:pumpkin") ? "ForgeCaps" : "components", data);
+            var food = new CompoundTag();
+            data.put("tfc:food", food);
+            require(!(boolean) match.invoke(null, id, entity), "unmarked fruit");
+            var traits = new ListTag();
+            food.put("traits", traits);
+            traits.add(StringTag.valueOf("tfc:wild"));
+            require((boolean) match.invoke(null, id, entity), "wild fruit " + id);
+            require(!(boolean) match.invoke(null, "tfc:rock/cobble/rhyolite", entity), "ordinary blocks");
+            entity.putString("id", "minecraft:chest");
+            require(!(boolean) match.invoke(null, id, entity), "other block entity");
+            entity.putString("id", "tfc:decaying");
+            traits.set(0, StringTag.valueOf("tfc:salted"));
+            require(!(boolean) match.invoke(null, id, entity), "non-wild fruit");
+        }
+        log("wild TFC fruit tags and protected blocks");
     }
 
     private static void bonus(LivingEntity target, boolean expected) {
@@ -196,6 +235,31 @@ public final class Gameplay {
             player.stopRiding();
             if (toggle) setting("ROAD_SPEED", "0.15");
         }
+    }
+
+    // Repeat the off-road regression on a mount, then require a full entry and exit on the next road.
+    private void mountedRestart(int step) throws Exception {
+        if (step <= 10) {
+            mounted(step, false);
+            if (step == 10) staleTicks = 0;
+            return;
+        }
+        if (step == 11 || step == 41) {
+            setting("ROAD_SPEED", step == 11 ? "0" : "0.15");
+            setting("ROAD_ADVANCEMENTS", step == 11 ? "false" : "true");
+        }
+        boolean road = step == 11 || step >= 66 && step <= 73;
+        stand(horse, road ? ROAD : DIRT);
+        player.tick();
+        bonus(player, false);
+        if (step >= 41 && step <= 65) {
+            if (horse.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(BONUS) != null) staleTicks++;
+            if (step == 65) log((staleTicks == 0 ? "OK" : "FINDING")
+                    + " mounted re-enable after 29 off-road ticks, boosted ticks=" + staleTicks);
+        } else {
+            bonus(horse, step >= 73 && step < 93);
+        }
+        if (step == 93) player.stopRiding();
     }
 
     // Compare an empty cache, a water probe followed by height, and concurrent lookups.
@@ -401,14 +465,16 @@ public final class Gameplay {
                     if (n == 400) setting("ROAD_SPEED", "0.15");
                 } else if (n <= 440) {
                     mounted(n - 400, true);
+                } else if (n <= 533) {
+                    mountedRestart(n - 440);
                 } else {
                     foot(TRACK, false);
                 }
-                if (n == 460) {
+                if (n == 553) {
                     log("speed 0.0 with advancements active removed bonus mid-walk and mid-ride");
                     unfinished = level.getMapData(offer(33191, 7119));
                 }
-                if (n >= 460) {
+                if (n >= 553) {
                     boolean painting = Thread.getAllStackTraces().entrySet().stream().anyMatch(entry ->
                             entry.getKey().getName().equals("Four Winds road maps")
                             && Arrays.stream(entry.getValue()).anyMatch(f ->
@@ -418,7 +484,7 @@ public final class Gameplay {
                         log("shutdown during remote map painting");
                         finish(server);
                     }
-                    require(n < 660, "remote map painting was not observed");
+                    require(n < 753, "remote map painting was not observed");
                 }
             } else if (n <= 370) {
                 foot(ROAD, n >= 368);
