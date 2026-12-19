@@ -139,10 +139,15 @@ public class RoadLayoutCheck {
     }
 
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         checkPreviewTiles();
         checkWaterTests();
         checkPreviewRoads();
+        PreviewBuffersCheck.check();
+        TerrainProbeCheck.check();
+        PlanningJobsCheck.check();
+        PreviewSaveCheck.check();
+        System.out.println("Preview buffers, terrain probes, concurrent planning and save checks passed.");
         checkTerrainRoutes();
         checkCountryTracks();
         checkDiagonalTracks();

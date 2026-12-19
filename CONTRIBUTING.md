@@ -52,13 +52,15 @@ With release `0.3.0`, the loader displays `0.3.0+mc1.20.1` on Minecraft 1.20.1. 
 
 ## Quick checks during development
 
+Before changing the code, [choose a regression test and any performance measurements](docs/testing.md). Include the result and any gaps in the pull request.
+
 For a change to road generation, start with the affected builds. For example, this checks both 1.16.5 loaders at once:
 
 ```
 python tools/check_servers.py --servers path/to/servers --new build/distributions/v<version> --work path/to/quick --only 1.16.5 --jdk 8=... --quick --jobs 2 --resume
 ```
 
-Each server starts once. It runs the rammer checks and loads two strips of 96 chunks in the same world. On the test seed the short walk starts at a road crossing. Minecraft 1.12.2 only checks startup. Use `--strips` for a longer walk. Each concurrent JVM may use up to 4 GiB of heap. The report updates as profiles finish.
+Each server starts once. From 1.16.5 onwards it runs the rammer checks and loads two strips of 96 chunks in the same world. The short walk starts near a known road for each preset on the test seed. The checker records the strip offset and warns if it finds no generated road treads, even when the terrain contains paving materials. Minecraft 1.12.2 checks startup and the saved spawn area. Use `--strips` for a longer walk. Each concurrent JVM may use up to 4 GiB of heap. The report updates as profiles finish.
 
 To check every candidate JAR after a fix, use a fresh work directory and walk all 1,920 chunks per profile in the same run as the rammer checks. On 26.x the checker waits for the rammers to finish before starting the walk. Each step releases only its own chunks, leaving other forced areas intact. On 1.12.2 the checker reads the spawn after the server saves the world on shutdown. Sending `save-all flush` over RCON on that version can race the server tick.
 
@@ -78,13 +80,13 @@ python tools/check_servers.py --servers path/to/servers --new build/distribution
 - To run the candidate every time and share only the comparison worlds' measurements across work directories, use `--cache-controls path/to/cache` with a fresh work directory instead.
 - To measure a release, use the command below with a fresh directory. Keep servers sequential for comparable timings. Once each server has stopped, the checker can read the saved chunks using up to four worker processes. It checks every chunk in the walk.
 
-Run `python tools/test_check_servers.py` to test the checker itself without starting Minecraft.
+Run [the Python checks](docs/testing.md#where-to-test) to test the tools without starting Minecraft. The [client](tools/qa/editor/README.md) and [server](tools/qa/gameplay/README.md) scenarios run against packaged NeoForge 1.21.1 JARs.
 
 ## Checks before a release
 
 Every published update, a patch included, goes through all of these checks, on every build in the [loader table](ports/README.md), one build after another. A change that looks like it touches one version can still break another, since most of the code is shared.
 
-1. **Build and unit checks.** Build every project from a clean tree. Each build runs `RoadLayoutCheck` and `RouteStabilityCheck`, and the roads checks for its version (`checkRoads`, and `checkNetwork` on 1.16.5). A failed check stops the release.
+1. **Build and unit checks.** Build every project from a clean tree. Each build runs [the checks for its generators](gradle/checks.gradle). Minecraft 1.12.2 runs the legacy checks, 1.16.5 runs both the legacy and network checks, and later versions run the network checks including `RouteStabilityCheck`. A failed check stops the release.
 2. **Packaging.** `python tools/package_release.py` must finish without errors.
 3. **Real servers.** Run `tools/check_servers.py` with `--rammers --walk` against the JARs of the last release:
 
@@ -92,7 +94,7 @@ Every published update, a patch included, goes through all of these checks, on e
    python tools/check_servers.py --servers path/to/servers --new build/distributions/v<version> --base path/to/v<last> --work path/to/check-<version> --rammers --walk --jdk 8=... --jdk 17=... --jdk 21=... --jdk 25=...
    ```
 
-   It needs a clean server for each build, and one with TerraFirmaCraft for each build that supports it. It runs the rammer check on each server. It then makes a new world on seed 38473917 three times: without the mod, with the last release and with the new build. On each it times the spawn area and a 2.5-kilometre walk east, reads the log, and counts the road blocks and signposts in the walked chunks. Those chunks are loaded in full, so the same build gives the same count every time. Each result is `OK`, `WARN` or `FAIL`, and `report.md` sums them up.
+   Use a clean server for each build and a TerraFirmaCraft server for each supported combination. The checker creates fresh worlds on seed 38473917 without the mod, with the last release and with the new build. From 1.16.5 onwards it also checks rammers, times a 2.5-kilometre walk east and counts road blocks and signposts in the saved chunks. On 1.12.2 it checks startup and the saved spawn area. Each result is `OK`, `WARN` or `FAIL` in `report.md`. If counts vary or a walk misses the roads, [compare the saved output](docs/testing.md#how-to-compare).
    - `FAIL` stops the release. It means the server did not start, a walk strip never loaded, the rammer check did not pass, or the mod logged an error that the last release did not.
    - Explain each `WARN` in the pull request before you publish. The walk can be more than 15 % slower than the last release even after a second run. The number of road blocks on the walk can differ from the last release by more than 5 %. The walk can also find no roads at all. A different road count is only right in a release that is meant to change the roads, and the changelog must then say so.
    - The class count shows which builds changed. A build of a frozen version, such as 1.12.2, must show no changed classes.

@@ -1,5 +1,9 @@
 package dev.fourwinds.roads;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Supplier;
 import static dev.fourwinds.roads.RoadLayout.Point;
 
 /**
@@ -25,6 +29,7 @@ final class RouteStabilityCheck {
     static void check() {
         long fingerprint=fingerprint();
         assert fingerprint==fingerprint() : "the route planner gives different answers to the same question";
+        assert fingerprint==fingerprint(true) : "scheduling links in reverse changed their plans";
         assert fingerprint==ROUTES : "the route planner now lays roads differently (fingerprint "+fingerprint
                 +"L). A patch release must not move the roads of existing worlds.";
 
@@ -51,12 +56,23 @@ final class RouteStabilityCheck {
     }
 
     static long fingerprint() {
+        return fingerprint(false);
+    }
+
+    private static long fingerprint(boolean parallel) {
         var country=new Country();
-        long hash=0xcbf29ce484222325L;
+        var work=new ArrayList<Supplier<List<RoutePlanner.Plan>>>();
         for (int[] link:LINKS) {
             var a=new Point(link[0],link[1]);
             var b=new Point(link[2],link[3]);
-            var legs=RoutePlanner.plan(a,b,link[4],link[5],country.height(a.x(),a.z()),country.height(b.x(),b.z()),country);
+            work.add(()->RoutePlanner.plan(a,b,link[4],link[5],country.height(a.x(),a.z()),country.height(b.x(),b.z()),country));
+        }
+        // Compare canonical link order, regardless of how workers claimed the jobs.
+        if (parallel) Collections.reverse(work);
+        var plans=parallel?PlanningJobs.all(work):work.stream().map(Supplier::get).toList();
+        if (parallel) Collections.reverse(plans);
+        long hash=0xcbf29ce484222325L;
+        for (var legs:plans) {
             hash=mix(hash,legs==null?-1:legs.size());
             if (legs==null) continue;
             for (var leg:legs) {

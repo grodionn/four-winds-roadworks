@@ -84,7 +84,7 @@ def check(folder):
     forge = "FML" in level
     registry = {str(row["K"]): int(row["V"]) for row in level["FML"]["Registries"]["minecraft:blocks"]["ids"]} if forge else {
         "minecraft:dirt": 3, "minecraft:planks": 5, "minecraft:log": 17, "minecraft:standing_sign": 63,
-        "minecraft:stonebrick": 98, "minecraft:grass_path": 208,
+        "minecraft:stonebrick": 98, "minecraft:gravel": 13,
     }
     masonry = registry["tfc:bricks/andesite" if tfc else "minecraft:stonebrick"]
     expected = (-179, 151, 169) if tfc else (181, 72 if forge else 73, 181)
@@ -93,8 +93,9 @@ def check(folder):
         pavement = {(x, 145, z): masonry for x in (-177, -176) for z in (82, 83, 84)}
     else:
         # Both dry bents, the channel between them and the approach must have the same walking height.
-        pavement = {(105, 67, 360): registry["minecraft:grass_path"], (105, 67, 361): registry["minecraft:dirt"],
-                    (110, 67, 365): registry["minecraft:grass_path"]}
+        # Both 0.6.1 and 0.7.1 place gravel on the near side and coarse dirt on the far side.
+        pavement = {(105, 67, 360): registry["minecraft:gravel"], (105, 67, 361): registry["minecraft:gravel"],
+                    (110, 67, 365): registry["minecraft:dirt"]}
         for x in range(106, 110):
             for z in (x + 255, x + 256):
                 pavement[x, 67, z] = registry["minecraft:planks"]
@@ -113,6 +114,9 @@ def check(folder):
             if (x >> 4, z >> 4) == (int(chunk["xPos"]), int(chunk["zPos"])):
                 index = ((height & 15) << 8) | ((z & 15) << 4) | (x & 15)
                 if sections[height >> 4][index] == block:
+                    if not tfc and (x, height, z) == (110, 67, 365):
+                        data = next(s["Data"] for s in chunk["Sections"] if int(s["Y"]) == height >> 4)
+                        assert (int(data[index // 2]) >> (4 * (index % 2))) & 15 == 1, "expected coarse dirt"
                     found.add((x, height, z))
         for entity in chunk["TileEntities"]:
             if forge:

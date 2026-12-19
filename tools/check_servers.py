@@ -51,7 +51,7 @@ from pathlib import Path
 
 import nbtlib
 
-from saved_world import palette_entry
+from saved_world import palette_entry, road_attachments
 
 SEED = '38473917'
 STRIPS = 20
@@ -354,11 +354,11 @@ def scan(world, walked, pool=None):
         for i in range(0, len(points), 96):
             pending.append(pool.submit(scan_regions, [region], set(points[i:i + 96])))
     parts = [job.result() for job in pending]
-    return {key: sum(p[key] for p in parts) for key in ('chunks', 'roads', 'signs')}
+    return {key: sum(p[key] for p in parts) for key in ('chunks', 'roads', 'signs', 'treads')}
 
 
 def scan_regions(regions, walked):
-    chunks = roads = signs = 0
+    chunks = roads = signs = treads = 0
     for region in regions:
         # Only the walked chunks count. Skip the rest before decompressing and decoding NBT.
         _, rx, rz, _ = region.name.split('.')
@@ -385,12 +385,24 @@ def scan_regions(regions, walked):
                 if walked and (int(level['xPos']), int(level['zPos'])) != (x0 + start // 4 % 32, z0 + start // 128):
                     continue
                 chunks += 1
+                treads += sum(len(tag['floors']) for kind, tag in road_attachments(root) if kind == 'floor')
                 for entity in level.get('block_entities', level.get('TileEntities', [])):
                     if 'fourwinds' in str(entity).lower():
                         signs += 1
                 for section in level.get('sections', level.get('Sections', [])):
                     roads += count_roads(section)
-    return {'chunks': chunks, 'roads': roads, 'signs': signs}
+    return {'chunks': chunks, 'roads': roads, 'signs': signs, 'treads': treads}
+
+
+def quick_start(mc, tfc, strips):
+    """First strip with generated treads on the test seed. Full walks always start at zero."""
+    if strips >= STRIPS or mc == '1.12.2':
+        return 0
+    if mc.startswith('26.') or (tfc and mc == '1.20.1'):
+        return 18
+    if mc == '1.16.5' or (tfc and mc == '1.21.1'):
+        return 7
+    return 1
 
 
 def count_roads(section):
@@ -632,9 +644,7 @@ def check_profile(case, new, args, jdks, work):
                     flags.append('-Dfourwinds.rammerCheck.exit=true')
                 if mc.startswith('26'):
                     flags.append('-Dfourwinds.rammerCheck.at=448,112')
-            # On the test seed the first two strips east of the 1.16.5 spawn are empty.
-            # Strip 7 crosses a road with two signs. Later worlds have a crossing on strip 1.
-            first = (7 if mc == '1.16.5' else 1) if args.quick and args.strips < STRIPS else 0
+            first = quick_start(mc, tfc, args.strips) if args.quick else 0
             measured = stage(new, log, extra_args=flags, walk=args.quick, strips=args.strips, first_strip=first)
             if flags:
                 text = log.read_text(encoding='utf8', errors='replace')
@@ -645,8 +655,8 @@ def check_profile(case, new, args, jdks, work):
                 row['new'] = measured
                 if mc != '1.12.2':
                     measured['first_strip'] = first
-                    if not measured['roads'] and not measured['signs']:
-                        row['warn'].append('no roads or signposts on the short walk')
+                    if not measured['treads']:
+                        row['warn'].append('no generated road treads on the short walk')
                 check_chunks(row, measured, mc, args.strips, 'new')
                 check_errors(row, sorted(problems(log)))
         if args.walk:
@@ -687,8 +697,8 @@ def check_profile(case, new, args, jdks, work):
             n, b = best['new'], best.get('base')
             if b and n.get('walk') and b.get('walk') and n['walk'] > SLOWER * b['walk']:
                 row['warn'].append(f'walk {n["walk"]} s against {b["walk"]} s for the last release')
-            if mc != '1.12.2' and n['roads'] <= best['bare']['roads'] and n['signs'] == 0:
-                row['warn'].append('no roads or signposts on the walk')
+            if mc != '1.12.2' and not n['treads']:
+                row['warn'].append('no generated road treads on the walk')
             if b and b['roads'] and abs(n['roads'] - b['roads']) > 0.05 * b['roads']:
                 row['warn'].append(f'{n["roads"]} road blocks against {b["roads"]} for the last release')
     except Exception as error:   # one broken server must not hide the others
@@ -703,14 +713,15 @@ def report(path, rows):
         value = row.get(label, {}).get(key)
         return '' if value is None else str(value)
     lines = ['| Server | Verdict | Rammers | Server Done s (none / last / new) | Walk s (none / last / new) | Slowest strip s (last / new) '
-             '| Road blocks (none / last / new) | Signposts (last / new) | Classes against the last release |',
-             '| --- | --- | --- | --- | --- | --- | --- | --- | --- |']
+             '| Road blocks (none / last / new) | Treads (last / new) | Signposts (last / new) | Classes against the last release |',
+             '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     for row in rows:
         slowest = ' / '.join(str(max(row.get(k, {}).get('strips') or [0]) or '') for k in ('base', 'new'))
         lines.append(f"| {row['server']} | {row['verdict']} | {row.get('rammers', '')} | "
                      f"{cell(row, 'bare', 'spawn')} / {cell(row, 'base', 'spawn')} / {cell(row, 'new', 'spawn')} | "
                      f"{cell(row, 'bare', 'walk')} / {cell(row, 'base', 'walk')} / {cell(row, 'new', 'walk')} | {slowest} | "
                      f"{cell(row, 'bare', 'roads')} / {cell(row, 'base', 'roads')} / {cell(row, 'new', 'roads')} | "
+                     f"{cell(row, 'base', 'treads')} / {cell(row, 'new', 'treads')} | "
                      f"{cell(row, 'base', 'signs')} / {cell(row, 'new', 'signs')} | {row.get('classes', '')} |")
     notes = [f"- **{row['server']}**: " + '; '.join(row['fail'] + row['warn']) for row in rows if row['fail'] or row['warn']]
     header = []

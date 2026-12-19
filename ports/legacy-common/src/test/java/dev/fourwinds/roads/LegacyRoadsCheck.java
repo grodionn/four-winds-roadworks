@@ -55,13 +55,16 @@ public final class LegacyRoadsCheck {
     private static Coast generate(List<Point> tiles, boolean reserve) {
         Coast land = new Coast();
         land.reserve = reserve;
+        generate(land,tiles);
+        return land;
+    }
+    private static void generate(Coast land,List<Point> tiles) {
         LegacyRoads roads = new LegacyRoads();
         for (Point tile : tiles) {
             land.tileX = tile.x();
             land.tileZ = tile.z();
             roads.generate(land,land.tileX,land.tileZ);
         }
-        return land;
     }
 
     private static void checkRavine(boolean stream) {
@@ -148,7 +151,43 @@ public final class LegacyRoadsCheck {
         require(land.signCount==1,"missing sign at a crossroads");
     }
 
+    // A village in the middle of a dry cell needs a turnoff, on both population grids.
+    private static void checkVillageSpur() {
+        Point village=new Point(64,64);
+        class Village extends Coast {
+            Spur turnoff;
+            @Override public List<Point> villages(int x,int z) { return Collections.singletonList(village); }
+            @Override public void waypost(int x,int y,int z,Spur destination) {
+                if (destination==null) return;
+                require(turnoff==null && destination.village().equals(village),"wrong or duplicate village sign");
+                require(destination.sign().equals(new Point(x,z)) && y==bed(x,z)+1,"misplaced village sign");
+                turnoff=destination;
+            }
+        }
+        for (int shift:new int[]{0,8}) {
+            List<Point> grid=new ArrayList<>();
+            for (int x=-32;x<=80;x+=16) for (int z=-32;z<=80;z+=16) grid.add(new Point(x+shift,z+shift));
+            Village land=new Village();
+            generate(land,grid);
+            Spur spur=land.turnoff;
+            require(spur!=null && spur.point(spur.end(),0).distanceTo(village)==8,"missing village entrance");
+            for (int t=Math.min(spur.turn(),spur.end());t<=Math.max(spur.turn(),spur.end());t++) {
+                Point p=spur.point(t,0);
+                LegacyRoads.Material bed=land.blocks.get(((Coast)land).position(p.x(),64,p.z()));
+                require(bed!=null && bed!=LegacyRoads.Material.AIR,"broken village approach at "+t);
+            }
+            Collections.reverse(grid);
+            Village reversed=new Village();
+            generate(reversed,grid);
+            require(spur.equals(reversed.turnoff) && land.blocks.equals(reversed.blocks),"turnoff depends on chunk order");
+            Coast empty=generate(grid,false);
+            Point door=spur.point(spur.end(),0);
+            require(!empty.blocks.containsKey(empty.position(door.x(),64,door.z())),"fixture already had a village approach");
+        }
+    }
+
     public static void main(String[] args) {
+        checkVillageSpur();
         checkSignposts();
         checkVaults();
         checkPiers();

@@ -39,6 +39,7 @@ class ServerChecks(unittest.TestCase):
         seconds = 3 if self.slow and mod == self.new else 1
         strips = options['strips']
         return dict(spawn=5, done_s=5, chunks=96 * strips, roads=500 if mod else 0, signs=2,
+                    treads=500 if mod else 0,
                     walk=seconds, strips=[seconds / strips] * strips)
 
     def profile(self, name):
@@ -279,6 +280,8 @@ class ServerChecks(unittest.TestCase):
             cx = rx * 16
             nbt = check.nbtlib
             data = nbt.File({'Status': nbt.String('minecraft:full'), 'xPos': nbt.Int(cx), 'zPos': nbt.Int(0),
+                             'fourwindsroadworks': nbt.Compound({'road_tread': nbt.Compound({
+                                 'floors': nbt.IntArray([0, 1, 256])})}),
                              'block_entities': nbt.List([nbt.Compound({'id': nbt.String('fourwinds:sign')})])})
             raw = io.BytesIO()
             data.write(raw)
@@ -287,10 +290,25 @@ class ServerChecks(unittest.TestCase):
             table = bytearray(8192)
             struct.pack_into('>II', table, (cx % 32) * 4, 0x201, 0x301)
             (region / f'r.{rx}.0.mca').write_bytes(table + chunk.ljust(4096, b'\0') * 2)
-        expected = dict(chunks=2, roads=0, signs=2)
+        expected = dict(chunks=2, roads=0, signs=2, treads=6)
         self.assertEqual(check.scan(self.root, walked), expected)
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(check.scan(self.root, walked, pool), expected)
+
+    def test_palette_or_signs_alone_cannot_prove_a_road(self):
+        old = self.launch
+        self.launch = lambda *a, **kw: dict(old(*a, **kw), treads=0)
+        for quick in (True, False):
+            self.args.quick, self.args.walk, self.args.cache_controls = quick, not quick, None
+            row = self.profile('empty-' + str(quick))
+            self.assertEqual(row['verdict'], 'WARN')
+            self.assertIn('no generated road treads', ' '.join(row['warn']))
+
+    def test_short_walk_targets_generated_roads(self):
+        for mc, tfc, first in [('1.16.5', False, 7), ('1.18.2', True, 1), ('1.20.1', True, 18),
+                               ('1.21.1', False, 1), ('1.21.1', True, 7), ('26.3', False, 18)]:
+            self.assertEqual(check.quick_start(mc, tfc, 2), first)
+            self.assertEqual(check.quick_start(mc, tfc, check.STRIPS), 0)
 
     def test_full_length_quick_walk_uses_normal_start(self):
         self.args.quick, self.args.walk, self.args.cache_controls = True, False, None
