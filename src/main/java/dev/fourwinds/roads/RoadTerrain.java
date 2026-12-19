@@ -243,7 +243,9 @@ final class RoadTerrain {
         // Whatever grows on the ground being cut away goes with it, so nothing is left standing on air.
         while (!tunnel && top < RoadGame.maxY(level)-1) {
             BlockState above=level.getBlockState(RoadCompat.atY(pos, top+1));
-            if (above.isAir() || above.is(BlockTags.LEAVES) || !RoadBlocks.canClear(above)) break;
+            // In a deep cut the fruit can be just above the last layer we remove.
+            if (above.isAir() || above.is(BlockTags.LEAVES)
+                    || !RoadBlocks.canClear(above) && !wildFruit(p,pos,above)) break;
             top++;
         }
         for (int y = surface + 1; y <= top; y++) {
