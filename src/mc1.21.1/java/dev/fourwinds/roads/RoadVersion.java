@@ -74,22 +74,12 @@ final class RoadVersion {
         return density.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
     }
 
-    static int surfaceEstimate(ServerLevel level, int x, int z) {
+    static int surfaceEstimate(ServerLevel level, int x, int z, int sea, boolean waterOnly) {
         var source = level.getChunkSource();
         if (!(source.getGenerator() instanceof NoiseBasedChunkGenerator noise)) return Integer.MIN_VALUE;
         var settings = noise.generatorSettings().value().noiseSettings();
         var density = ColumnDensity.of(source.randomState().router().finalDensity());
         int bottom = settings.minY(), top = bottom + settings.height() - 1;
-        // Drop through the open air above the land 64 blocks at a time, then halve the gap to the surface.
-        int hi = top;
-        if (solid(density, x, hi, z)) return Column.pack(hi,false);
-        while (hi - 64 >= bottom && !solid(density, x, hi - 64, z)) hi -= 64;
-        int lo = Math.max(bottom, hi - 64);
-        if (!solid(density, x, lo, z)) return Integer.MIN_VALUE;
-        while (hi - lo > 1) {
-            int mid = (lo + hi) >>> 1;
-            if (solid(density, x, mid, z)) lo = mid; else hi = mid;
-        }
-        return Column.pack(lo,false);
+        return Column.surface(bottom, top, sea, waterOnly, y -> solid(density, x, y, z));
     }
 }

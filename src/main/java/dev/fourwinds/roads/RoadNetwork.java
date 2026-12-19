@@ -99,10 +99,17 @@ final class RoadNetwork {
     private final Cache<String,String> pathRefusals=CacheBuilder.newBuilder().maximumSize(1024).build();
     /** The changes a player made to the plan in the preview: crossroads, roads added, side roads, roads taken out. */
     volatile PlanEdits edits;
-    /** Where each road came from, kept only while the preview shows the plan ({@link #recordOrigins}). */
+    /** Where each road came from, kept only while the preview shows the plan. */
     record Origin(String line,Hub a,Hub b,PlanEdits.Edit edit) {}
-    volatile boolean recordOrigins;
-    private final Map<Route,Origin> origins=new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile Map<Route,Origin> origins;
+
+    void previewDetails(boolean enable) {
+        if (!enable) origins=null;
+        else if (origins==null) origins=new MapMaker().weakKeys().makeMap();
+        places.previewStreets(enable);
+    }
+
+    boolean previewRoads() { return open && RoadConfig.ROADS.get(); }
 
     private RoadNetwork(ServerLevel level) {
         // The world's own settings, opened when the server made its levels; opened here if that hook never ran.
@@ -185,6 +192,7 @@ final class RoadNetwork {
         int cx=RoadGame.chunkX(chunk),cz=RoadGame.chunkZ(chunk);
         int tileX=Math.floorDiv(cx*16,TILE),tileZ=Math.floorDiv(cz*16,TILE);
         var tile=Caches.once(tiles,RoadGame.chunkKey(tileX,tileZ),()->routesFor(tileX,tileZ));
+        if (tile.isEmpty()) return List.of();
         var result=new ArrayList<Route>();
         for (Route route:tile) if (route.touchesChunk(cx,cz,24)) result.add(route);
         return result;
@@ -198,7 +206,7 @@ final class RoadNetwork {
     /** True when a lake of the generator's lake feature placed at this origin would reach a planned road. */
     static boolean keepsLakeOff(WorldGenLevel region,BlockPos origin) {
         var level=region.getLevel();
-        if (level.dimension()!=Level.OVERWORLD) return false;
+        if (level.dimension()!=Level.OVERWORLD || !RoadConfig.ROADS.get() || !RoadFeature.allowed.test(level)) return false;
         int minX=origin.getX()-LAKE_REACH,maxX=origin.getX()+LAKE_REACH-1,minZ=origin.getZ()-LAKE_REACH,maxZ=origin.getZ()+LAKE_REACH-1;
         for (Route route:of(level).near(RoadGame.chunkAt(origin))) {
             int from=route.eastWest()?minX:minZ,to=route.eastWest()?maxX:maxZ;
@@ -225,9 +233,12 @@ final class RoadNetwork {
         return distance2(a,b)<=(long)maxLink*maxLink && linked(a,b)?road(a,b):List.of();
     }
 
-    List<Route> routesFor(int tileX,int tileZ) { return routesFor(tileX,tileZ,null); }
+    List<Route> routesFor(int tileX,int tileZ) { return routesFor(tileX,tileZ,null,null); }
 
-    List<Route> routesFor(int tileX,int tileZ,java.util.function.Consumer<Route> ready) {
+    // A preview already splits the visible tiles between workers. Do not also start the chunk
+    // planners. A cancelled tile returns null, never a partial result that could enter a cache.
+    List<Route> routesFor(int tileX,int tileZ,java.util.function.Consumer<Route> ready,
+            java.util.function.BooleanSupplier requested) {
         int minX=tileX*TILE,minZ=tileZ*TILE,maxX=minX+TILE-1,maxZ=minZ+TILE-1;
         Point middle=new Point(minX+TILE/2,minZ+TILE/2);
         int x=(minX+maxX)/2,z=(minZ+maxZ)/2,margin=TILE/2+32;
@@ -250,14 +261,17 @@ final class RoadNetwork {
         // Each worker takes the links in its own order. Chunks round a new spawn all need the same links, so they plan
         // different ones side by side instead of queueing behind the first. Each link comes out the same either way.
         Collections.shuffle(work,ThreadLocalRandom.current());
-        if (ready!=null) work.replaceAll(task->()->{
-            var routes=task.get();
-            for (Route r:routes)
-                if (r.near(x,z,margin)) ready.accept(r);
-            return routes;
-        });
         var found=new HashSet<Route>();
-        for (var routes:PlanningJobs.all(work)) found.addAll(routes);
+        if (requested==null) {
+            for (var routes:PlanningJobs.all(work)) found.addAll(routes);
+        } else {
+            for (var task:work) {
+                if (!requested.getAsBoolean()) return null;
+                var routes=task.get();
+                if (ready!=null) for (Route r:routes) if (r.near(x,z,margin)) ready.accept(r);
+                found.addAll(routes);
+            }
+        }
         var result=new ArrayList<Route>();
         for (Route r:found) if (r.near(x,z,margin)) result.add(r);
         result.sort(Comparator.comparingInt(Route::route).thenComparingInt(Route::start).thenComparing(Route::eastWest));
@@ -1186,7 +1200,7 @@ final class RoadNetwork {
         if (legs.isEmpty()) return legs;
         var roads=ordinaryNear(legs);
         // During a preview check the previous link is still present. It cannot be its own crossing.
-        if (replacing!=null && recordOrigins) {
+        if (replacing!=null && origins!=null) {
             roads=new ArrayList<>(roads);
             roads.removeIf(r->{
                 var o=origin(r);
@@ -1335,12 +1349,19 @@ final class RoadNetwork {
     }
 
     private List<Route> remember(List<Route> legs,String line,Hub a,Hub b,PlanEdits.Edit edit) {
-        if (recordOrigins) for (Route r:legs) origins.put(r,new Origin(line,a,b,edit));
+        var current=origins;
+        if (current!=null && !legs.isEmpty()) {
+            var origin=new Origin(line,a,b,edit);
+            for (Route r:legs) current.put(r,origin);
+        }
         return legs;
     }
 
-    /** Where a road of the plan came from; null when the preview is not looking ({@link #recordOrigins}). */
-    Origin origin(Route route) { return origins.get(route); }
+    /** Where a road of the plan came from, while the preview is open. */
+    Origin origin(Route route) {
+        var current=origins;
+        return current==null?null:current.get(route);
+    }
 
     /** Why the ordinary road between two places was not built; null when it was, or when it was never planned. */
     String refusal(Hub a,Hub b) {

@@ -67,12 +67,14 @@ public final class RoadMaps {
         var server=level.getServer();
         var data=made.data();
         PAINTER.execute(() -> {
+            if (server.isShutdown()) return;
             byte[] colours;
             try {
                 colours=paint(RoadNetwork.of(level),centerX,centerZ,scale);
             } catch (RuntimeException e) {
                 return;   // the map stays plain parchment
             }
+            if (server.isShutdown()) return;
             server.execute(() -> {
                 System.arraycopy(colours,0,data.colors,0,colours.length);
                 ToolApi.mapPainted(data);
@@ -86,7 +88,7 @@ public final class RoadMaps {
         var out=new byte[128*128];
         var wet=new boolean[128*128];
         for (int pz=0;pz<128;pz++) for (int px=0;px<128;px++)
-            wet[px+pz*128]=Column.wet(network.ground.estimate(minX+px*span+span/2,minZ+pz*span+span/2));
+            wet[px+pz*128]=network.ground.wet(minX+px*span+span/2,minZ+pz*span+span/2);
         // A puddle the size of one pixel is left off: on a map a speck of blue reads as noise, not as water. A river
         // a pixel wide stays, as each of its pixels has wet neighbours along it.
         var drawn=wet.clone();

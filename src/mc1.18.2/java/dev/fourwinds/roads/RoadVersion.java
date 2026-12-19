@@ -64,7 +64,7 @@ final class RoadVersion {
 
     // Vanilla's two getBaseHeight calls traverse the same column. At the first non-air block
     // we already know whether the ocean floor is lower. Keep custom generators on their own API.
-    static int surfaceEstimate(ServerLevel level, int x, int z) {
+    static int surfaceEstimate(ServerLevel level, int x, int z, int sea, boolean waterOnly) {
         var generator = level.getChunkSource().getGenerator();
         if (generator.getClass() != NoiseBasedChunkGenerator.class) return Integer.MIN_VALUE;
         var noise = (NoiseFillInvoker) (Object) generator;

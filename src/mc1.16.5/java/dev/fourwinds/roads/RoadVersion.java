@@ -48,7 +48,7 @@ final class RoadVersion {
 
     // At the first non-air block we know both the surface height and whether the floor
     // is below it. A second trip down the same column would rebuild all four noise columns.
-    static int surfaceEstimate(ServerLevel level, int x, int z) {
+    static int surfaceEstimate(ServerLevel level, int x, int z, int sea, boolean waterOnly) {
         var generator = level.getChunkSource().getGenerator();
         if (generator.getClass() != NoiseBasedChunkGenerator.class) return Integer.MIN_VALUE;
         var surface = Heightmap.Types.WORLD_SURFACE_WG.isOpaque();

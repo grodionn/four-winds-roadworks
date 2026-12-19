@@ -68,15 +68,23 @@ final class GroundSurvey {
      * The lie of the land, packed like {@link #surface}: the top of the generator's final density at one column,
      * with anything below sea level counted as water. It misses only lakes held up by aquifers.
      */
-    int estimate(int x,int z) {
+    int estimate(int x,int z) { return estimate(x,z,false); }
+
+    // Between search nodes the planner often needs just the waterline. The 16-block grid itself
+    // needs a height immediately afterwards, so always record a complete column there.
+    boolean wet(int x,int z) { return Column.wet(estimate(x,z,((x|z)&15)!=0)); }
+
+    private int estimate(int x,int z,boolean waterOnly) {
         long key=Column.key(x,z);
         var stripe=coarse[(int)(it.unimi.dsi.fastutil.HashCommon.mix(key)>>>32)&(STRIPES-1)];
         synchronized (stripe) {
             short known=stripe.get(key);
-            if (known!=MISSING) return known;
+            if (known!=MISSING && (waterOnly || known!=Column.DRY_ONLY)) return known;
         }
-        int value=readEstimate(x,z);
+        int value=readEstimate(x,z,waterOnly);
         synchronized (stripe) {
+            // A simultaneous request for height may have finished while the water test was running.
+            if (value==Column.DRY_ONLY && stripe.get(key)!=MISSING) return value;
             if (stripe.size()>=8192) stripe.clear();
             stripe.put(key,(short)value);
         }
@@ -85,11 +93,12 @@ final class GroundSurvey {
 
     // Share the search lattice with the preview. Fine cartographic detail is used only by the map.
     int estimateOnce(int x,int z) {
-        return ((x|z)&7)==0?estimate(x,z):readEstimate(x,z);
+        return ((x|z)&7)==0?estimate(x,z):readEstimate(x,z,false);
     }
 
-    private int readEstimate(int x,int z) {
-        int c=Boolean.FALSE.equals(noise)?Integer.MIN_VALUE:RoadVersion.surfaceEstimate(world.get(),x,z);
+    private int readEstimate(int x,int z,boolean waterOnly) {
+        int c=Boolean.FALSE.equals(noise)?Integer.MIN_VALUE:RoadVersion.surfaceEstimate(world.get(),x,z,sea,waterOnly);
+        if (c==Column.DRY_ONLY) return c;
         if (c==Integer.MIN_VALUE) return sample(x,z);
         return Column.wet(c)?c:flooded(Column.top(c));
     }

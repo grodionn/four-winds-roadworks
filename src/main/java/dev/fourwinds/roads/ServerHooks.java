@@ -14,6 +14,7 @@ public final class ServerHooks {
 
     /** When the server has stopped: a client back at the title screen reads the shared settings file again. */
     public static void stopped(MinecraftServer server) {
+        WorldPreview.stopped(server);
         WorldSettings.close(server);
     }
 

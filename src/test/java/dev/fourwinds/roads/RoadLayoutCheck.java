@@ -28,6 +28,67 @@ public class RoadLayoutCheck {
         assert knocked && most>0.8 && least<-0.4 && sway.still():most+" "+least;
     }
 
+    // Independent reference for the old density probe, including non-monotone terrain.
+    private static void checkWaterTests() {
+        var random=new java.util.Random(38473917);
+        for (int trial=0;trial<4096;trial++) {
+            int sea=trial%2==0?63:random.nextInt(160)-40;
+            int top=128+random.nextInt(256),bottom=-64;
+            var solid=new boolean[top-bottom+1];
+            for (int i=0;i<solid.length;i++) solid[i]=random.nextInt(100)<(i<top/2?80:5);
+            int hi=top;
+            while (hi-64>=bottom && !solid[hi-64-bottom]) hi-=64;
+            int lo=Math.max(bottom,hi-64);
+            int ref=Integer.MIN_VALUE;
+            if (solid[top-bottom]) ref=top;
+            else if (solid[lo-bottom]) {
+                while (hi-lo>1) {
+                    int mid=(hi+lo)>>1;
+                    if (solid[mid-bottom]) lo=mid; else hi=mid;
+                }
+                ref=lo;
+            }
+            for (boolean waterOnly:List.of(false,true)) {
+                int actual=Column.surface(bottom,top,sea,waterOnly,y->solid[y-bottom]);
+                if (ref==Integer.MIN_VALUE) assert actual==ref;
+                else if (actual==Column.DRY_ONLY) assert waterOnly && ref>=sea-1;
+                else {
+                    assert (Column.wet(actual) || Column.top(actual)<sea-1)==(ref<sea-1);
+                    assert Math.max(Column.top(actual),sea-1)==Math.max(ref,sea-1);
+                }
+            }
+        }
+        int[] probes={0};
+        assert Column.surface(-64,319,63,true,y->{ probes[0]++; return y<=72; })==Column.DRY_ONLY;
+        assert probes[0]==5 : probes[0];
+        assert Column.surface(-64,319,63,false,y->y<=72)==Column.pack(72,false);
+        assert Column.surface(-64,319,63,false,y->false)==Integer.MIN_VALUE;
+        assert Column.surface(-64,319,-20,false,y->y<=-10)==Column.pack(-10,false);
+    }
+
+    private static void checkPreviewTiles() {
+        assert PreviewTerrain.workers(1)==1 && PreviewTerrain.workers(4)==2;
+        assert PreviewTerrain.workers(8)==4 && PreviewTerrain.workers(12)==4 && PreviewTerrain.workers(128)==4;
+        for (double step:new double[]{0.125,0.7,1,3.75,12}) {
+            int w=117,h=73,edge=8;
+            double x0=-13.5,z0=-18.75;
+            int[] pixels=new int[w*h];
+            int[] calls={0};
+            PreviewTerrain.draw(pixels,w,edge,x0,z0,step,-1,(tx,tz)->{
+                calls[0]++;
+                if (tx==0) return null;
+                int[] tile=new int[edge*edge];
+                for (int i=0;i<tile.length;i++) tile[i]=10000*(tz*edge+i/edge)+tx*edge+i%edge;
+                return tile;
+            });
+            for (int j=0;j<h;j++) for (int i=0;i<w;i++) {
+                int x=(int)Math.floor(x0+(i+0.5)*step),z=(int)Math.floor(z0+(j+0.5)*step);
+                assert pixels[j*w+i]==(x>=0 && x<edge?-1:10000*z+x);
+            }
+            if (step<=1) assert calls[0]<=17*11 : calls[0];
+        }
+    }
+
     private static void checkPreviewRoads() {
         int w=64,grass=0xff809860;
         int[] once=new int[w*32],twice=new int[once.length],panned=new int[once.length];
@@ -52,6 +113,11 @@ public class RoadLayoutCheck {
         roads.paint();
         int cross=selected[16*w+32];
         assert (cross&255)>(cross>>16&255);
+        byte[] reused=new byte[once.length];
+        java.util.Arrays.fill(reused,(byte)255);
+        int[] fresh=new int[once.length];
+        new PreviewRoads(fresh,w,0,0,1,1,reused).paint();
+        assert java.util.Arrays.equals(fresh,new int[once.length]);
     }
 
     private static void checkSharedBridge() {
@@ -74,6 +140,8 @@ public class RoadLayoutCheck {
 
 
     public static void main(String[] args) {
+        checkPreviewTiles();
+        checkWaterTests();
         checkPreviewRoads();
         checkTerrainRoutes();
         checkCountryTracks();

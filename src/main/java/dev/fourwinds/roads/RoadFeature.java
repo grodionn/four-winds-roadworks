@@ -37,8 +37,9 @@ final class RoadFeature {
     }
 
     private static boolean build(WorldGenRegion level,ChunkPos chunk) {
-        var status=RoadData.SURFACE.get(level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk)));
-        if (RoadGame.boolOf(status,"roadsPlaced")) return false;
+        // get() creates a persistent attachment. Most chunks have no road and need no tag.
+        var target=level.getChunk(RoadGame.chunkX(chunk),RoadGame.chunkZ(chunk));
+        if (RoadData.SURFACE.has(target) && RoadGame.boolOf(RoadData.SURFACE.get(target),"roadsPlaced")) return false;
         var network=RoadNetwork.of(level.getLevel());
         var routes=network.near(chunk);
         // Most of the world lies off the roads. Such a chunk costs one lookup.
@@ -61,7 +62,7 @@ final class RoadFeature {
             var wall=RoadVerges.wall(terrain,routes,p);
             // A signpost takes the place of a retaining wall beside the road edge.
             if (wall!=null && signs.stream().noneMatch(sign->sign.p().equals(p))) walls.add(wall);
-            if (signs.stream().anyMatch(sign->sign.p().distanceTo(p)<=1)) continue;
+            if (!signs.isEmpty() && signs.stream().anyMatch(sign->sign.p().distanceTo(p)<=1)) continue;
             var shoulder=RoadVerges.shoulder(terrain,routes,p);
             if (shoulder!=null) shoulders.add(shoulder);
         }
@@ -69,7 +70,7 @@ final class RoadFeature {
         for (var shoulder:shoulders) shoulder.build(terrain);
         for (var wall:walls) wall.build(terrain);
         for (var cell:cells) {
-            if (!RoadPaving.build(terrain,cell) || signs.stream().anyMatch(sign->sign.p().equals(cell.p()))) continue;
+            if (!RoadPaving.build(terrain,cell) || !signs.isEmpty() && signs.stream().anyMatch(sign->sign.p().equals(cell.p()))) continue;
             // Under a village gate the beam and its braces stay when the road is tidied before lighting.
             int room=roadside.gateway(cell.p())?3:cell.headroom();
             var floor=new BlockPos(cell.p().x(),cell.y(),cell.p().z());
@@ -85,7 +86,7 @@ final class RoadFeature {
         RoadSites.plan(terrain,routes);
         terrain.clearance.save(level,stop);
         RoadPace.record(level,terrain.clearance.treads());
-        status.putBoolean("roadsPlaced",true);
+        RoadData.SURFACE.get(target).putBoolean("roadsPlaced",true);
         return furnished || stop!=null || !cells.isEmpty() || !signs.isEmpty() || !shoulders.isEmpty();
     }
 

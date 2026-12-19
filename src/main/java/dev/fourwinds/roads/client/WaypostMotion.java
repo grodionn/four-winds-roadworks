@@ -82,7 +82,7 @@ final class WaypostMotion {
             if (near.isEmpty() && arm.still()) continue;
             List<WaypostSway.Head> heads = new ArrayList<>(near.size());
             for (LivingEntity entity : near) heads.add(head(entity, pos, bearings[i]));
-            for (long late = 1; late < passed; late++) arm.tick(new ArrayList<>());
+            for (long late = 1; late < passed; late++) arm.tick(List.of());
             knock = Math.max(knock, arm.tick(heads));
         }
         if (knock > 0.8 && now - lastKnock > QUIET) {

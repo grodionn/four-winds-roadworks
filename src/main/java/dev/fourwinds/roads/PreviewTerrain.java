@@ -4,6 +4,46 @@ package dev.fourwinds.roads;
 final class PreviewTerrain {
     private PreviewTerrain() {}
 
+    // The client still has to render and accept input. Count all tile and road workers together.
+    static int workers(int processors) { return Math.max(1,Math.min(4,processors/2)); }
+
+    interface Tiles { int[] get(int x,int z); }
+
+    /** Fetch a tile once per visible tile row. At close zoom many rows use the very same terrain. */
+    static void draw(int[] out,int width,int edge,double x0,double z0,double step,int unknown,Tiles tiles) {
+        int[] sx=new int[width];
+        int[][] colours=new int[width][];
+        int[] column=new int[width];
+        for (int i=0;i<width;i++) {
+            sx[i]=(int)Math.floor(x0+(i+0.5)*step);
+            column[i]=Math.floorMod(sx[i],edge);
+        }
+        int previous=0;
+        for (int j=0;j<out.length/width;j++) {
+            int sz=(int)Math.floor(z0+(j+0.5)*step),offset=j*width;
+            if (j>0 && sz==previous) {
+                System.arraycopy(out,offset-width,out,offset,width);
+                continue;
+            }
+            int tz=Math.floorDiv(sz,edge);
+            if (j==0 || tz!=Math.floorDiv(previous,edge)) {
+                int last=0;
+                int[] tile=null;
+                for (int i=0;i<width;i++) {
+                    int tx=Math.floorDiv(sx[i],edge);
+                    if (i==0 || tx!=last) { tile=tiles.get(tx,tz); last=tx; }
+                    colours[i]=tile;
+                }
+            }
+            int row=(sz-tz*edge)*edge;
+            for (int i=0;i<width;i++) {
+                int[] tile=colours[i];
+                out[offset+i]=tile==null?unknown:tile[row+column[i]];
+            }
+            previous=sz;
+        }
+    }
+
     static int water(float distance) {
         return mix(0x74C6C5,0x32618C,distance*(2-distance));
     }

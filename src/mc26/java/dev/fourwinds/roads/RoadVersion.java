@@ -19,6 +19,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBufferPool;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 
@@ -57,7 +58,10 @@ final class RoadVersion {
     private static DensitySampler.Bound density(RandomState state, NoiseBasedChunkGenerator noise) {
         var known = SAMPLERS.get();
         if (known == null || known.state() != state) {
-            var samplers = state.samplersWithContext(SamplerContext.builder().enableCaches().build());
+            // The default arena allocates a buffer for every intermediate value, even at a single
+            // point. The game's pool can reuse them within this sampler, private to this thread.
+            var context = SamplerContext.builder().useBufferArena(new DensityBufferPool(1)).enableCaches().build();
+            var samplers = state.samplersWithContext(context);
             known = new Sampler(state, samplers.get(noise.generatorSettings().value().noiseRouter().finalDensity()));
             SAMPLERS.set(known);
         }
@@ -68,22 +72,12 @@ final class RoadVersion {
      * The top of the terrain from the generator's final density alone: no aquifers, no decoration, and no chunk
      * to fill.
      */
-    static int surfaceEstimate(ServerLevel level, int x, int z) {
+    static int surfaceEstimate(ServerLevel level, int x, int z, int sea, boolean waterOnly) {
         var source = level.getChunkSource();
         if (!(source.getGenerator() instanceof NoiseBasedChunkGenerator noise)) return Integer.MIN_VALUE;
         var settings = noise.generatorSettings().value().noiseSettings();
         var density = density(source.randomState(), noise);
         int bottom = settings.minY(), top = bottom + settings.height() - 1;
-        // Drop through the open air above the land 64 blocks at a time, then halve the gap to the surface.
-        int hi = top;
-        if (density.sampleValue(x, hi, z) > 0) return Column.pack(hi,false);
-        while (hi - 64 >= bottom && !(density.sampleValue(x, hi - 64, z) > 0)) hi -= 64;
-        int lo = Math.max(bottom, hi - 64);
-        if (!(density.sampleValue(x, lo, z) > 0)) return Integer.MIN_VALUE;
-        while (hi - lo > 1) {
-            int mid = (lo + hi) >>> 1;
-            if (density.sampleValue(x, mid, z) > 0) lo = mid; else hi = mid;
-        }
-        return Column.pack(lo,false);
+        return Column.surface(bottom, top, sea, waterOnly, y -> density.sampleValue(x, y, z) > 0);
     }
 }

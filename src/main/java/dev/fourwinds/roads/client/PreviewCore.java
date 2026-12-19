@@ -80,6 +80,8 @@ public abstract class PreviewCore extends Screen {
     private double pressX, pressY, pressU, pressV;
 
     // The picture last drawn for the screen: the plan's version, the view and the size it was drawn for.
+    private int[] pixels;
+    private byte[] coverage;
     private int uploaded=-1, renderedSize,renderedRows;
     private double renderedU=-1, renderedV, renderedSpan;
     // The part of the plan's picture in view, in its pixels: from (viewU, viewV), viewSpan across.
@@ -509,7 +511,12 @@ public abstract class PreviewCore extends Screen {
         int rows=Math.max(1,(int)Math.round(size*visible/(double)side));
         if (v>0 && (v!=uploaded || rows!=renderedRows || viewU!=renderedU || viewV!=renderedV || viewSpan!=renderedSpan || size!=renderedSize || selected!=renderedSelection)) {
             double top=viewV+(bandHeight-mapY)*viewSpan/side;
-            upload(session.render(viewU,top,viewSpan,size,rows,size/(double)side,selected),size,rows);
+            if (pixels==null || pixels.length!=size*rows) {
+                pixels=new int[size*rows];
+                coverage=new byte[pixels.length];
+            }
+            session.render(viewU,top,viewSpan,size,size/(double)side,selected,pixels,coverage);
+            upload(pixels,size,rows);
             renderedRows=rows;
             uploaded=v;
             renderedSelection=selected;
@@ -542,8 +549,8 @@ public abstract class PreviewCore extends Screen {
         ops.clear();
         map=uploaded<0?null:new MapView(mapX,bandHeight,side,visible,renderedSize,renderedRows);
         if (map==null) fill(0,0,width,height,0xff262626);
-        var hover=mouseOnMap(mouseX,mouseY)?pickAt(mouseX,mouseY):null;
-        boolean pointing=hover!=null && !dragging && pending==null;
+        var hover=!dragging && pending==null && mouseOnMap(mouseX,mouseY)?pickAt(mouseX,mouseY):null;
+        boolean pointing=hover!=null;
         Component problem=pointing && tool==Tool.ROAD?session.pathProblem(first,hover):null;
         if (first!=null && pointing) band(first,hover,problem==null?YELLOW:RED);
         boolean cutting=pointing && tool==Tool.REMOVE && session.traceCut(hover,this::highlight);

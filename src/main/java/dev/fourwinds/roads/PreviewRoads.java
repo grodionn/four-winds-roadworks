@@ -19,6 +19,10 @@ final class PreviewRoads {
     private final byte[] mask;
 
     PreviewRoads(int[] ground,int width,double left,double top,double perBlock,double scale) {
+        this(ground,width,left,top,perBlock,scale,new byte[ground.length]);
+    }
+
+    PreviewRoads(int[] ground,int width,double left,double top,double perBlock,double scale,byte[] mask) {
         this.ground=ground;
         this.width=width;
         height=ground.length/width;
@@ -26,7 +30,8 @@ final class PreviewRoads {
         this.top=top;
         this.perBlock=perBlock;
         this.scale=scale;
-        mask=new byte[ground.length];
+        this.mask=mask;
+        java.util.Arrays.fill(mask,(byte)0);
     }
 
     void street(int row,int from,int to,boolean edge) {

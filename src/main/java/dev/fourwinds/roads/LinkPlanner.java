@@ -226,7 +226,7 @@ final class LinkPlanner {
         }
 
         @Override public int height(int x,int z) { return Math.max(Column.top(ground.estimate(x,z)),floor); }
-        @Override public boolean wet(int x,int z) { return Column.wet(ground.estimate(x,z)); }
+        @Override public boolean wet(int x,int z) { return ground.wet(x,z); }
         @Override public boolean sea(int x,int z) { return wet(x,z) && places.ocean(x,sea,z); }
 
         @Override public int occupied(int x,int z,int y) {
