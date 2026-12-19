@@ -249,8 +249,11 @@ def run_twice(row, source, work, loader, mc, mod, java, log, **options):
         return run_server(source, prepare(source, work), loader, mc, mod, java, log, **options)
     except StartFailed as error:
         row['launches'] = row.get('launches', 1) + 1
+        # Preserve the failed attempt before the retry overwrites the log and world.
+        saved = log.with_name(f'{log.stem}-failed-{time.time_ns()}.log')
+        shutil.copyfile(log, saved)
         first = next((line for line in log.read_text(encoding='utf8', errors='replace').splitlines() if 'Exception' in line), str(error))
-        row['warn'].append(f'{log.stem}: the server failed to start once ({first.strip()[:160]})')
+        row['warn'].append(f'{log.stem}: the server failed to start once ({first.strip()[:160]}), see {saved.name}')
         return run_server(source, prepare(source, work), loader, mc, mod, java, log, **options)
 
 
@@ -302,8 +305,11 @@ def run_server(source, srv, loader, mc, mod, java, log, extra_args=(), walk=Fals
         try:
             if not walk:   # the rammer check stops the server itself
                 proc.wait(timeout=timeout)
-                if proc.returncode or 'Done (' not in log.read_text(encoding='utf8', errors='replace'):
+                text = log.read_text(encoding='utf8', errors='replace')
+                if proc.returncode or 'Done (' not in text:
                     raise StartFailed(f'the server stopped with code {proc.returncode} before it was ready')
+                if mc == '1.21.1':
+                    require_final_save(text)
                 result['seconds'] = round(time.time() - start, 1)
                 return result
             # The 26.x test forces a 5x5 area and starts asynchronously. A walk

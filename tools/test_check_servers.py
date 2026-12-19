@@ -59,6 +59,32 @@ class ServerChecks(unittest.TestCase):
         self.assertNotIn('-Dfourwinds.rammerCheck.exit=true', options['extra_args'])
         self.assertEqual(options['first_strip'], 7)
 
+    def test_failed_start_log_survives_retry(self):
+        row = dict(warn=[])
+        log = self.root / 'retry.log'
+        log.write_text('loader Exception', encoding='utf8')
+
+        def run(*args, **options):
+            if row.get('launches') != 2:
+                raise check.StartFailed('loader')
+            log.write_text('Done', encoding='utf8')
+            return {'seconds': 5}
+
+        with patch.object(check, 'run_server', run), patch.object(check, 'prepare'):
+            result = check.run_twice(row, self.source, self.root, 'fabric', '1.16.5', None, 'java', log)
+        saved, = self.root.glob('retry-failed-*.log')
+        self.assertEqual((result, saved.read_text(), log.read_text()), ({'seconds': 5}, 'loader Exception', 'Done'))
+        self.assertIn(saved.name, row['warn'][0])
+
+    def test_self_stopping_1211_server_requires_final_save(self):
+        log = self.root / 'rammers.log'
+        proc = Mock(returncode=0)
+        proc.poll.return_value = 0
+        proc.wait.side_effect = lambda **kw: log.write_text('Done (1s)\nRammer check: PASSED\n', encoding='utf8')
+        with patch.object(check, 'launch', return_value=[]), patch.object(check.subprocess, 'Popen', return_value=proc):
+            with self.assertRaisesRegex(RuntimeError, 'final dimension save'):
+                check.run_server(self.source, self.root, 'neo', '1.21.1', None, 'java', log, walk=False)
+
     def test_legacy_spawn_reads_shutdown_save_without_rcon_flush(self):
         srv = self.root / 'legacy'
         srv.mkdir()
