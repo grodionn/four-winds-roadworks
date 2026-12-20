@@ -19,6 +19,7 @@ final class RoutePlanner {
     interface Ground {
         int height(int x,int z);
         boolean wet(int x,int z);
+        default boolean cachesWaterline() { return false; }
         /** A full lattice sample. A survey can supply both answers in one lookup. */
         default int column(int x,int z) {
             boolean water=wet(x,z);
@@ -60,6 +61,12 @@ final class RoutePlanner {
      * or only by a long causeway, a deep cutting or a high bank.
      */
     static List<Plan> plan(Point a,Point b,int width,long salt,int heightA,int heightB,Ground ground) {
+        try (var draft=PreviewDrafts.begin(a,b)) {
+            return plan(a,b,width,salt,heightA,heightB,ground,draft);
+        }
+    }
+
+    private static List<Plan> plan(Point a,Point b,int width,long salt,int heightA,int heightB,Ground ground,PreviewDrafts.Trace draft) {
         double direct=Math.hypot(b.x()-a.x(),b.z()-a.z());
         // A rough line on a coarse lattice first: it rules out a hopeless link cheaply and marks the corridor in which
         // the fine lattice is searched.
@@ -68,11 +75,15 @@ final class RoutePlanner {
         if (direct>=4*RouteSearch.COARSE) {
             corridor=RouteSearch.search(a,b,new SearchGround(a,b,reach,ground,RouteSearch.COARSE,null));
             if (corridor==null) return null;
+            if (draft!=null) draft.corridor(corridor);
         }
         var land=new SearchGround(a,b,reach,ground,RouteSearch.LATTICE,corridor);
         List<Point> line=direct<2*RouteSearch.LATTICE?new ArrayList<>(List.of(a,b)):RouteSearch.search(a,b,land);
         // The rough line can lead into a valley too steep for the road. Then the fine lattice is searched in full.
-        if (line==null && corridor!=null) line=RouteSearch.search(a,b,land=new SearchGround(a,b,reach,ground,RouteSearch.LATTICE,null));
+        if (line==null && corridor!=null) {
+            if (draft!=null) draft.corridor(null);
+            line=RouteSearch.search(a,b,land=new SearchGround(a,b,reach,ground,RouteSearch.LATTICE,null));
+        }
         if (line==null) return null;
         line=RouteLine.pull(line,land);
         line=RouteLine.meander(line,salt,land);

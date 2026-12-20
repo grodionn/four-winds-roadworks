@@ -13,7 +13,6 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -143,22 +142,34 @@ public final class RoadClearance {
             if (rows[i]>=0) {
                 var top=floor.above(headroom);
                 trimGrowth(chunk,top);
-                if (top.getY()+2<RoadGame.maxY(chunk)) {
-                    var leaf=top.above();
-                    var state=chunk.getBlockState(leaf);
-                    if (!state.isAir() && looseLeaf(state)) {
-                        if (canopy==null) canopy=new ArrayList<>();
-                        canopy.add(leaf);
-                    }
-                }
             }
             for (int h=1;h<=headroom;h++) {
                 var goal=h==1 && rows[i+2]>0 ? palette.get(rows[i+2]-1) : Blocks.AIR.defaultBlockState();
-                restore(chunk,floor.above(h),goal);
+                var pos=floor.above(h);
+                // Six blocks are inspected for late growth. A rider only needs three
+                // clear blocks above the walking surface. Keep live branches higher up.
+                if (rows[i]>=0 && ForestClearance.aboveRider(h,rows[i+2]>0)) {
+                    var state=chunk.getBlockState(pos);
+                    if (state.is(BlockTags.LEAVES) || Trees.mushroom(state) && !state.is(Blocks.MUSHROOM_STEM)) continue;
+                }
+                restore(chunk,pos,goal);
+            }
+            if (rows[i]>=0) {
+                var leaf=floor.above(rows[i+2]>0?5:4);
+                if (leaf.getY()<RoadGame.maxY(chunk) && Trees.looseLeaf(chunk.getBlockState(leaf))) {
+                    if (canopy==null) canopy=new ArrayList<>();
+                    canopy.add(leaf);
+                }
             }
         }
         // A neighbour in the next lane can still be holding a leaf up until its clearance is restored.
-        if (canopy!=null) for (var pos:canopy) clearLooseLeaves(chunk,pos);
+        if (canopy!=null) {
+            var visited=new java.util.HashSet<BlockPos>();
+            int min=RoadGame.minY(chunk),max=RoadGame.maxY(chunk);
+            for (var pos:canopy) Trees.trim(pos,visited,
+                    p->p.getY()>=min && p.getY()<max && (p.getX()>>4)==(pos.getX()>>4) && (p.getZ()>>4)==(pos.getZ()>>4),
+                    chunk::getBlockState,p->false,p->RoadGame.setBlock(chunk,p,Blocks.AIR.defaultBlockState()));
+        }
         // TFC's forest soil patches cross chunk borders. Match the undisturbed layer below the
         // original surface only after all neighbouring decorators have had their turn.
         int[] finishes=RoadGame.intsOf(data,"soilFinishes");
@@ -201,34 +212,6 @@ public final class RoadClearance {
         }
         RoadData.PENDING.remove(chunk);
         RoadGame.markUnsaved(chunk);
-    }
-
-    // The last pass can leave a small, detached patch one row above a rider's clearance.
-    // Leaf distances may be stale until the first tick. Require air on every exposed face in this chunk.
-    private static void clearLooseLeaves(ChunkAccess chunk,BlockPos start) {
-        var first=chunk.getBlockState(start);
-        if (first.isAir() || !looseLeaf(first)) return;
-        var patch=new ArrayList<BlockPos>(4);
-        patch.add(start);
-        for (int i=0;i<patch.size();i++) {
-            var p=patch.get(i);
-            int x=p.getX()&15,z=p.getZ()&15;
-            if (x==0 || x==15 || z==0 || z==15) return;
-            for (var direction:Direction.values()) {
-                var next=p.relative(direction);
-                var state=chunk.getBlockState(next);
-                if (state.isAir() || patch.contains(next)) continue;
-                if (next.getY()!=start.getY() || patch.size()==4 || state.getBlock()!=first.getBlock() || !looseLeaf(state)) return;
-                patch.add(next);
-            }
-        }
-        for (var p:patch) RoadGame.setBlock(chunk,p,Blocks.AIR.defaultBlockState());
-    }
-
-    private static boolean looseLeaf(BlockState state) {
-        return state.is(BlockTags.LEAVES) && state.hasProperty(LeavesBlock.DISTANCE)
-                && state.hasProperty(LeavesBlock.PERSISTENT) && !state.getValue(LeavesBlock.PERSISTENT)
-                && state.getFluidState().isEmpty() && !RoadCompat.hasBlockEntity(state) && RoadBlocks.canClear(state);
     }
 
     private static void trimGrowth(ChunkAccess chunk,BlockPos top) {

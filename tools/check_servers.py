@@ -19,17 +19,15 @@ invocation to save each successful phase under --work. Repeat the same command a
 Only exact matches with intact logs are reused. A slow walk still triggers a fresh pair.
 
 A server folder is a clean server for one build, named server-<loader>-<minecraft>, or
-server-<loader>-tfc-<minecraft> with TerraFirmaCraft and its world type. Loaders are fabric, forge, neo and
-legacy-fabric. Put the loader's own API mods in its mods folder (Fabric API). The script never changes those
+server-<loader>-tfc-<minecraft> with TerraFirmaCraft and its world type. Loaders are fabric, forge and neo. Archived 1.12.2 profiles are skipped.
+Put the loader's own API mods in its mods folder (Fabric API). The script never changes those
 folders: it works in copies under --work.
 
     python tools/check_servers.py --servers D:/qa/servers --new build/distributions/v0.6.2 \\
         --base D:/qa/release-0.6.1 --work D:/qa/check-0.6.2 --rammers --walk \\
         --jdk 8="C:/Program Files/Java/jdk8" --jdk 17=... --jdk 21=... --jdk 25=...
 
-It writes report.md and results.jsonl in --work and exits with 1 when a build fails. Minecraft 1.12.2 has no
-command that loads chunks without a player, so its builds are checked on the spawn area alone. Requires
-Python 3.11+ and nbtlib.
+It writes report.md and results.jsonl in --work and exits with 1 when a build fails. Requires Python 3.11+ and nbtlib.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
@@ -84,8 +82,8 @@ def servers(roots, only):
     found = {}
     for root in roots:
         for folder in sorted(Path(root).glob('server-*')):
-            match = re.fullmatch(r'server-(fabric|forge|neo|legacy-fabric)(-tfc)?-(\d+\.\d+(?:\.\d+)?)', folder.name)
-            if match and folder.name not in found and (not only or any(o in folder.name for o in only)):
+            match = re.fullmatch(r'server-(fabric|forge|neo)(-tfc)?-(\d+\.\d+(?:\.\d+)?)', folder.name)
+            if match and match.group(3) != '1.12.2' and folder.name not in found and (not only or any(o in folder.name for o in only)):
                 found[folder.name] = (folder, match.group(1), bool(match.group(2)), match.group(3))
     return sorted(found.values(), key=lambda s: (version_key(s[3]), s[1], s[2]))
 

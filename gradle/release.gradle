@@ -1,4 +1,3 @@
-// Also applied by the standalone Gradle 4.9 build for Forge 1.12.2.
 def repository = buildscript.sourceFile.parentFile.parentFile
 def metadata = new Properties()
 new File(repository, 'gradle.properties').withInputStream { metadata.load(it) }

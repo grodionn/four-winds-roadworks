@@ -85,6 +85,12 @@ class ServerChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'final dimension save'):
                 check.run_server(self.source, self.root, 'neo', '1.21.1', None, 'java', log, walk=False)
 
+    def test_archived_profiles_are_not_selected_for_new_releases(self):
+        for loader in ('forge', 'forge-tfc', 'legacy-fabric'):
+            (self.root / f'server-{loader}-1.12.2').mkdir()
+        self.assertEqual(check.servers([self.root], []), [self.case])
+        self.assertEqual(check.servers([self.root], ['1.12.2']), [])
+
     def test_legacy_spawn_reads_shutdown_save_without_rcon_flush(self):
         srv = self.root / 'legacy'
         srv.mkdir()

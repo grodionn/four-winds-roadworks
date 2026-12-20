@@ -54,11 +54,14 @@ public abstract class PreviewCore extends Screen {
     private boolean exportQueued;
     private AbstractWidget exportButton;
     private WorldPreview.Pick pendingFrom,pendingTo;
+    private WorldPreview.Pick focusedFrom,focusedTo;
+    private boolean resolving;
     private boolean retryFromStart;
     private Component message;
     // True when the line under the map is good news (the plan exported), not a refusal.
     private boolean messageGood;
     private boolean decided, back;
+    private final PreviewClient.LoadProgress loadProgress;
 
     // The view: one of ZOOMS (1 shows the 2 km round the spawn the plan starts with, 1 to start with), and the
     // picture's pixel in the middle of the map. The map has no edge: it is planned as the view comes to it.
@@ -74,6 +77,12 @@ public abstract class PreviewCore extends Screen {
     // The first row of the change list shown; -1 keeps the newest in sight.
     private int listFrom=-1;
     private int pressButton;
+    private int cpuX,cpuY,cpuWidth;
+    private boolean slidingCpu;
+    private int shownCpuMode=-1;
+    private Component cpuLabel;
+    private List<Component> cpuTooltip;
+    private static final String[] CPU_MODES={"eco","low","balanced","high","turbo"};
     private double centerU=Double.NaN, centerV;
     private int mapX, mapY, side, panelX, panelW;
     private boolean pressed, dragging;
@@ -83,6 +92,9 @@ public abstract class PreviewCore extends Screen {
     private int[] pixels;
     private byte[] coverage;
     private int uploaded=-1, renderedSize,renderedRows;
+    private long uploadTime;
+    protected int slideX,slideY,padX,padY;
+    protected boolean canSlideTexture() { return false; }
     private double renderedU=-1, renderedV, renderedSpan;
     // The part of the plan's picture in view, in its pixels: from (viewU, viewV), viewSpan across.
     private double viewU, viewV, viewSpan;
@@ -99,6 +111,9 @@ public abstract class PreviewCore extends Screen {
     protected PreviewCore(WorldPreview.Session session) {
         super(RoadGame.translated(T+"title"));
         this.session=session;
+        // Capture the current loading screen before PreviewClient replaces it. Settings can reopen this editor.
+        var loading=SettingsGui.current(net.minecraft.client.Minecraft.getInstance());
+        loadProgress=loading instanceof PreviewClient.LoadProgress tracker?tracker:null;
     }
 
     // ---- what each family of versions does -----------------------------------------------------------------
@@ -134,7 +149,7 @@ public abstract class PreviewCore extends Screen {
     private Sheet sheet=Sheet.MAP;
     private WorldPreview.Session.Selection selected,renderedSelection;
     private boolean reshaping,compact,narrow,refresh=true;
-    private int bandHeight,edge,bh,inset,trayX,trayWidth,trayY,toolsW,layoutEdits=-1;
+    private int bandHeight,edge,bh,inset,trayX,trayWidth,trayY,toolsW,zoomW,zDigits=4,layoutEdits=-1;
     private int dialogX,dialogY,dialogWidth,dialogHeight;
     private int handle=-1;
     private boolean insert;
@@ -162,6 +177,7 @@ public abstract class PreviewCore extends Screen {
     private void refreshButtons() { refresh=true; }
     private void open(Sheet next) {
         if (next==Sheet.PLAN && sheet!=next) message=null;
+        finishCpuDrag();
         pressed=dragging=false;
         handle=-1;
         moving=null;
@@ -194,6 +210,7 @@ public abstract class PreviewCore extends Screen {
         mapX=(width-side)/2;
         mapY=(height-side)/2;
         toolsW=bh+2*inset;
+        zoomW=Math.max(bh+2*inset,font.width("-"+"0".repeat(zDigits))+13);
         if (!narrow) {
             int labelWidth=0;
             for (Tool t:TOOLS) {
@@ -233,15 +250,21 @@ public abstract class PreviewCore extends Screen {
             control(edge+inset,top+i*(bh+GAP),toolsW-2*inset,narrow?null:tr(t==Tool.ROAD?"build":id),icons[i],
                     keyed(tr(id+".hint"),TOOL_KEYS[i]),!narrow,tool==t,()->choose(t));
         }
-        x=width-edge-inset-bh;
-        zoomIn=action(x,top,bh,null,Icon.PLUS,keyed(tr("zoom_in"),"+"),()->key(KEY_EQUAL,0));
-        zoomOut=action(x,top+bh+GAP,bh,null,Icon.MINUS,keyed(tr("zoom_out"),"-"),()->key(KEY_MINUS,0));
-        action(x,top+2*(bh+GAP),bh,null,Icon.HOME,keyed(tr("home"),"Home"),()->key(KEY_HOME,0));
+        x=width-edge-zoomW+inset;
+        int buttonW=zoomW-2*inset;
+        zoomIn=action(x,top,buttonW,null,Icon.PLUS,keyed(tr("zoom_in"),"+"),()->key(KEY_EQUAL,0));
+        zoomOut=action(x,top+bh+GAP,buttonW,null,Icon.MINUS,keyed(tr("zoom_out"),"-"),()->key(KEY_MINUS,0));
+        action(x,top+2*(bh+GAP),buttonW,null,Icon.HOME,keyed(tr("home"),"Home"),()->key(KEY_HOME,0));
         y=height-bandHeight+(bandHeight-bh)/2;
         var exit=tr("exit");
         var create=tr("button.create");
         exitWidth=Math.max(narrow?44:54,font.width(exit.getString())+10);
         createWidth=Math.max(narrow?78:98,font.width(create.getString())+(narrow?10:30));
+        shownCpuMode=-1;
+        cpuX=edge+exitWidth+5;
+        cpuY=y;
+        int room=width-edge-createWidth-5-cpuX;
+        cpuWidth=session.adjustableCpu() && room>=36?Math.min(114,Math.max(36,room/2)):0;
         action(edge,y,exitWidth,exit,null,tr("button.back.hint"),()->open(Sheet.EXIT));
         createButton=action(width-edge-createWidth,y,createWidth,create,narrow?null:Icon.CHECK,tr("button.create.hint"),()->decide(true));
         boolean types=tool==Tool.ROAD || selected!=null;
@@ -347,8 +370,8 @@ public abstract class PreviewCore extends Screen {
 
     // ---- keys ----------------------------------------------------------------------------------------------
 
-    // GLFW's key numbers and modifier bits, the same on every version.
-    private static final int KEY_ESCAPE=256, KEY_DELETE=261, KEY_RIGHT=262, KEY_LEFT=263, KEY_DOWN=264, KEY_UP=265, KEY_HOME=268,
+    // Editor bindings use GLFW numbering. The SDL client translates input at the screen boundary.
+    static final int KEY_ESCAPE=256, KEY_DELETE=261, KEY_RIGHT=262, KEY_LEFT=263, KEY_DOWN=264, KEY_UP=265, KEY_HOME=268,
             KEY_EQUAL=61, KEY_MINUS=45, KEY_KP_ADD=334, KEY_KP_SUBTRACT=333, MOD_SHIFT=1, MOD_CONTROL=2, MOD_SUPER=8;
 
     /**
@@ -360,6 +383,7 @@ public abstract class PreviewCore extends Screen {
         if (decided) return true;
         boolean control=(modifiers&(MOD_CONTROL|MOD_SUPER))!=0,shift=(modifiers&MOD_SHIFT)!=0;
         if (control && key=='S' && (sheet==Sheet.MAP || sheet==Sheet.PLAN)) { export(); return true; }
+        if (resolving && (key==KEY_ESCAPE || control && key=='Z')) { cancelClicks(); return true; }
         if (pending!=null) return true;
         if (key==KEY_ESCAPE) {
             if (sheet!=Sheet.MAP) open(Sheet.MAP);
@@ -505,18 +529,34 @@ public abstract class PreviewCore extends Screen {
         if (refresh || layoutEdits!=session.edits()) rebuild();
         int v=session.version.get();
         fit();
+        resolveClicks();
         double scale=Math.max(1,minecraft.getWindow().getGuiScale());
-        int size=(int)Math.min(1920,Math.round(side*scale));
         int visible=height-2*bandHeight;
-        int rows=Math.max(1,(int)Math.round(size*visible/(double)side));
-        if (v>0 && (v!=uploaded || rows!=renderedRows || viewU!=renderedU || viewV!=renderedV || viewSpan!=renderedSpan || size!=renderedSize || selected!=renderedSelection)) {
-            double top=viewV+(bandHeight-mapY)*viewSpan/side;
+        int fullWidth=side+2*padX,fullHeight=visible+2*padY;
+        double density=Math.min(1920.0/side,scale);
+        int size=Math.max(1,(int)Math.round(fullWidth*density));
+        int rows=Math.max(1,(int)Math.round(size*fullHeight/(double)fullWidth));
+        // Only slide inside a fully covered rectangle. The next texture is recentred
+        // before a single pixel of the render target could be exposed.
+        slideX=slideY=0;
+        boolean sameSize=rows==renderedRows && size==renderedSize && viewSpan==renderedSpan;
+        boolean slide=dragging && handle<0 && canSlideTexture() && uploaded>0 && sameSize &&
+                selected==renderedSelection && (v==uploaded || System.nanoTime()-uploadTime<66_000_000L);
+        if (slide) {
+            double dx=(renderedU-viewU)*side/viewSpan,dy=(renderedV-viewV)*side/viewSpan;
+            slide=MapScale.covered(dx,dy,padX,padY);
+            if (slide) { slideX=(int)Math.round(dx); slideY=(int)Math.round(dy); }
+        }
+        if (!slide && v>0 && (v!=uploaded || !sameSize || viewU!=renderedU || viewV!=renderedV || selected!=renderedSelection)) {
+            double unit=viewSpan/side;
+            double top=viewV+(bandHeight-mapY-padY)*unit;
             if (pixels==null || pixels.length!=size*rows) {
                 pixels=new int[size*rows];
                 coverage=new byte[pixels.length];
             }
-            session.render(viewU,top,viewSpan,size,size/(double)side,selected,pixels,coverage);
+            session.render(viewU-padX*unit,top,viewSpan+2*padX*unit,size,size/(double)fullWidth,selected,pixels,coverage,viewSpan);
             upload(pixels,size,rows);
+            uploadTime=System.nanoTime();
             renderedRows=rows;
             uploaded=v;
             renderedSelection=selected;
@@ -549,7 +589,10 @@ public abstract class PreviewCore extends Screen {
         ops.clear();
         map=uploaded<0?null:new MapView(mapX,bandHeight,side,visible,renderedSize,renderedRows);
         if (map==null) fill(0,0,width,height,0xff262626);
-        var hover=!dragging && pending==null && mouseOnMap(mouseX,mouseY)?pickAt(mouseX,mouseY):null;
+        // Use the live view even before the first terrain upload. Hints never invalidate the texture.
+        if (sheet==Sheet.MAP && !decided && !dragging && pending==null && visible>0)
+            session.drawDrafts(viewU,viewV+(bandHeight-mapY)*viewSpan/side,viewSpan,side,visible,this::draftDot);
+        var hover=!dragging && !slidingCpu && pending==null && mouseOnMap(mouseX,mouseY)?pickAt(mouseX,mouseY):null;
         boolean pointing=hover!=null;
         Component problem=pointing && tool==Tool.ROAD?session.pathProblem(first,hover):null;
         if (first!=null && pointing) band(first,hover,problem==null?YELLOW:RED);
@@ -573,9 +616,18 @@ public abstract class PreviewCore extends Screen {
         Component status=decided?tr(back?"going_back":"creating")
                 :pending!=null?tr("tool.road.planning"):message!=null?message:session.busy()?session.status():null;
         int ink=decided?GREY:pending!=null?YELLOW:message!=null?(messageGood?GREEN:RED):GREY;
+        if (sheet==Sheet.MAP && !decided && visible>0) rulers();
         toolbar(mouseX,mouseY,status,ink);
-        if (pointing && moving==null) {
+        if (!decided && !slidingCpu && mouseOnMap(mouseX,mouseY)) {
             var lines=new ArrayList<Component>();
+            // Report the raw block under the mouse, even if a nearby road wins the hit test.
+            double scaleAtCursor=viewSpan*WorldPreview.PIXEL/side;
+            int x=MapScale.block(session.minX+viewU*WorldPreview.PIXEL,scaleAtCursor,mouseX-mapX);
+            int z=MapScale.block(session.minZ+viewV*WorldPreview.PIXEL,scaleAtCursor,mouseY-mapY);
+            lines.add(RoadGame.literal("X").withStyle(ChatFormatting.GOLD)
+                    .append(RoadGame.literal(" "+x+"   ").withStyle(ChatFormatting.WHITE))
+                    .append("Z").append(RoadGame.literal(" "+z).withStyle(ChatFormatting.WHITE)));
+            if (!pointing || moving!=null) { box(lines,mouseX,mouseY); return; }
             if (problem!=null) lines.add(problem.copy().withStyle(ChatFormatting.RED));
             else if (first!=null) {
                 long distance=Math.round(Math.hypot((double)hover.x()-first.x(),(double)hover.z()-first.z()));
@@ -590,7 +642,8 @@ public abstract class PreviewCore extends Screen {
                     if (!hover.road() && session.villagePath(u,vAt,viewSpan)) lines.add(tr("info.village_path"));
                     else {
                         var info=session.info(hover);
-                        lines.addAll(info.subList(0,Math.min(info.size(),hover.road()?2:3)));
+                        int skip=hover.road()?0:Math.min(1,info.size());
+                        lines.addAll(info.subList(skip,Math.min(info.size(),hover.road()?2:3)));
                     }
                 }
             }
@@ -627,6 +680,70 @@ public abstract class PreviewCore extends Screen {
         if (font.width(value.getString())<=w) return value;
         return RoadGame.literal(font.plainSubstrByWidth(value.getString(),Math.max(1,w-8))+"…");
     }
+    private boolean onCpu(double x,double y) {
+        return !decided && sheet==Sheet.MAP && cpuWidth>0 && x>=cpuX && x<cpuX+cpuWidth && y>=cpuY && y<cpuY+bh;
+    }
+
+    private void slideCpu(double x) {
+        double fraction=Math.max(0,Math.min(1,(x-cpuX-5)/(cpuWidth-10)));
+        session.cpuMode((int)Math.round(fraction*(CPU_MODES.length-1)));
+    }
+
+    private void finishCpuDrag() {
+        if (!slidingCpu) return;
+        slidingCpu=false;
+        session.saveCpuMode();
+    }
+
+    private void drawCpu(int mx,int my) {
+        boolean active=slidingCpu || onCpu(mx,my);
+        int mode=session.cpuMode();
+        if (shownCpuMode!=mode) {
+            shownCpuMode=mode;
+            Component name=tr("cpu."+CPU_MODES[mode]);
+            cpuLabel=RoadGame.literal("CPU "+name.getString());
+            if (font.width(cpuLabel.getString())>cpuWidth-4) cpuLabel=RoadGame.literal("CPU");
+            cpuTooltip=List.of(name,tr("cpu.hint",String.valueOf(session.workers())));
+        }
+        panel(cpuX,cpuY,cpuWidth,bh);
+        text(cpuLabel,cpuX+cpuWidth/2,cpuY+2,active?YELLOW:WHITE,true);
+        int y=cpuY+14,x=cpuX+5,span=cpuWidth-10;
+        int thumb=x+span*mode/(CPU_MODES.length-1);
+        fill(x,y-1,x+span+1,y+2,0xff101010);
+        fill(x,y-1,thumb+1,y+2,0xff77ad54);
+        for (int i=0;i<CPU_MODES.length;i++) {
+            int tick=x+span*i/(CPU_MODES.length-1);
+            fill(tick,y-2,tick+1,y+3,0xffb0b0b0);
+        }
+        fill(thumb-3,y-3,thumb+4,y+4,0xff111111);
+        fill(thumb-2,y-2,thumb+3,y+3,active?YELLOW:WHITE);
+        if (active) box(cpuTooltip,mx,my);
+    }
+
+    private void creationStatus(Component label,int left,int right) {
+        int room=right-left;
+        if (loadProgress==null) {
+            text(fitText(label,room),(left+right)/2,height-bandHeight/2-4,WHITE,true);
+            return;
+        }
+        int percent=Math.max(0,Math.min(100,loadProgress.fourwinds$creationPercent()));
+        var number=RoadGame.literal(percent+"%");
+        int numberWidth=font.width(number.getString());
+        int labelWidth=font.width(label.getString());
+        int y=height-bandHeight+5;
+        // Keep the number visible even when the translated label does not fit.
+        if (labelWidth+6+numberWidth<=room) {
+            int x=left+(room-labelWidth-6-numberWidth)/2;
+            text(label,x,y,WHITE,false);
+            text(number,x+labelWidth+6,y,GREEN,false);
+        } else text(number,(left+right)/2,y,GREEN,true);
+        if (room<6) return;
+        fill(left,y+11,right,y+17,0xff101010);
+        fill(left+1,y+12,right-1,y+16,0xff383838);
+        int filled=(room-2)*percent/100;
+        if (filled>0) fill(left+1,y+12,left+1+filled,y+16,0xff80cf56);
+    }
+
     private void toolbar(int mx,int my,Component status,int color) {
         if (sheet!=Sheet.MAP) {
             fill(0,0,width,height,0xa8101010);
@@ -645,15 +762,24 @@ public abstract class PreviewCore extends Screen {
             text(fitText(compact?tr("short_title"):title,titleRoom),edge+20,(bandHeight-8)/2,WHITE,false);
             int y=bandHeight+edge;
             panel(edge,y,toolsW,2*inset+4*bh+3*GAP);
-            panel(width-edge-bh-2*inset,y,bh+2*inset,2*inset+3*bh+2*GAP);
+            panel(width-edge-zoomW,y,zoomW,zoomHeight());
             if (trayWidth>0) panel(trayX,trayY,trayWidth,bh+2*inset);
             undoButton.active=first!=null || session.canUndo();
             redoButton.active=first==null && session.canRedo();
             zoomIn.active=zoomAt<ZOOMS.length-1;
             zoomOut.active=zoomAt>0;
             createButton.active=first==null;
-            int left=edge+exitWidth+5,right=width-edge-createWidth-5;
-            text(fitText(status==null?hint():status,right-left),(left+right)/2,height-(bandHeight+8)/2,status==null?WHITE:color,true);
+            int left=cpuX,right=width-edge-createWidth-5;
+            if (decided && !back) {
+                creationStatus(status,left,right);
+            } else {
+                if (cpuWidth>0) {
+                    drawCpu(mx,my);
+                    left+=cpuWidth+5;
+                }
+                if (right-left>=12)
+                    text(fitText(status==null?hint():status,right-left),(left+right)/2,height-(bandHeight+8)/2,status==null?WHITE:color,true);
+            }
         }
         for (int i=0;i<controls.size();i++) {
             Control c=controls.get(i);
@@ -812,16 +938,74 @@ public abstract class PreviewCore extends Screen {
         return row<0 || row>=listRows || from+row>=changes.size()?-1:from+row;
     }
 
+    private int zoomHeight() { return 2*inset+3*bh+2*GAP; }
+    private int scaleLeft() { return edge+toolsW+edge; }
+    private int scaleRight() { return width-edge-zoomW-edge; }
+    private int scaleTop() { return bandHeight+edge+zoomHeight()+edge; }
+    private int scaleBottom() {
+        return (trayWidth>0 && trayX+trayWidth>scaleRight()?trayY:height-bandHeight)-edge;
+    }
+
+    // Match the two palettes. Ticks are anchored to the world, the two gold pointers to the crosshair.
+    private void rulers() {
+        int cx=width/2,cy=height/2;
+        int ink=0xce11191f,white=0xfff3f4e8,gold=0xffffda89;
+        // A small open centre keeps the selected block and its road visible underneath.
+        for (int sign:new int[]{-1,1}) {
+            int a=sign<0?-6:2,b=sign<0?-1:7;
+            fill(cx+a-1,cy-1,cx+b+1,cy+2,ink);
+            fill(cx-1,cy+a-1,cx+2,cy+b+1,ink);
+            fill(cx+a,cy,cx+b,cy+1,white);
+            fill(cx,cy+a,cx+1,cy+b,white);
+        }
+        double scale=viewSpan*WorldPreview.PIXEL/side;
+        double left=session.minX+viewU*WorldPreview.PIXEL-mapX*scale;
+        double top=session.minZ+viewV*WorldPreview.PIXEL-mapY*scale;
+        int x0=scaleLeft(),x1=scaleRight(),y0=bandHeight+edge;
+        int tick=0xffaeaeae,shadow=0xff171717;
+        if (x1-x0>=70) {
+            panel(x0,y0,x1-x0,bh);
+            text(RoadGame.literal("X"),x0+9,y0+6,gold,true);
+            fill(x0+16,y0+3,x0+17,y0+bh-3,shadow);
+            fill(x0+17,y0+3,x0+18,y0+bh-3,0xff505050);
+            MapScale.ticks(left,scale,x0+21,x1-4,MapScale.interval(scale,64),(px,block,major)->{
+                fill(px,y0+bh-(major?7:5),px+1,y0+bh-3,major?white:tick);
+                if (!major) return;
+                var number=RoadGame.literal(Long.toString(block));
+                int half=font.width(number.getString())/2;
+                if (px-half>=x0+21 && px+half<x1-3) text(number,px,y0+4,white,true);
+            });
+            if (cx>=x0+24 && cx<x1-6)
+                for (int i=0;i<3;i++) fill(cx-2+i,y0+bh-3+i,cx+3-i,y0+bh-2+i,gold);
+        }
+        int start=scaleTop(),stop=scaleBottom(),x=width-edge-zoomW;
+        if (stop-start<46) return;
+        panel(x,start,zoomW,stop-start);
+        text(RoadGame.literal("Z"),x+zoomW/2,start+5,gold,true);
+        fill(x+3,start+16,x+zoomW-3,start+17,shadow);
+        fill(x+3,start+17,x+zoomW-3,start+18,0xff505050);
+        MapScale.ticks(top,scale,start+21,stop-4,MapScale.interval(scale,26),(py,block,major)->{
+            fill(x+3,py,x+(major?7:5),py+1,major?white:tick);
+            if (!major) return;
+            if (py<start+25 || py>stop-9) return;
+            var number=RoadGame.literal(Long.toString(block));
+            int px=x+zoomW-4-font.width(number.getString());
+            if (px>=x+9) text(number,px,py-4,white,false);
+        });
+        if (cy>=start+22 && cy<stop-5)
+            for (int i=0;i<3;i++) fill(x+i,cy-i,x+i+1,cy+i+1,gold);
+    }
+
     // A box of text next to the pointer, kept on the screen, in the colours of the game's own tooltips.
     private void box(List<Component> lines,int mouseX,int mouseY) {
         if (lines.isEmpty()) return;
         int h=(lines.size()-1)*12+9;
         int bottom=trayWidth>0?trayY:height-bandHeight;
-        int y=Math.max(bandHeight+6,Math.min(mouseY-12,bottom-h-6));
+        int y=Math.max(bandHeight+edge+bh+6,Math.min(mouseY-12,bottom-h-6));
         // Keep the text in the gap between the two tool palettes when the pointer is near the top.
         int top=bandHeight+edge+2*inset;
         int left=y<top+4*bh+3*GAP+6?edge+toolsW+6:6;
-        int right=y<top+3*bh+2*GAP+6?width-edge-2*inset-bh-6:width-6;
+        int right=width-edge-zoomW-6;
         int w=0;
         for (var l:lines) w=Math.min(right-left,Math.max(w,font.width(l.getString())));
         int x=mouseX+12;
@@ -892,30 +1076,59 @@ public abstract class PreviewCore extends Screen {
         viewSpan=span;
         viewU=centerU-span/2;
         viewV=centerV-span/2;
-        // Close up, a screen pixel under 4 blocks, the rough ground (a sample every 8 blocks) would show: read it finely.
+        // Thin only the map lattice at overview zooms. Zooming back in reuses aligned samples.
         double perPixel=viewSpan*WorldPreview.PIXEL/Math.min(1920,side*Math.max(1,minecraft.getWindow().getGuiScale()));
         double top=viewV+(bandHeight-mapY)*viewSpan/side;
-        session.look(viewU,top,viewSpan,(height-2*bandHeight)*viewSpan/side,perPixel<4);
+        int stride=zoom<=0.25?8:zoom<=0.5?4:perPixel<4?1:2;
+        double blocksPerPixel=viewSpan*WorldPreview.PIXEL/side;
+        // Grow only when crossing a decimal boundary. Keep the palette still during the return trip.
+        double farZ=Math.abs(session.minZ+centerV*WorldPreview.PIXEL)+viewSpan*WorldPreview.PIXEL/2;
+        if (farZ>=10_000) {
+            int digits=Long.toString((long)farZ).length();
+            if (digits>zDigits) { zDigits=digits; refresh=true; }
+        }
+        boolean padded=canSlideTexture() && session.adjustableCpu();
+        padX=padded?MapScale.border(side,blocksPerPixel):0;
+        padY=padded?MapScale.border(height-2*bandHeight,blocksPerPixel):0;
+        if (side>0 && height>2*bandHeight)
+            session.look(viewU,top,viewSpan,(height-2*bandHeight)*viewSpan/side,stride,dragging && handle<0,
+                    (int)Math.ceil(padX*blocksPerPixel),(int)Math.ceil(padY*blocksPerPixel));
+    }
+
+    private void draftDot(int x,int y) {
+        x+=mapX;
+        y+=bandHeight;
+        if (mouseOnMap(x,y)) fill(x,y,Math.min(x+2,width),Math.min(y+2,height-bandHeight),0xB59EF6FF);
     }
 
     private boolean mouseOnMap(double x,double y) {
         if (sheet!=Sheet.MAP || x<0 || y<bandHeight || x>=width || y>=height-bandHeight) return false;
         double dy=y-bandHeight-edge;
         if (dy>=0 && x>=edge && x<edge+toolsW && dy<2*inset+4*bh+3*GAP) return false;
-        if (dy>=0 && x>=width-edge-2*inset-bh && x<width-edge && dy<2*inset+3*bh+2*GAP) return false;
+        if (dy>=0 && dy<bh && x>=scaleLeft() && x<scaleRight() && scaleRight()-scaleLeft()>=70) return false;
+        if (x>=width-edge-zoomW && x<width-edge) {
+            if (dy>=0 && dy<zoomHeight()) return false;
+            if (y>=scaleTop() && y<scaleBottom() && scaleBottom()-scaleTop()>=46) return false;
+        }
         return trayWidth==0 || y<trayY || y>=trayY+bh+2*inset || x<trayX || x>=trayX+trayWidth;
     }
 
     private WorldPreview.Pick pickAt(double x,double y) {
         fit();
         double u=viewU+(x-mapX)*viewSpan/side,v=viewV+(y-mapY)*viewSpan/side;
-        var pick=session.pickAt(u,v,WorldPreview.PIXEL*viewSpan/side,selected);
+        double scale=WorldPreview.PIXEL*viewSpan/side;
+        var pick=tool==Tool.ROAD?session.buildAt(u,v,scale):session.pickAt(u,v,scale,selected);
         return pick!=null && tool==Tool.ROAD?pick.snapped():pick;
     }
 
     /** The mouse wheel; true when it zoomed the map or scrolled the change list. */
     protected final boolean scrolled(double x,double y,double amount) {
-        if (amount==0 || pressed) return false;
+        if (amount==0 || pressed || slidingCpu) return false;
+        if (onCpu(x,y)) {
+            session.cpuMode(session.cpuMode()+(int)Math.signum(amount));
+            session.saveCpuMode();
+            return true;
+        }
         if (sheet==Sheet.PLAN && x>=panelX && x<panelX+panelW+6 && y>=listY-1 && y<listY+listRows*LINE) {
             int last=Math.max(0,changes.size()-listRows);
             int next=Math.max(0,Math.min(last,listStart()-(int)Math.signum(amount)));
@@ -942,7 +1155,14 @@ public abstract class PreviewCore extends Screen {
     }
 
     protected final boolean pressed(double x,double y,int button) {
-        if (decided || pending!=null) return true;
+        if (slidingCpu) return true;
+        if (button==0 && !pressed && onCpu(x,y)) {
+            slidingCpu=true;
+            slideCpu(x);
+            return true;
+        }
+        if (resolving && button==1) { cancelClicks(); return true; }
+        if (decided || pending!=null && !resolving) return true;
         int change=changeAt(x,y);
         if (button==0 && change>=0) {
             selected=null;
@@ -983,9 +1203,12 @@ public abstract class PreviewCore extends Screen {
     }
 
     protected final boolean dragged(double x,double y,int button) {
+        if (slidingCpu && button==0) { slideCpu(x); return true; }
         if (!pressed || button!=pressButton) return false;
         if (!dragging && Math.abs(x-pressX)+Math.abs(y-pressY)>3) dragging=true;
-        if (dragging && handle>=0) moving=mouseOnMap(x,y)?pickAt(x,y):null;
+        if (dragging && handle>=0) {
+            moving=mouseOnMap(x,y)?session.dragAt(viewU+(x-mapX)*viewSpan/side,viewV+(y-mapY)*viewSpan/side):null;
+        }
         else if (dragging) {
             double span=session.size/zoom;
             centerU=pressU-(x-pressX)*span/side;
@@ -995,15 +1218,62 @@ public abstract class PreviewCore extends Screen {
     }
 
     protected final boolean released(double x,double y,int button) {
+        if (slidingCpu && button==0) {
+            slideCpu(x);
+            finishCpuDrag();
+            return true;
+        }
         if (!pressed || button!=pressButton) return false;
         pressed=false;
         if (handle>=0) {
-            if ((dragging || insert) && moving!=null && mouseOnMap(x,y)) reshape(kind,handle,moving,insert);
+            if ((dragging || insert) && mouseOnMap(x,y)) {
+                var target=dragging?pickAt(x,y):moving;
+                // A null target means delete in reshape. Dropping on an unplanned tile cancels instead.
+                if (target!=null) reshape(kind,handle,target,insert);
+            }
             moving=null;
             handle=-1;
         } else if (!dragging && button==0 && mouseOnMap(x,y)) use(pickAt(x,y));
         dragging=false;
         return true;
+    }
+
+    private void cancelClicks() {
+        resolving=false;
+        pending=null;
+        exportQueued=retryFromStart=false;
+        first=pendingFrom;
+        pendingFrom=pendingTo=null;
+        refreshButtons();
+        resolveClicks();
+    }
+
+    // A persistent first point and a rubber band can be shown immediately. Only resolved
+    // points go to addPath. While waiting the player can pan, zoom or undo the second click.
+    private void resolveClicks() {
+        if (resolving) {
+            pendingFrom=session.resolveClick(pendingFrom);
+            pendingTo=session.resolveClick(pendingTo);
+            if (session.planFailed() || !pendingFrom.provisional() && !pendingTo.provisional()) {
+                resolving=false;
+                retryFromStart=!session.planFailed() && !session.overWater(pendingFrom);
+                pending=session.planFailed()?CompletableFuture.completedFuture(tr("status.failed"))
+                        :session.addPath(pendingFrom,pendingTo,KINDS[kind]);
+            }
+        } else if (first!=null && first.provisional()) {
+            first=session.resolveClick(first);
+            if (session.planFailed() || session.overWater(first)) {
+                first=null;
+                act(tr(session.planFailed()?"status.failed":"edit.water"));
+            }
+        }
+        var a=resolving?pendingFrom:first;
+        var b=resolving?pendingTo:null;
+        if (a!=focusedFrom || b!=focusedTo) {
+            session.focusClicks(a,b);
+            focusedFrom=a;
+            focusedTo=b;
+        }
     }
 
     private void use(WorldPreview.Pick pick) {
@@ -1020,15 +1290,20 @@ public abstract class PreviewCore extends Screen {
             case ROAD -> {
                 if (pending!=null) return;
                 if (session.overWater(pick)) { act(tr("edit.water")); return; }
-                if (first==null) { first=pick; message=null; return; }
-                var problem=session.pathProblem(first,pick);
+                if (first==null) { first=pick; message=null; resolveClicks(); return; }
+                // Snapping may change the distance. Apply the final limits only after both hits.
+                var problem=first.provisional() || pick.provisional()?null:session.pathProblem(first,pick);
                 if (problem!=null) { act(problem); return; }
                 retryFromStart=true;
                 pendingFrom=first;
                 pendingTo=pick;
                 first=null;
                 message=null;
-                pending=session.addPath(pendingFrom,pendingTo,KINDS[kind]);
+                resolving=pendingFrom.provisional() || pendingTo.provisional();
+                if (resolving) {
+                    pending=new CompletableFuture<>();
+                    resolveClicks();
+                } else pending=session.addPath(pendingFrom,pendingTo,KINDS[kind]);
             }
         }
     }
@@ -1065,6 +1340,7 @@ public abstract class PreviewCore extends Screen {
 
     @Override
     public void removed() {
+        finishCpuDrag();
         // The settings screen comes and goes over this one; the texture goes with the decision.
         if (decided && !back) release();
         super.removed();

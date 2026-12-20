@@ -84,6 +84,7 @@ final class RoadFeature {
         furnished|=BridgeWorks.fittings(terrain,routes);
         var stop=RoadsideStop.find(terrain,routes);
         RoadSites.plan(terrain,routes);
+        terrain.canopy.finish(terrain);
         terrain.clearance.save(level,stop);
         RoadPace.record(level,terrain.clearance.treads());
         RoadData.SURFACE.get(target).putBoolean("roadsPlaced",true);

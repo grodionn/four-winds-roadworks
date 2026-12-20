@@ -1,18 +1,15 @@
-// Runs the road checks of this version with every build. Also applied by the standalone Gradle 4.9 build for Forge 1.12.2.
-def checks = "dev.fourwinds.roads.${roadworksMinecraft in ['1.12.2', '1.16.5'] ? 'LegacyRoadsCheck' : 'RoadLayoutCheck'}"
+// Runs the road checks of this version with every build.
+def checks = "dev.fourwinds.roads.${roadworksMinecraft == '1.16.5' ? 'LegacyRoadsCheck' : 'RoadLayoutCheck'}"
 // The network tests exercise the actual preview and its shared caches. Keep game types
 // and Guava on the test classpath without adding them to any packaged artifact.
-if (roadworksMinecraft != '1.12.2') {
-    sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
-    sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
-}
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 task checkRoads(type: JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     // A clean in the same invocation removes directories created during configuration.
     doFirst { workingDir = temporaryDir }
-    if (gradle.gradleVersion.startsWith('4.')) main = checks
-    else mainClass = checks
+    mainClass = checks
     enableAssertions = true
 }
 check.dependsOn checkRoads

@@ -21,7 +21,9 @@ def projects(default_game):
     result = {ROOT: ("neoforge", default_game)}
     for build in sorted((ROOT / "ports").glob("*/build.gradle")):
         loader, game = build.parent.name.rsplit("-", 1)
-        if loader not in {"forge", "fabric", "legacy-fabric", "neoforge"} or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", game):
+        if game == "1.12.2":  # A local checkout may still contain the archived ports.
+            continue
+        if loader not in {"forge", "fabric", "neoforge"} or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", game):
             raise ValueError(f"Unknown release target {build.parent.name}")
         result[build.parent] = (loader, game)
     return result
@@ -43,16 +45,10 @@ def verify(jar, loader, game, version):
     with zipfile.ZipFile(jar) as archive:
         names = set(archive.namelist())
         require(archive.testzip() is None, "damaged archive")
-        if loader in {"fabric", "legacy-fabric"}:
+        if loader == "fabric":
             descriptor = "fabric.mod.json"
             metadata = json.loads(archive.read(descriptor))
             require(metadata["id"] == MOD and metadata["depends"]["minecraft"] in (game, "~" + game), "wrong Fabric target")
-        elif loader == "forge" and game == "1.12.2":
-            descriptor = "mcmod.info"
-            metadata, = json.loads(archive.read(descriptor))
-            require(metadata["modid"] == MOD and metadata["mcversion"] == game, "wrong Forge Classic target")
-            runtime = properties(archive.read("version.properties").decode())
-            require(runtime.get(MOD + ".version") == version, "Forge runtime version differs from mcmod.info")
         else:
             descriptor = "META-INF/neoforge.mods.toml" if loader == "neoforge" else "META-INF/mods.toml"
             config = tomllib.loads(archive.read(descriptor).decode())
@@ -68,22 +64,20 @@ def verify(jar, loader, game, version):
         require(archive.read("four-winds.png") == (ROOT / "src/main/resources/four-winds.png").read_bytes()
                 == (ROOT / "art/four-winds-preview.png").read_bytes(), "mod icon and project cover must match")
         lang_dir = f"assets/{MOD}/lang/"
-        suffix = ".lang" if game == "1.12.2" else ".json"
-        translations = {lang_dir + path.stem + suffix for path in (ROOT / "src/main/resources" / lang_dir).glob("*.json")}
+        translations = {lang_dir + path.name for path in (ROOT / "src/main/resources" / lang_dir).glob("*.json")}
         require({n for n in names if n.startswith(lang_dir) and not n.endswith("/")} == translations,
                 "packaged languages differ from the source translations")
-        # Only the 1.16.5 and 1.12.2 generators build piers with lighthouses.
+        # Only the 1.16.5 generator builds piers with lighthouses.
         lighthouse = any(name.endswith("/coastal_lighthouse.nbt") for name in names)
-        require(lighthouse == (game in {"1.12.2", "1.16.5"}), "missing lighthouse" if not lighthouse else "unused lighthouse")
+        require(lighthouse == (game == "1.16.5"), "missing lighthouse" if not lighthouse else "unused lighthouse")
         for name in ("crossroads_waypost", "village_waypost"):
             require(f"assets/{MOD}/models/block/{name}.json" in names, f"missing {name} model")
         require(f"assets/{MOD}/textures/block/waypost.png" in names, "missing waypost texture")
-        if game in {"1.12.2", "1.16.5"}:
-            # These versions run on Java 8, whose class files are version 52. The 1.16.5 build is written for Java 17
+        if game == "1.16.5":
+            # These builds run on Java 8, whose class files are version 52. The 1.16.5 build is written for Java 17
             # and rewritten by JvmDowngrader (ports/1.16.gradle), so its jar carries that library's licence.
             newer = sorted(n for n in names if n.endswith(".class") and int.from_bytes(archive.read(n)[6:8], "big") > 52)
             require(not newer, f"{len(newer)} classes need a Java newer than 8, the first is {newer[:1]}")
-        if game == "1.16.5":
             for name in ("JvmDowngrader.md", "LGPLv2.1.md"):
                 require(archive.read("META-INF/licenses/" + name) == (ROOT / "ports/java8" / name).read_bytes(),
                         f"missing or changed licence file {name}")

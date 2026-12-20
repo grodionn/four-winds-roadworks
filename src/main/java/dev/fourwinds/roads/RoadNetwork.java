@@ -17,7 +17,11 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -107,6 +111,7 @@ final class RoadNetwork {
         if (!enable) origins=null;
         else if (origins==null) origins=new MapMaker().weakKeys().makeMap();
         places.previewStreets(enable);
+        planner.previewTerrain(enable);
     }
 
     boolean previewRoads() { return open && RoadConfig.ROADS.get(); }
@@ -233,49 +238,166 @@ final class RoadNetwork {
         return distance2(a,b)<=(long)maxLink*maxLink && linked(a,b)?road(a,b):List.of();
     }
 
-    List<Route> routesFor(int tileX,int tileZ) { return routesFor(tileX,tileZ,null,null); }
+    private enum Part { LINK, CLIMB, TRACK_CLIMB, HEADING, ONWARD, DISTANT, FORGOTTEN }
+    private record WorkKey(Part part,long site,long other) {}
+    private record Answer(List<Route> roads,List<Hub> destinations) {}
+    private interface StyleSink {
+        void add(Part part,Hub site,Predicate<Hub> within,Supplier<List<Route>> make);
+    }
 
-    // A preview already splits the visible tiles between workers. Do not also start the chunk
-    // planners. A cancelled tile returns null, never a partial result that could enter a cache.
-    List<Route> routesFor(int tileX,int tileZ,java.util.function.Consumer<Route> ready,
-            java.util.function.BooleanSupplier requested) {
+    // Use exactly the same candidate bounds, endpoint order and edit jobs for chunks and the map.
+    private void candidatesFor(int tileX,int tileZ,List<Supplier<List<Route>>> work,BiConsumer<Hub,Hub> pair,
+                               Function<Hub,Hub> nearest,StyleSink shared) {
         int minX=tileX*TILE,minZ=tileZ*TILE,maxX=minX+TILE-1,maxZ=minZ+TILE-1;
         Point middle=new Point(minX+TILE/2,minZ+TILE/2);
-        int x=(minX+maxX)/2,z=(minZ+maxZ)/2,margin=TILE/2+32;
-        var work=new ArrayList<Supplier<List<Route>>>();
         // A road passing this tile has both ends within one link's length of it.
         var candidates=places.hubs(middle,reach+TILE);
         for (Hub a:candidates) {
             if (!a.settlement()) continue;
             for (Hub b:candidates)
                 if (b.settlement() && b.key()>a.key() && distance2(a,b)<=(long)maxLink*maxLink
-                        && touches(a.center(),b.center(),minX,minZ,maxX,maxZ)) work.add(()->wanted(a,b)?roadNear(a,b,x,z,margin):List.of());
+                        && touches(a.center(),b.center(),minX,minZ,maxX,maxZ)) pair.accept(a,b);
         }
         for (Hub landmark:places.hubs(middle,trackLink+RouteSearch.wander(trackLink)+(merging?RoadForks.REACH:0)+TILE)) {
             if (landmark.settlement()) continue;
-            Hub home=nearestSettlement(landmark);
-            if (home!=null && touches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->roadNear(home,landmark,x,z,margin));
+            Hub home=nearest.apply(landmark);
+            if (home!=null && touches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) pair.accept(home,landmark);
         }
-        if (RoadConfig.styles()) additions(candidates,middle,minX,minZ,maxX,maxZ,work);
+        if (RoadConfig.styles()) {
+            StyleSink local=(part,site,within,make)->work.add(within==null?make:()->{
+                for (Hub to:heading(site).places()) if (within.test(to)) return make.get();
+                return List.of();
+            });
+            additions(candidates,middle,minX,minZ,maxX,maxZ,nearest,shared==null?local:shared);
+        }
         edited(minX,minZ,maxX,maxZ,work);
+    }
+
+    // Keep the original integer rounding at negative tile coordinates.
+    private static int tileMiddle(int tile) {
+        int min=tile*TILE,max=min+TILE-1;
+        return (min+max)/2;
+    }
+
+    List<Route> routesFor(int tileX,int tileZ) {
+        int x=tileMiddle(tileX),z=tileMiddle(tileZ),margin=TILE/2+32;
+        var work=new ArrayList<Supplier<List<Route>>>();
+        candidatesFor(tileX,tileZ,work,(a,b)->work.add(()->!b.settlement() || wanted(a,b)?roadNear(a,b,x,z,margin):List.of()),
+                this::nearestSettlement,null);
         // Each worker takes the links in its own order. Chunks round a new spawn all need the same links, so they plan
         // different ones side by side instead of queueing behind the first. Each link comes out the same either way.
         Collections.shuffle(work,ThreadLocalRandom.current());
         var found=new HashSet<Route>();
-        if (requested==null) {
-            for (var routes:PlanningJobs.all(work)) found.addAll(routes);
-        } else {
-            for (var task:work) {
-                if (!requested.getAsBoolean()) return null;
-                var routes=task.get();
-                if (ready!=null) for (Route r:routes) if (r.near(x,z,margin)) ready.accept(r);
-                found.addAll(routes);
-            }
-        }
+        for (var routes:PlanningJobs.all(work)) found.addAll(routes);
+        return sortedNear(found,x,z,margin);
+    }
+
+    private static List<Route> sortedNear(Set<Route> found,int x,int z,int margin) {
         var result=new ArrayList<Route>();
         for (Route r:found) if (r.near(x,z,margin)) result.add(r);
         result.sort(Comparator.comparingInt(Route::route).thenComparingInt(Route::start).thenComparing(Route::eastWest));
         return List.copyOf(result);
+    }
+
+    // Discarded as a unit on replan. Natural links run lower key first, tracks settlement
+    // first. Each tile still applies its own heading, junction and exact distance tests.
+    final class PreviewBatch {
+        private final PreviewLinkQueue<WorkKey,Answer> links=new PreviewLinkQueue<>(4096);
+        private final Set<Long> waiting=java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private final Cache<Hub,List<Hub>> alternatives=CacheBuilder.newBuilder().maximumSize(1024).build();
+        private final Cache<Hub,Optional<Hub>> homes=CacheBuilder.newBuilder().maximumSize(1024).build();
+        private volatile Runnable notifyHelpers;
+        private volatile Point focus;
+
+        void scheduling(Runnable notify,Set<Long> clicks,int cx,int cz) {
+            var at=focus;
+            if (notify==null) focus=null;
+            else if (at==null || at.x()!=cx || at.z()!=cz) focus=new Point(cx,cz);
+            notifyHelpers=notify;
+            links.prefer(notify==null?Set.of():clicks);
+        }
+        private Hub home(Hub landmark) {
+            if (notifyHelpers==null) return nearestSettlement(landmark);
+            return Caches.once(homes,landmark,()->Optional.ofNullable(nearestSettlement(landmark))).orElse(null);
+        }
+        int queued() { return links.queued(); }
+        int help(int count,BooleanSupplier available) { return links.help(count,available); }
+
+        boolean waiting(long key) { return waiting.contains(key); }
+
+        void tile(long key,int tileX,int tileZ,BooleanSupplier requested,Consumer<Route> ready,Consumer<List<Route>> complete) {
+            if (!waiting.add(key)) return;
+            int x=tileMiddle(tileX),z=tileMiddle(tileZ),margin=TILE/2+32;
+            Point camera=focus;
+            Point middle=camera==null?new Point(x,z):camera;
+            class Tile {
+                final Set<Route> found=new HashSet<>();
+                // One extra share until all subscriptions, styles and edits have been submitted.
+                int remaining=1;
+                boolean cancelled;
+
+                void pair(Hub a,Hub b) {
+                    synchronized (this) { remaining++; }
+                    // Prefer short, nearby links over distant candidates whose search box just
+                    // grazes this tile. This rank never participates in routing or fork choice.
+                    long rank=Places.distance2(middle,a.center())+Places.distance2(middle,b.center());
+                    links.submit(key,new WorkKey(Part.LINK,a.key(),b.key()),rank,
+                            ()->new Answer(!b.settlement() || wanted(a,b,notifyHelpers==null?null:alternatives)?link(a,b):List.of(),null),
+                            requested,answer->receive(answer==null?null:roadNear(a,b,x,z,margin,answer.roads())));
+                }
+
+                // Share the expensive work for one site, never a tile-specific rejection.
+                // A continuation needs a direction first. Its single share transfers from
+                // the heading to the road only if at least one target can reach this tile.
+                void style(Part part,Hub site,Predicate<Hub> within,Supplier<List<Route>> make) {
+                    synchronized (this) { remaining++; }
+                    long rank=2*Places.distance2(middle,site.center())+(long)TILE*TILE;
+                    Runnable submit=()->links.submit(key,new WorkKey(part,site.key(),0),rank,
+                            ()->new Answer(make.get(),null),requested,answer->receive(answer==null?null:answer.roads()));
+                    if (within==null) { submit.run(); return; }
+                    links.submit(key,new WorkKey(Part.HEADING,site.key(),0),rank,
+                            ()->new Answer(null,heading(site).places()),requested,answer->{
+                                if (answer==null) { receive(null); return; }
+                                for (Hub to:answer.destinations()) if (within.test(to)) { submit.run(); return; }
+                                receive(List.of());
+                            });
+                }
+
+                void receive(List<Route> routes) {
+                    synchronized (this) {
+                        if (routes==null || !requested.getAsBoolean()) cancelled=true;
+                        if (!cancelled) for (Route r:routes)
+                            if (found.add(r) && ready!=null && r.near(x,z,margin)) ready.accept(r);
+                        if (--remaining!=0) return;
+                    }
+                    try {
+                        if (!cancelled && requested.getAsBoolean()) complete.accept(sortedNear(found,x,z,margin));
+                    } finally {
+                        waiting.remove(key);
+                    }
+                }
+            }
+            var tile=new Tile();
+            var extra=new ArrayList<Supplier<List<Route>>>();
+            var notify=notifyHelpers;
+            candidatesFor(tileX,tileZ,extra,tile::pair,this::home,notify==null?null:tile::style);
+            if (notify!=null && links.queued()>1) notify.run();
+            if (notify!=null && extra.isEmpty()) {
+                // Close registration now. When the last relevant link arrives, the tile can
+                // be clicked even if unrelated links are still queued. The session schedules
+                // the rest, including after a pan or a change down to a slower mode.
+                tile.receive(List.of());
+                links.help(2,requested);
+                return;
+            }
+            links.drain();
+            for (var task:extra) {
+                if (!requested.getAsBoolean()) { tile.receive(null); return; }
+                synchronized (tile) { tile.remaining++; }
+                tile.receive(task.get());
+            }
+            tile.receive(List.of());
+        }
     }
 
     // A fork can reach beyond the original link's search area.
@@ -300,10 +422,17 @@ final class RoadNetwork {
 
     // Two natural neighbours are always linked. Any other link exists only to rescue a place cut off from all of its
     // neighbours. That is only ever one of the few nearest places, so the rest are skipped without planning anything.
-    private boolean wanted(Hub a,Hub b) { return linked(a,b) || rescuedBy(a,b) || rescuedBy(b,a) || edits.forced(a,b); }
+    private boolean wanted(Hub a,Hub b) { return wanted(a,b,null); }
 
-    private boolean rescuedBy(Hub a,Hub b) {
-        return fallbacks(a).contains(b) && rescue(a).filter(h->h.key()==b.key()).isPresent();
+    private boolean wanted(Hub a,Hub b,Cache<Hub,List<Hub>> alternatives) {
+        return linked(a,b) || rescuedBy(a,b,alternatives) || rescuedBy(b,a,alternatives) || edits.forced(a,b);
+    }
+
+    private boolean rescuedBy(Hub a,Hub b,Cache<Hub,List<Hub>> alternatives) {
+        // The same three neighbours are queried by many pairs in one preview.
+        // Only the candidate list is shared. The actual rescue decision stays unchanged.
+        var candidates=alternatives==null?fallbacks(a):Caches.once(alternatives,a,()->List.copyOf(fallbacks(a)));
+        return candidates.contains(b) && rescue(a).filter(h->h.key()==b.key()).isPresent();
     }
 
     // Two places share a road when no third place is nearer to both. Ties fall to the lower key.
@@ -454,7 +583,10 @@ final class RoadNetwork {
     // The search area can touch this tile while the planned road misses it entirely.
     // A fork only trims existing legs and adds a short branch from a point on one of them.
     private List<Route> roadNear(Hub a,Hub b,int x,int z,int margin) {
-        var legs=link(a,b);
+        return roadNear(a,b,x,z,margin,link(a,b));
+    }
+
+    private List<Route> roadNear(Hub a,Hub b,int x,int z,int margin,List<Route> legs) {
         if (!merging) return legs;
         for (Route r:legs) if (r.near(x,z,margin+RoadForks.BRANCH_BOUNDS)) return road(a,b);
         return List.of();
@@ -678,18 +810,23 @@ final class RoadNetwork {
     private static final int FORGOTTEN_REACH=384, FORGOTTEN_SHORTEST=96, FORGOTTEN_ROWS=48, CLIMB_TRIES=2;
     private static final long FORGOTTEN_SALT=0x0f0e6077e5a1eL;
 
-    private void additions(List<Hub> candidates,Point middle,int minX,int minZ,int maxX,int maxZ,List<Supplier<List<Route>>> work) {
+    private void additions(List<Hub> candidates,Point middle,int minX,int minZ,int maxX,int maxZ,
+                           Function<Hub,Hub> nearest,StyleSink work) {
         if (RoadConfig.SWITCHBACKS.get()) {
             for (Hub v:candidates) {
                 if (v.kind()!=Kind.VILLAGE) continue;
                 for (Hub b:candidates)
                     if (b.settlement() && b.key()!=v.key() && distance2(v,b)<=(long)maxLink*maxLink
-                            && touches(v.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->climb(v)); break; }
+                            && touches(v.center(),b.center(),minX,minZ,maxX,maxZ)) {
+                        work.add(Part.CLIMB,v,null,()->climb(v));
+                        break;
+                    }
             }
             for (Hub landmark:places.hubs(middle,trackLink+RouteSearch.wander(trackLink)+(merging?RoadForks.REACH:0)+TILE)) {
                 if (landmark.settlement()) continue;
-                Hub home=nearestSettlement(landmark);
-                if (home!=null && touches(landmark.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->climb(home,landmark));
+                Hub home=nearest.apply(landmark);
+                if (home!=null && touches(landmark.center(),home.center(),minX,minZ,maxX,maxZ))
+                    work.add(Part.TRACK_CLIMB,landmark,null,()->climb(home,landmark));
             }
         }
         if (RoadConfig.ONWARD_ROADS.get()) {
@@ -700,18 +837,17 @@ final class RoadNetwork {
                             && touches(w.center(),b.center(),minX,minZ,maxX,maxZ)) {
                         // Only the places its road may head for count: a crossroads whose road would leave the other
                         // way is not planned for this tile.
-                        work.add(()->{
-                            for (Hub to:heading(w).places())
-                                if (touches(w.center(),to.center(),minX,minZ,maxX,maxZ)) return onward(w);
-                            return List.of();
-                        });
+                        work.add(Part.ONWARD,w,to->touches(w.center(),to.center(),minX,minZ,maxX,maxZ),()->onward(w));
                         break;
                     }
             }
             for (Hub landmark:places.hubs(middle,reach+TILE)) {
                 if (landmark.settlement()) continue;
                 for (Hub b:destinations(landmark))
-                    if (touches(landmark.center(),b.center(),minX,minZ,maxX,maxZ)) { work.add(()->distant(landmark)); break; }
+                    if (touches(landmark.center(),b.center(),minX,minZ,maxX,maxZ)) {
+                        work.add(Part.DISTANT,landmark,null,()->distant(landmark));
+                        break;
+                    }
             }
         }
         double share=RoadConfig.FORGOTTEN_ROADS.get();
@@ -719,7 +855,8 @@ final class RoadNetwork {
         for (Hub ruin:places.ruins(middle,FORGOTTEN_REACH+RouteSearch.wander(FORGOTTEN_REACH)+TILE)) {
             if (roll(seed^FORGOTTEN_SALT,ruin.center().x(),ruin.center().z(),1000)>=share*1000) continue;
             Hub home=nearestSettlement(ruin,FORGOTTEN_REACH);
-            if (home!=null && touches(ruin.center(),home.center(),minX,minZ,maxX,maxZ)) work.add(()->forgotten(ruin,home));
+            if (home!=null && touches(ruin.center(),home.center(),minX,minZ,maxX,maxZ))
+                work.add(Part.FORGOTTEN,ruin,null,()->forgotten(ruin,home));
         }
     }
 

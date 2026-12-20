@@ -7,6 +7,56 @@ final class PreviewTerrain {
     // The client still has to render and accept input. Count all tile and road workers together.
     static int workers(int processors) { return Math.max(1,Math.min(4,processors/2)); }
 
+    // An interactive 256-block tile starts with 8x8 aligned samples. Fine sampling
+    // reuses every one of them. Unattended images and the shore margin keep their grid.
+    static int initialStride(int target,boolean interactive) {
+        return interactive || target!=1?8:4;
+    }
+
+    /** First-pass shading only. Read the four surrounding samples, preserving every
+     * real node and clamping to the last known row/column at the edge of the map. */
+    static void interpolate(int[] y,boolean[] wet,boolean[] known,int w,int margin,int edge,int stride) {
+        int area=stride*stride;
+        for (int z=0;z<edge;z+=stride) for (int x=0;x<edge;x+=stride) {
+            int a=(z+margin)*w+x+margin;
+            int b=known[a+stride]?a+stride:a;
+            int c=known[a+stride*w]?a+stride*w:a;
+            int d=known[a+stride*w+stride]?a+stride*w+stride:b!=a?b:c;
+            for (int j=0;j<stride;j++) for (int i=0;i<stride;i++) {
+                int aa=(stride-i)*(stride-j),bb=i*(stride-j),cc=(stride-i)*j,dd=i*j;
+                int at=a+i+j*w;
+                y[at]=Math.floorDiv(y[a]*aa+y[b]*bb+y[c]*cc+y[d]*dd+area/2,area);
+                int water=(wet[a]?aa:0)+(wet[b]?bb:0)+(wet[c]?cc:0)+(wet[d]?dd:0);
+                wet[at]=water*2>=area;
+            }
+        }
+    }
+
+    // The editor budgets logical processors, not a percentage of measured CPU time.
+    static int editorWorkers(int processors,int mode) {
+        int workers=switch (mode) {
+            case 0 -> 1;
+            case 1 -> processors/4;
+            case 3 -> processors*3/4;
+            case 4 -> processors-1;
+            default -> processors/2;
+        };
+        return Math.max(1,workers);
+    }
+
+    // Leave at least one slot for the first visible terrain samples, even on a small CPU.
+    static int earlyRoads(int workers,int mode) {
+        if (workers<2 || mode<3) return 0;
+        return mode==4?workers*2/3:Math.max(1,workers/3);
+    }
+
+    // High keeps one slot for terrain when needed. Turbo can use every idle slot for links.
+    static int helpers(int mode,int free,int queued,boolean terrain) {
+        if (mode<3) return 0;
+        int spare=mode==3 && terrain?1:0;
+        return Math.max(0,Math.min(queued,free-spare));
+    }
+
     // On a steady initial view the plan thread can refine a tile while the pool is
     // busy with routes. Leave a processor for the game and never exceed four workers.
     static boolean canAssist(int processors,int workers,boolean limited) {

@@ -16,6 +16,7 @@ final class LinkPlanner {
     private final Places places;
     private final GroundSurvey ground;
     private final int floor,sea;
+    private volatile PreviewLattice preview;
 
     LinkPlanner(RoadNetwork network,int floor,int sea) {
         this.network=network;
@@ -23,6 +24,13 @@ final class LinkPlanner {
         this.sea=sea;
         places=network.places;
         ground=network.ground;
+    }
+
+    // Only the editor searches many overlapping links at once. Closing it releases the
+    // shared samples as soon as any unfinished link stops using them.
+    synchronized void previewTerrain(boolean enable) {
+        if (!enable) preview=null;
+        else if (preview==null) preview=new PreviewLattice(ground::estimate,ground::wet,(x,z)->places.ocean(x,sea,z));
     }
 
     /**
@@ -210,6 +218,7 @@ final class LinkPlanner {
      * survey of each crossing and cutting later reads the exact terrain.
      */
     private final class LinkGround implements RoutePlanner.Ground {
+        private final PreviewLattice lattice=preview;
         private final Point from,to;
         private final List<Layout> ends;
         private final List<Point> others;
@@ -225,13 +234,15 @@ final class LinkPlanner {
             this.added=added;
         }
 
-        @Override public int height(int x,int z) { return Math.max(Column.top(ground.estimate(x,z)),floor); }
-        @Override public boolean wet(int x,int z) { return ground.wet(x,z); }
+        private int estimate(int x,int z) { return lattice==null?ground.estimate(x,z):lattice.column(x,z); }
+        @Override public int height(int x,int z) { return Math.max(Column.top(estimate(x,z)),floor); }
+        @Override public boolean cachesWaterline() { return lattice!=null; }
+        @Override public boolean wet(int x,int z) { return lattice==null?ground.wet(x,z):lattice.wet(x,z); }
         @Override public int column(int x,int z) {
-            int value=ground.estimate(x,z);
+            int value=estimate(x,z);
             return Column.pack(Math.max(Column.top(value),floor),Column.wet(value));
         }
-        @Override public boolean sea(int x,int z) { return places.ocean(x,sea,z); }
+        @Override public boolean sea(int x,int z) { return lattice==null?places.ocean(x,sea,z):lattice.sea(x,z); }
 
         @Override public int occupied(int x,int z,int y) {
             var p=new Point(x,z);

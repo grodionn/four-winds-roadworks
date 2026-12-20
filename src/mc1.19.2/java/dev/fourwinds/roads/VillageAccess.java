@@ -75,7 +75,7 @@ final class VillageAccess {
         var structure = target.value();
         var source = level.getChunkSource();
         var generator = source.getGenerator();
-        var biome = RoadGame.biome(source, pos.getMiddleBlockX() >> 2, surfaceY >> 2, pos.getMiddleBlockZ() >> 2);
+        var biome = HeightMemo.biome(source, pos.getMiddleBlockX() >> 2, surfaceY >> 2, pos.getMiddleBlockZ() >> 2);
         if (!structure.biomes().contains(biome)) return null;
         var start = structure.generate(level.registryAccess(), generator, generator.getBiomeSource(), source.randomState(),
                 level.getStructureManager(), level.getSeed(), pos, 0, level, structure.biomes()::contains);
@@ -87,6 +87,7 @@ final class VillageAccess {
         var start = predictAny(level, holder, pos, surfaceY);
         if (start == null || start.getPieces().isEmpty()) return null;
         var c = start.getPieces().get(0).getBoundingBox().getCenter();
+        HeightMemo.assembled(start);
         return new BlockPos(c.getX(), surfaceY, c.getZ());
     }
     @SuppressWarnings("unchecked")

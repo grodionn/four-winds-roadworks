@@ -151,7 +151,7 @@ final class BridgeDress {
         if (!terrain.reachable(pos)) return false;
         var old=terrain.level.getBlockState(pos);
         if (RoadCompat.hasBlockEntity(old) || terrain.protectedAt(p,y,y,false)) return false;
-        if (old.is(BlockTags.LOGS)) Trees.fell(terrain,pos);
+        if (Trees.woody(old)) Trees.fell(terrain,pos);
         else if (!(old.isAir() || RoadBlocks.canClear(old) || old.is(BlockTags.LEAVES) || RoadBlocks.water(old))) return false;
         terrain.put(p,y,state,palette);
         return true;
@@ -733,7 +733,7 @@ final class BridgeDress {
             for (int h=1;h<=5;h++) {
                 var pos=new BlockPos(p.x(),f+h,p.z());
                 var old=terrain.level.getBlockState(pos);
-                if (old.is(BlockTags.LOGS)) Trees.fell(terrain,pos);
+                if (Trees.woody(old)) Trees.fell(terrain,pos);
                 else if (!old.isAir() && !RoadCompat.hasBlockEntity(old) && (RoadBlocks.canClear(old) || RoadBlocks.naturalGround(old)))
                     terrain.level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
             }
@@ -799,7 +799,7 @@ final class BridgeDress {
                 for (int h=1;h<=6;h++) {
                     var pos=new BlockPos(p.x(),f+h,p.z());
                     var old=terrain.level.getBlockState(pos);
-                    if (old.is(BlockTags.LOGS)) Trees.fell(terrain,pos);
+                    if (Trees.woody(old)) Trees.fell(terrain,pos);
                     else if (!old.isAir() && !RoadCompat.hasBlockEntity(old) && (RoadBlocks.canClear(old) || RoadBlocks.naturalGround(old)))
                         terrain.level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
                 }

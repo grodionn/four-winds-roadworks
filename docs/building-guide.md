@@ -120,7 +120,7 @@ Proposed:
 - Knee braces of upside-down stairs at the post tops.
 - Regional wood from the same table as the other places.
 
-This drawing is shared with the 1.16.5 and 1.12.2 builds (see Constraints).
+This drawing is shared with the 1.16.5 builds (see Constraints).
 
 ### Well (`SiteDrawing.well`)
 
@@ -196,7 +196,7 @@ Any redesign must keep these:
 - **Chunk bounds.** A site building stays within one chunk; only paths, flowers and leads may cross. The shelter fits one chunk, and the camp fits the shelter footprint. Bigger footprints change where sites are accepted, so sites may move or vanish, though roads stay.
 - **Headroom.** `RoadClearance` clears 6 blocks over every road tile and removes logs above bridge decks. The gate keeps 3 blocks of carriageway headroom.
 - **TerraFirmaCraft.** Only the blocks bound in `RoadMaterials` can be placed: no glass, doors, lanterns, wool, beds or candles. TFC has no inns, boards, fords or camps. Every rule needs a TFC stand-in or must stay off in TFC.
-- **1.16.5 and 1.12.2.** `WaysidePlan` and `BridgeBay` are shared with those builds through an 18-entry block vocabulary. 1.12.2 is frozen at 0.6.1 features, so a new shelter must either stay out of the 1.12.2 build or be agreed with the owner first.
+- **1.16.5.** This version shares `WaysidePlan` and `BridgeBay` through an 18-entry block vocabulary.
 - **Speed.** Generation must stay potato-fast. Every rule here is a fixed drawing, with no searches and no extra chunk loads; cost grows only with the block count.
 - **Pinned tests.** `RoadLayoutCheck.checkWaysideStops` pins shelter cells, `SiteCheck` checks rooms, doors, beds, fire, floating parts and chunk fit, and the lighthouse check compares all 997 block ids. Each of these must be updated together with the drawing it pins.
 
@@ -216,5 +216,4 @@ Any redesign must keep these:
 
 1. Is the order right: covered bridge first, then inn and booth, then shelter, well, gate, shrine, cairn, camp and board?
 2. May the covered bridge's walls stand outside the deck on beams? That makes the body wider than the road, as on real bridges.
-3. The shelter drawing is shared with 1.12.2. Should the new shelter skip 1.12.2 (frozen), or should 1.12.2 keep the old one?
-4. Should the old look stay available as a setting, as the roadmap's styles stage plans for road styles?
+3. Should the old look stay available as a setting, as the roadmap's styles stage plans for road styles?

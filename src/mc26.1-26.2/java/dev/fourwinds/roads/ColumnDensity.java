@@ -3,6 +3,7 @@ package dev.fourwinds.roads;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
+import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 
 /**
  * A generator's density, set up to be asked about many heights of one column in a row. Parts the generator
@@ -26,7 +27,13 @@ final class ColumnDensity {
     // A mod that compiles the density into a class of its own, such as C2ME, keeps its caches in fields of its own
     // types and turns ours away. Its answers are the same and already quick, so it is asked directly.
     private static DensityFunction cache(DensityFunction source) {
-        try { return source.mapAll(ColumnDensity::wrap); }
+        try {
+            // The overworld tests sloped cheese, then evaluates it again in the chosen branch.
+            // Its unmarked 3D noise runs up to 40 octaves. Reuse only the exact same seeded
+            // vanilla leaf at the same XYZ, inside this thread's copy of this density graph.
+            var noise=new java.util.IdentityHashMap<DensityFunction,DensityFunction>();
+            return source.mapAll(f->f.getClass()==BlendedNoise.class?noise.computeIfAbsent(f,Point::new):wrap(f));
+        }
         catch (RuntimeException e) { return source; }
     }
 

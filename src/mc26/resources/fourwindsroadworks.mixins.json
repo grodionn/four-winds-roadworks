@@ -6,6 +6,6 @@
   "mixins": ["WorldSettingsMixin", "PreviewPauseMixin", "PreviewConsoleMixin", "BaseHeightMemoMixin", "ChunkStatusTasksMixin", "LakeFeatureMixin", "StructurePaletteMixin", "StreetTemplateAccess", "RoadPaceMixin", "SignTurnMixin",
     "SignpostDropMixin",
     "RoadMapTraderMixin", "RoadMapCartographerMixin", "RoadGroundMixin"],
-  "client": ["client.CreateWorldButtonMixin", "client.PreviewLoadedMixin", "client.SignRenderStateMixin", "client.SignRendererMixin", "client.RoadPaceFovMixin"],
+  "client": ["client.CreateWorldButtonMixin", "client.PreviewProgressMixin", "client.PreviewLoadedMixin", "client.SignRenderStateMixin", "client.SignRendererMixin", "client.RoadPaceFovMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -43,6 +43,7 @@ final class RoadTerrain {
     final RoadNetwork network;
     final RoadMaterials materials;
     final RoadClearance clearance=new RoadClearance();
+    final Trees.Canopy canopy=new Trees.Canopy();
     final RoadFinish finish=new RoadFinish(this);
     private final BiomeManager shoreBiomes;
     private final Long2ObjectOpenHashMap<RoadColumn> samples = new Long2ObjectOpenHashMap<>();
@@ -245,6 +246,7 @@ final class RoadTerrain {
             BlockState above=level.getBlockState(RoadCompat.atY(pos, top+1));
             // In a deep cut the fruit can be just above the last layer we remove.
             if (above.isAir() || above.is(BlockTags.LEAVES)
+                    || top>natural && Trees.woody(above) && !Trees.woody(level.getBlockState(pos.below()))
                     || !RoadBlocks.canClear(above) && !wildFruit(p,pos,above)) break;
             top++;
         }
@@ -260,7 +262,8 @@ final class RoadTerrain {
                 && springAtCrown(roof) && !protectedAt(p,top+1,top+1,false);
         for (int y = surface + 1; y <= top; y++) {
             var state=level.getBlockState(RoadCompat.atY(pos, y));
-            if (state.is(BlockTags.LOGS)) Trees.fell(this,pos.immutable());
+            if (Trees.woody(state)) Trees.fell(this,pos.immutable());
+            if (state.is(BlockTags.LEAVES)) canopy.cut(pos);
             if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
         }
         if (springBed) put(p,top+1,Blocks.STONE_BRICKS);
@@ -335,6 +338,12 @@ final class RoadTerrain {
     void foundation(Point p,RoadColumn ground,int deck,Block stone,boolean countryTrack) {
         var pos=new BlockPos.MutableBlockPos(p.x(),ground.y(),p.z());
         int bottom=ground.y();
+        // A fill can bury the stem without ever hitting it in the clearance above.
+        // Only do this for an actual foundation, never in the open space under a bridge.
+        if (deck>bottom && !ground.water()) {
+            var base=pos.above();
+            if (Trees.woody(level.getBlockState(base))) Trees.fell(this,base);
+        }
         // A lane, or any road crossing a hollow, is carried on the meadow's own earth. Only a high fill or a
         // stony bank gets a stone core.
         if (countryTrack && bottom<deck && !ground.water() && deck-bottom<=8 && RoadBlocks.softVerge(ground.state())) {
@@ -392,16 +401,16 @@ final class RoadTerrain {
         for (int y = bottom; y <= top + 1; y++) {
             var state = level.getBlockState(RoadCompat.atY(pos, y));
             if (extendTrunk && y == ground.y() + 1) continue;
-            if (RoadCompat.hasBlockEntity(state) || state.is(BlockTags.LOGS) || !state.getFluidState().isEmpty()
+            if (RoadCompat.hasBlockEntity(state) || Trees.woody(state) || !state.getFluidState().isEmpty()
                     || (!state.is(RoadBlocks.GROUND) && !RoadBlocks.canClear(state) && !(target<ground.y() && RoadBlocks.caveSpike(state)))) return;
         }
-        if (!extendTrunk && level.getBlockState(RoadCompat.atY(pos, ground.y() + 2)).is(BlockTags.LOGS)) return;
+        if (!extendTrunk && Trees.woody(level.getBlockState(RoadCompat.atY(pos, ground.y() + 2)))) return;
         if (!extendTrunk && !cover.isAir() && !cover.is(BlockTags.LEAVES)) {
             // A tall plant goes with the turf it grew on, so its upper half is not left in the air.
             for (int y=ground.y()+1;y<=ground.y()+4;y++) {
                 var above=level.getBlockState(RoadCompat.atY(pos, y));
                 if (above.isAir() || above.is(BlockTags.LEAVES) || RoadCompat.hasBlockEntity(above) || !RoadBlocks.canClear(above)) break;
-                if (above.is(BlockTags.LOGS)) { Trees.fell(this,pos.immutable()); break; }
+                if (Trees.woody(above)) { Trees.fell(this,pos.immutable()); break; }
                 level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
             }
         }

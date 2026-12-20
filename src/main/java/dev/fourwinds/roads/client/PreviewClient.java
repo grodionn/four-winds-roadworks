@@ -7,6 +7,11 @@ import net.minecraft.client.Minecraft;
 public final class PreviewClient {
     private PreviewClient() {}
 
+    /** The vanilla screen keeps receiving spawn progress while the editor covers it. */
+    public interface LoadProgress {
+        int fourwinds$creationPercent();
+    }
+
     public static void open(WorldPreview.Session session) {
         Minecraft mc=Minecraft.getInstance();
         mc.execute(() -> {

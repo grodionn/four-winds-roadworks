@@ -10,7 +10,7 @@ Each project has one group for each part that moves on its own. Everything under
 tidy and may be named anything.
 
 The game draws a crossroads from one arm turned four ways, so its arm part is "arm_east" lowered to the height of
-the lower pair. The 1.12.2 builds draw the whole model, with all four arms as they are in the project.
+the lower pair. The archived 1.12.2 builds draw the whole model, with all four arms as they are in the project.
 """
 import json
 import sys
@@ -197,7 +197,7 @@ def main():
     write("crossroads_waypost_arm", lowered(crossroads["arm_east"], UPPER_ARMS))
     write("crossroads_waypost", whole(crossroads["post"], *(crossroads[name] for name, _, _ in ARMS)))
     for name in strays(crossroads):
-        print(f"Note: {name} is not arm_east turned. Only the 1.12.2 builds show it as drawn here; the others turn "
+        print(f"Note: {name} is not arm_east turned. Only the archived 1.12.2 builds show it as drawn here; the others turn "
               "arm_east. To keep them alike, delete it, duplicate arm_east, and turn the copy in Blockbench.")
 
 

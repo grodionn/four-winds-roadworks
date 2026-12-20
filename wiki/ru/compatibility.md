@@ -4,7 +4,7 @@
 
 В [таблице сборок](https://github.com/grodionn/four-winds-roadworks/blob/main/ports/README.md) найдите свою версию игры и загрузчик. В той же строке указаны зависимости.
 
-На Minecraft 1.12.2 останутся возможности Four Winds 0.6.1 без редактора дорог.
+Four Winds 0.7.2 — последняя версия для Minecraft 1.12.2 на Forge и Legacy Fabric. В обеих сборках нет редактора дорог.
 
 ## Куда ведут дороги в сборке?
 

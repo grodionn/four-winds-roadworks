@@ -6,6 +6,9 @@ import java.util.List;
 /** Count terrain requests as well as checking their results. */
 final class TerrainProbeCheck {
     static void check() {
+        // Two dry samples must not turn the lower step into a cached height.
+        assert Column.surface(-64,319,63,true,y->{ assert y==63; return true; })==Column.DRY_ONLY;
+        assert Column.surface(-64,319,63,false,y->y==63 || y==319)==Column.pack(319,false);
         // An isolated overhang can be the only solid sample above a flooded cave.
         for (int ledge:new int[]{63,127,191,255,319}) {
             java.util.function.IntPredicate solid=y->y==ledge || y<=-1;

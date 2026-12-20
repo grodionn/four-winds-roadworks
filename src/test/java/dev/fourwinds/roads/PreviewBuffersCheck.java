@@ -8,6 +8,18 @@ import static dev.fourwinds.roads.PreviewRoads.Style;
 final class PreviewBuffersCheck {
     static void check() {
         checkStraightRuns();
+        checkFirstPicture();
+        int[] budget={1,3,6,9,11};
+        for (int mode=0;mode<budget.length;mode++) {
+            assert PreviewTerrain.editorWorkers(12,mode)==budget[mode];
+            assert PreviewTerrain.editorWorkers(1,mode)==1;
+            assert PreviewTerrain.editorWorkers(2,mode)==1;
+        }
+        assert PreviewTerrain.earlyRoads(1,4)==0;
+        assert PreviewTerrain.earlyRoads(2,4)==1;
+        assert PreviewTerrain.earlyRoads(6,2)==0;
+        assert PreviewTerrain.earlyRoads(9,3)==3;
+        assert PreviewTerrain.earlyRoads(11,4)==7;
         assert !PreviewTerrain.canAssist(3,2,false);
         assert PreviewTerrain.canAssist(4,2,false);
         assert !PreviewTerrain.canAssist(4,2,true);
@@ -49,6 +61,36 @@ final class PreviewBuffersCheck {
         heightmap[13]=1000;
         float[] surface=PreviewTerrain.smooth(heightmap,wet,known,5);
         assert surface[7]==0 && surface[13]==0 && surface[12]==17;
+    }
+
+    private static void checkFirstPicture() {
+        assert PreviewTerrain.initialStride(1,true)==8;
+        assert PreviewTerrain.initialStride(1,false)==4;
+        assert PreviewTerrain.initialStride(2,false)==8;
+        int stride=8,edge=16,w=edge+2*stride;
+        var heights=new int[w*w];
+        var water=new boolean[w*w];
+        var known=new boolean[w*w];
+        for (int y=0;y<=edge;y+=stride) for (int x=0;x<=edge;x+=stride) {
+            int at=(y+stride)*w+x+stride;
+            heights[at]=2*x-y-10;
+            water[at]=x>=stride;
+            known[at]=true;
+        }
+        PreviewTerrain.interpolate(heights,water,known,w,stride,edge,stride);
+        for (int y=0;y<edge;y++) for (int x=0;x<edge;x++) {
+            int at=(y+stride)*w+x+stride;
+            assert heights[at]==2*x-y-10;
+            assert water[at]==(x>=stride/2);
+        }
+        // Missing neighbouring tiles must not turn an isolated dry sample into a cliff.
+        Arrays.fill(known,false);
+        int at=stride*w+stride;
+        known[at]=true;
+        heights[at]=90;
+        PreviewTerrain.interpolate(heights,water,known,w,stride,stride,stride);
+        assert heights[at+(stride-1)*(1+w)]==90;
+        assert !water[at+(stride-1)*(1+w)];
     }
 
     // Fingerprint of the original segment-by-segment rasterizer. Include reversals,

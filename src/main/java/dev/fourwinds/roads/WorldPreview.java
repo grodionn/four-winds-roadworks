@@ -22,8 +22,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -396,6 +397,7 @@ public final class WorldPreview {
     public record Pick(String kind,int x,int z,Object what) {
         public boolean place() { return kind.equals("place"); }
         public boolean road() { return kind.equals("road"); }
+        public boolean provisional() { return what instanceof Aim; }
 
         /** Use the centre of the road for both the rubber band and the planned connection. */
         public Pick snapped() {
@@ -409,7 +411,9 @@ public final class WorldPreview {
     // How many actions Undo can take back.
     private static final int HISTORY=100;
 
-    private record Drawn(RoadNetwork network,List<Route> routes,List<Hub> hubs) {}
+    // A click before the local roads are ready keeps its fractional world position and hit radius.
+    private record Aim(double u,double v,double blocksPerPixel,long key) {}
+    private record Drawn(int generation,RoadNetwork network,List<Route> routes,List<Hub> hubs,Set<Long> ready) {}
 
     /** The plan of the area round the spawn, its picture, and the player's changes. */
     public static final class Session {
@@ -433,31 +437,39 @@ public final class WorldPreview {
         private volatile Component status;
         // On a dedicated server every text of the preview goes to the console.
         private final boolean console;
+        private volatile PreviewDrafts drafts;
         // The ground, a packed column (Column) every SAMPLE blocks, kept by tile of the network (EDGE samples a side),
         // and the map's colours worked out from it. The map has no edge: a tile is read when the view comes to it, and
         // far from the view a tile lets its ground go again once there are many.
         private record Terrain(int stride,int[] cells) {}
         private final Map<Long,Terrain> groundTiles=new ConcurrentHashMap<>();
         private final Map<Long,int[]> colourTiles=new ConcurrentHashMap<>();
-        // The tiles in view (including the shading margin), the ones planned with the plan as it is now, and the places and
-        // roads found on those.
+        // Only visible tiles need roads. The extra ring supplies rough ground for shore shading.
         private volatile Set<Long> wanted;
+        private Set<Long> visible;
+        private volatile Set<Long> priority=Set.of();
+        private volatile Set<Long> shadeOnly=Set.of();
         private record Tile(List<Hub> hubs,List<Route> routes) {}
         private final Map<Long,Tile> plannedTiles=new ConcurrentHashMap<>();
+        // The locations are authoritative before detailed village streets or routes are available.
+        private final Map<Long,List<Hub>> earlyPlaces=new ConcurrentHashMap<>();
         private int west=Integer.MIN_VALUE,east,north,south;
-        // True while the view is close enough for the rough ground to show: then the fine ground is read too.
-        private volatile boolean fine=true;
+        private int shadeWest,shadeEast,shadeNorth,shadeSouth;
+        private volatile int detail=1;
         private final Map<String,Route> found=new ConcurrentHashMap<>();
         // The block in the middle of the view; the plan works outwards from it.
         private volatile int lookX,lookZ;
         private volatile long movedAt;
         private final Object wake=new Object();
+        private final PreviewMotion motion=new PreviewMotion();
         // Each road's box, min x, min z, max x, max z: the screen leaves out roads not in view.
         private final Map<Route,int[]> boxes=new com.google.common.collect.MapMaker().weakKeys().makeMap();
         // Each road's centre line smoothed, x and z by turns, for drawing.
         private final Map<Route,float[]> lines=new com.google.common.collect.MapMaker().weakKeys().makeMap();
+        private final Map<Route,String> routeKeys=new com.google.common.collect.MapMaker().weakKeys().makeMap();
         private volatile Drawn drawn;
         private volatile boolean busy;
+        private volatile boolean planFailed;
         private final AtomicInteger run=new AtomicInteger();
         private final List<PlanEdits.Edit> edits=new ArrayList<>();
         // The changes as they stood before each action, newest first, so Undo takes back the last action whatever it
@@ -473,7 +485,45 @@ public final class WorldPreview {
         private volatile Map<String,String> plannedWith=Map.of();
         /** Done when the first full plan is drawn. */
         final CompletableFuture<Void> planned=new CompletableFuture<>();
-        private final ExecutorService pool;
+        private final ThreadPoolExecutor pool;
+        private final boolean adjustable;
+        private volatile int cpuMode=2;
+        private int savedMode=2;
+
+        public boolean adjustableCpu() { return adjustable; }
+        public int cpuMode() { return cpuMode; }
+        public int workers() { return pool.getCorePoolSize(); }
+
+        private int modeWorkers() {
+            return PreviewTerrain.editorWorkers(Runtime.getRuntime().availableProcessors(),cpuMode);
+        }
+
+        // Resize the existing queue in place. Never interrupt or resubmit a route or invalidate the plan.
+        public void cpuMode(int mode) {
+            if (!adjustable || mode<0 || mode>4 || cpuMode==mode || decision.isDone()) return;
+            cpuMode=mode;
+            int count=modeWorkers();
+            // Neighbouring modes may use the same number of threads but different scheduling.
+            if (count==workers()) {
+                synchronized (wake) { wake.notifyAll(); }
+                return;
+            }
+            if (count>workers()) pool.setMaximumPoolSize(count);
+            pool.setCorePoolSize(count);
+            if (count<pool.getMaximumPoolSize()) pool.setMaximumPoolSize(count);
+            synchronized (wake) { wake.notifyAll(); }
+        }
+
+        public void saveCpuMode() {
+            if (!adjustable || savedMode==cpuMode) return;
+            try {
+                Path file=RoadConfig.previewCpuFile();
+                Files.createDirectories(file.getParent());
+                Files.writeString(file,Integer.toString(cpuMode));
+                savedMode=cpuMode;
+            } catch (IOException e) { LOG.warn("Could not save editor CPU preference",e); }
+        }
+
         private volatile List<Route> lastRoutes=List.of();
 
         Session(MinecraftServer server) {
@@ -496,16 +546,65 @@ public final class WorldPreview {
             var start=new HashSet<Long>();
             for (int tx=Math.floorDiv(minX,RoadNetwork.TILE);tx<=Math.floorDiv(minX+2*RADIUS-1,RoadNetwork.TILE);tx++)
                 for (int tz=Math.floorDiv(minZ,RoadNetwork.TILE);tz<=Math.floorDiv(minZ+2*RADIUS-1,RoadNetwork.TILE);tz++) start.add(tile(tx,tz));
-            wanted=Set.copyOf(start);
+            visible=wanted=Set.copyOf(start);
             edits.addAll(network.edits.list);
             current=List.copyOf(edits);
             plannedEdits=current;
-            pool=Executors.newFixedThreadPool(THREADS,r->{
+            // Dedicated servers, explicit thread overrides and unattended checks keep their existing budgets.
+            adjustable=!console && !AFTER && System.getProperty("fourwinds.preview.threads")==null
+                    && System.getProperty("fourwinds.preview.autotest","").isEmpty();
+            if (adjustable) {
+                Path file=RoadConfig.previewCpuFile();
+                try {
+                    if (Files.isRegularFile(file)) {
+                        int mode=Integer.parseInt(Files.readString(file).trim());
+                        if (mode>=0 && mode<=4) savedMode=cpuMode=mode;
+                    }
+                } catch (IOException | NumberFormatException e) { LOG.warn("Using balanced editor CPU mode",e); }
+            }
+            int count=adjustable?modeWorkers():THREADS;
+            pool=new ThreadPoolExecutor(count,count,0L,TimeUnit.MILLISECONDS,new LinkedBlockingQueue<>(),r->{
                 var t=new Thread(r,"Four Winds preview");
                 t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
+                t.setPriority(previewPriority());
                 return t;
-            });
+            }) {
+                @Override protected void beforeExecute(Thread thread,Runnable task) {
+                    int priority=previewPriority();
+                    if (thread.getPriority()!=priority) thread.setPriority(priority);
+                }
+
+                @Override protected void afterExecute(Runnable task,Throwable failure) {
+                    // A submitted future is now complete, even if its tile left the view.
+                    synchronized (wake) { wake.notifyAll(); }
+                }
+            };
+        }
+
+        private int previewPriority() {
+            if (!adjustable || cpuMode<3) return Thread.MIN_PRIORITY;
+            return cpuMode==4?Thread.NORM_PRIORITY:Thread.NORM_PRIORITY-1;
+        }
+
+        private void startEdit(Runnable job,String name) {
+            var thread=new Thread(job,name);
+            thread.setDaemon(true);
+            if (adjustable && cpuMode>=3) thread.setPriority(Thread.NORM_PRIORITY+1);
+            thread.start();
+        }
+
+        // Reuse the one foreground slot normally used for a path check. If all map
+        // workers are inside long searches, do not wait for an unrelated one to finish.
+        // The task participates in the same batch and is retired by the normal scan.
+        private Future<?> clickJob(int id,RoadNetwork network,RoadNetwork.PreviewBatch batch,char kind,long key) {
+            var task=new java.util.concurrent.FutureTask<Void>(traced(id,()->{
+                if (priority.contains(key)) job(id,network,batch,kind,key);
+            }),null);
+            startEdit(()->{
+                task.run();
+                synchronized (wake) { wake.notifyAll(); }
+            },"Four Winds preview endpoint");
+            return task;
         }
 
         private static long tile(int tx,int tz) { return (long)tx<<32 | tz&0xFFFFFFFFL; }
@@ -517,6 +616,7 @@ public final class WorldPreview {
         // what a cache of the network is making: it finishes, and the plan stops at its next step.
         synchronized void close() {
             run.incrementAndGet();
+            drafts=null;
             busy=false;
             pool.shutdown();
             synchronized (wake) { wake.notifyAll(); }
@@ -536,6 +636,20 @@ public final class WorldPreview {
 
         /** True while a plan is being made. */
         public boolean busy() { return busy; }
+        public boolean planFailed() { return planFailed; }
+
+        // Bind the task to its own plan. Late completions can only touch that plan's hints.
+        private Runnable traced(int id,Runnable task) {
+            var current=drafts;
+            return current!=null && current.id==id?current.track(task):task;
+        }
+
+        /** Dotted links in GUI pixels. Never put these in a map texture, a pick or a saved plan. */
+        public void drawDrafts(double u,double v,double span,int width,int height,PreviewDrafts.Dot dot) {
+            var current=drafts;
+            if (current!=null && busy && !decision.isDone())
+                current.draw(minX+u*PIXEL,minZ+v*PIXEL,width/(span*PIXEL),width,height,dot);
+        }
 
         // ---- planning ------------------------------------------------------------------------------------
 
@@ -546,8 +660,13 @@ public final class WorldPreview {
         private synchronized void replan(boolean drawn) {
             if (pool.isShutdown()) return;
             int id=run.incrementAndGet();
-            synchronized (wake) { wake.notifyAll(); }
+            if (!console && !AFTER) drafts=new PreviewDrafts(id);
+            synchronized (wake) {
+                if (id>1) motion.prioritize();
+                wake.notifyAll();
+            }
             busy=true;
+            planFailed=false;
             status=tr("status.planning","0");
             // The changes and the settings are read when a network is made.
             var now=List.copyOf(edits);
@@ -555,6 +674,7 @@ public final class WorldPreview {
             // The constructor has already opened this world's unedited network.
             if ((id>1 || AFTER) && (!drawn || !RoadNetwork.takeDrawnRoads(level,new PlanEdits(now)))) RoadNetwork.forget(level);
             plannedTiles.clear();
+            earlyPlaces.clear();
             found.clear();
             var thread=new Thread(()->{
                 try { plan(id); }
@@ -562,42 +682,97 @@ public final class WorldPreview {
                     if (run.get()==id) {
                         LOG.warn("Preview: planning failed",e);
                         status=tr("status.failed");
+                        planFailed=true;
                         busy=false;
                         planned.complete(null);
                     }
                 }
             },"Four Winds preview plan");
-            thread.setPriority(Thread.MIN_PRIORITY);
+            thread.setPriority(previewPriority());
             thread.setDaemon(true);
             thread.start();
         }
 
-        public void look(double u,double v,double span) { look(u,v,span,span,fine); }
+        public void look(double u,double v,double span) { look(u,v,span,span,detail); }
 
         public void look(double u,double v,double span,boolean closeUp) { look(u,v,span,span,closeUp); }
 
         // The visible rectangle, plus just enough neighbours for shore shading. This runs every frame:
         // only rebuild the tile set when the view actually crosses a tile boundary.
         public void look(double u,double v,double width,double height,boolean closeUp) {
+            look(u,v,width,height,closeUp?1:2);
+        }
+
+        public void look(double u,double v,double width,double height,int stride) {
+            look(u,v,width,height,stride,false);
+        }
+
+        public void look(double u,double v,double width,double height,int stride,boolean dragging) {
+            look(u,v,width,height,stride,dragging,0,0);
+        }
+
+        public void look(double u,double v,double width,double height,int stride,boolean dragging,int padX,int padZ) {
+            if (stride<1 || stride>8 || (stride&(stride-1))!=0 || EDGE%stride!=0) stride=1;
             int margin=(DEEP+1)*SAMPLE;
             int x0=(int)Math.floor(minX+u*PIXEL),z0=(int)Math.floor(minZ+v*PIXEL);
             int x1=(int)Math.ceil(minX+(u+width)*PIXEL),z1=(int)Math.ceil(minZ+(v+height)*PIXEL);
-            int l=Math.floorDiv(x0-margin,RoadNetwork.TILE),r=Math.floorDiv(x1+margin-1,RoadNetwork.TILE);
-            int t=Math.floorDiv(z0-margin,RoadNetwork.TILE),b=Math.floorDiv(z1+margin-1,RoadNetwork.TILE);
+            int l=Math.floorDiv(x0,RoadNetwork.TILE),r=Math.floorDiv(x1-1,RoadNetwork.TILE);
+            int t=Math.floorDiv(z0,RoadNetwork.TILE),b=Math.floorDiv(z1-1,RoadNetwork.TILE);
+            // Extra coverage belongs only to the ground pass. Never request routes for the gutter.
+            int sl=Math.floorDiv(x0-margin-padX,RoadNetwork.TILE),sr=Math.floorDiv(x1+margin+padX-1,RoadNetwork.TILE);
+            int st=Math.floorDiv(z0-margin-padZ,RoadNetwork.TILE),sb=Math.floorDiv(z1+margin+padZ-1,RoadNetwork.TILE);
             int cx=x0+(x1-x0)/2,cz=z0+(z1-z0)/2;
-            boolean same=west==l && east==r && north==t && south==b && fine==closeUp;
+            boolean same=west==l && east==r && north==t && south==b && detail==stride
+                    && shadeWest==sl && shadeEast==sr && shadeNorth==st && shadeSouth==sb;
             if (!same || lookX!=cx || lookZ!=cz) {
                 movedAt=System.nanoTime();
                 lookX=cx;
                 lookZ=cz;
             }
-            if (same) return;
+            if (same) {
+                // Wheel and small drag gestures can end entirely within the same tile set.
+                if (adjustable) synchronized (wake) {
+                    if (motion.update(u,v,width,height,dragging,System.nanoTime())) wake.notifyAll();
+                }
+                return;
+            }
+            var hints=drafts;
+            if (hints!=null && west!=Integer.MIN_VALUE) hints.clear();
             west=l; east=r; north=t; south=b;
+            shadeWest=sl; shadeEast=sr; shadeNorth=st; shadeSouth=sb;
             var next=new HashSet<Long>();
-            for (int tx=l;tx<=r;tx++) for (int tz=t;tz<=b;tz++) next.add(tile(tx,tz));
-            fine=closeUp;
-            wanted=Set.copyOf(next);
-            synchronized (wake) { wake.notifyAll(); }
+            var marginTiles=new HashSet<Long>();
+            for (int tx=sl;tx<=sr;tx++) for (int tz=st;tz<=sb;tz++)
+                (tx>=l && tx<=r && tz>=t && tz<=b?next:marginTiles).add(tile(tx,tz));
+            synchronized (wake) {
+                if (adjustable) motion.update(u,v,width,height,dragging,System.nanoTime());
+                detail=stride;
+                shadeOnly=Set.copyOf(marginTiles);
+                visible=Set.copyOf(next);
+                wanted=withClicks();
+                wake.notifyAll();
+            }
+        }
+
+        private Set<Long> withClicks() {
+            if (priority.isEmpty()) return visible;
+            var keys=new HashSet<>(visible);
+            keys.addAll(priority);
+            return Set.copyOf(keys);
+        }
+
+        /** Only committed pointer clicks pin a tile. A hover or a pan never adds work here. */
+        public void focusClicks(Pick first,Pick second) {
+            if (!adjustable) return;
+            var keys=new HashSet<Long>();
+            if (first!=null && first.what() instanceof Aim a) keys.add(a.key);
+            if (second!=null && second.what() instanceof Aim b) keys.add(b.key);
+            synchronized (wake) {
+                if (keys.equals(priority)) return;
+                priority=Set.copyOf(keys);
+                wanted=withClicks();
+                wake.notifyAll();
+            }
         }
 
         private static long fromLook(long key,int lookX,int lookZ) {
@@ -617,24 +792,40 @@ public final class WorldPreview {
                 plannedWith=worldTexts();
             }
             int sea=level.getSeaLevel();
+            // fit() is independent of the first texture. The placeholder spawn square is
+            // for headless planning only. Closing/replanning wakes us even before frame one.
+            if (adjustable) synchronized (wake) {
+                while (!motion.seen() && run.get()==id) {
+                    try { wake.wait(); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                }
+                if (run.get()!=id) return;
+            }
             // Every thread kept busy: a job is a tile's rough ground, its roads, or its fine ground, in that order, the
             // tiles nearest the middle of the view first. The map is drawn again a few times a second as jobs end.
+            var batch=network.new PreviewBatch();
             var running=new HashMap<String,Future<?>>();
-            if (!console && !AFTER && id==1 && THREADS>1 && network.previewRoads()) {
-                running.put("rSpawn",pool.submit(()->{
+            Runnable linkReady=()->{ synchronized (wake) { wake.notifyAll(); } };
+            int helperId=0;
+            Future<?> foreground=null;
+            if (!console && !AFTER && id==1 && (adjustable?workers():THREADS)>1 && network.previewRoads()) {
+                running.put("rSpawn",pool.submit(traced(id,()->{
+                    if (adjustable && (motion.remaining(System.nanoTime(),cpuMode)>0 ||
+                            !wanted.contains(tile(Math.floorDiv(spawn.x(),RoadNetwork.TILE),Math.floorDiv(spawn.z(),RoadNetwork.TILE))))) return;
                     if (run.get()==id) for (Route r:network.firstLink(spawn)) accept(id,r);
-                }));
+                })));
             }
             var changed=new HashSet<Long>();
             // A replan can supersede a completed sample before the previous plan has shaded it.
             if (id>1) for (long key:wanted)
                 if (groundTiles.containsKey(key) && !colourTiles.containsKey(key)) changed.add(key);
             long shownAt=0;
-            Set<Long> ordered=null;
+            Set<Long> ordered=null,covered=null;
+            int orderedX=0,orderedZ=0;
             var order=new ArrayList<Long>();
             var roadOrder=new ArrayList<Long>();
             int publishedRoads=0,reported=-1;
-            boolean assist=ASSIST && !console && !AFTER && id==1;
+            boolean assist=!adjustable && ASSIST && !console && !AFTER && id==1;
             while (run.get()==id) {
                 for (var it=running.entrySet().iterator();it.hasNext();) {
                     var job=it.next();
@@ -648,45 +839,160 @@ public final class WorldPreview {
                         return;
                     }
                     String name=job.getKey();
-                    if (name.charAt(0)!='r') changed.add(Long.parseLong(name.substring(1)));
+                    if (name.charAt(0)=='g' || name.charAt(0)=='f') changed.add(Long.parseLong(name.substring(1)));
                     else changed.add(Long.MIN_VALUE);
                 }
-                if (run.get()!=id) return;
-                var view=wanted;
-                boolean fineView=fine;
-                // The next jobs, up to two for each thread.
-                if (running.size()<2*THREADS) {
-                    if (view!=ordered) {
+                if (run.get()!=id || adjustable && decision.isDone()) return;
+                Set<Long> view,marginTiles,clicks;
+                boolean deferred;
+                int stride;
+                synchronized (wake) {
+                    view=wanted;
+                    marginTiles=shadeOnly;
+                    clicks=priority;
+                    stride=detail;
+                    deferred=adjustable && motion.remaining(System.nanoTime(),cpuMode)>0;
+                }
+                // Use one consistent limit per pass, even if the player moves the slider mid-pass.
+                int workers=workers();
+                int mode=adjustable?cpuMode:0;
+                batch.scheduling(mode>=3?linkReady:null,clicks,lookX,lookZ);
+                int earlyRoads=PreviewTerrain.earlyRoads(workers,mode);
+                int jobLimit=adjustable?workers:earlyRoads>0?workers+1:2*workers;
+                if (adjustable) {
+                    Thread planner=Thread.currentThread();
+                    int priority=previewPriority();
+                    if (planner.getPriority()!=priority) planner.setPriority(priority);
+                }
+                // A click may arrive after the pool has filled up. At most one extra
+                // user-requested task, never a worker per tile or mouse movement.
+                if (!clicks.isEmpty() && running.size()>=jobLimit && (foreground==null || foreground.isDone())
+                        && workers>1 && workers<Runtime.getRuntime().availableProcessors()) {
+                    for (long key:clicks) {
+                        char kind;
+                        if (needsDetail(key,stride) && !running.containsKey("g"+key) && !running.containsKey("f"+key)) kind='f';
+                        else if (!batch.waiting(key) && !plannedTiles.containsKey(key) && !running.containsKey("r"+key)) kind='r';
+                        else continue;
+                        foreground=clickJob(id,network,batch,kind,key);
+                        running.put(kind+""+key,foreground);
+                        break;
+                    }
+                }
+                if (running.size()<jobLimit) {
+                    if (view!=ordered || adjustable && !deferred && (lookX!=orderedX || lookZ!=orderedZ)) {
                         ordered=view;
                         order.clear();
                         order.addAll(view);
                         // Keep the comparator stable even while the player pans.
                         int cx=lookX,cz=lookZ;
+                        orderedX=cx;
+                        orderedZ=cz;
                         order.sort(Comparator.comparingLong(k->fromLook(k,cx,cz)));
-                        // Adjacent tiles wait for most of the same links. Start one tile per kilometre
-                        // before filling the gaps, so different threads can work on independent roads.
+                        // Adjacent tiles can now share unfinished links. Keep the nearest tiles
+                        // first and leave the extra shore-shading margin to terrain sampling.
                         roadOrder.clear();
                         roadOrder.addAll(order);
-                        int tx=Math.floorDiv(cx,RoadNetwork.TILE),tz=Math.floorDiv(cz,RoadNetwork.TILE);
-                        roadOrder.sort(Comparator.comparingInt(k->((tileX(k)-tx | tileZ(k)-tz)&3)==0?0:1));
+                        order.addAll(marginTiles);
                     }
-                    for (int pass=0;pass<3 && running.size()<2*THREADS;pass++)
-                        for (long key:pass==1?roadOrder:order) {
-                            if (running.size()>=2*THREADS) break;
-                            char kind=pass==0?'g':pass==1?'r':'f';
+                    // Two clicked tiles at most. Run their terrain and exact tile requests before
+                    // background work, including if the player has panned away from the first end.
+                    for (long key:clicks) {
+                        if (running.size()>=jobLimit) break;
+                        if (needsDetail(key,stride) && !running.containsKey("g"+key) && !running.containsKey("f"+key))
+                            running.put("f"+key,pool.submit(traced(id,()->job(id,network,batch,'f',key))));
+                        if (running.size()<jobLimit && !batch.waiting(key) && !plannedTiles.containsKey(key) && !running.containsKey("r"+key))
+                            running.put("r"+key,pool.submit(traced(id,()->job(id,network,batch,'r',key))));
+                    }
+                    // Start some independent routes alongside the first terrain samples. The regular
+                    // road pass below picks up the rest as soon as rough terrain is in flight.
+                    if (!deferred && earlyRoads>0 && network.previewRoads() && batch.queued()<workers) {
+                        for (String key:running.keySet()) if (key.charAt(0)=='r' || key.charAt(0)=='l') earlyRoads--;
+                        for (long key:roadOrder) {
+                            if (earlyRoads<=0 || running.size()>=jobLimit) break;
+                            if (batch.waiting(key) || plannedTiles.containsKey(key) || running.containsKey("r"+key)) continue;
+                            running.put("r"+key,pool.submit(traced(id,()->job(id,network,batch,'r',key))));
+                            earlyRoads--;
+                        }
+                    }
+                    // At the normal starting scale locate visible places without waiting for every
+                    // connecting road. A wide overview must not front-load hundreds of village jobs.
+                    boolean placesFirst=adjustable && roadOrder.size()<=96;
+                    for (int pass=0;pass<(deferred?1:4) && running.size()<jobLimit;pass++) {
+                        if (pass==1 && !placesFirst) continue;
+                        // Work on a full wave of registered links before opening still more tiles.
+                        // Drain the tail even after a switch from a fast mode to a single worker.
+                        int queued=batch.queued();
+                        if (queued>0 && (mode>=3 && pass==2 && queued>=workers ||
+                                pass==3 && (mode>=3 || adjustable && running.isEmpty()))) {
+                            boolean terrain=mode==3 && roadOrder.stream().anyMatch(k->needsDetail(k,stride));
+                            int help=mode<3?1:PreviewTerrain.helpers(mode,jobLimit-running.size(),queued,terrain);
+                            for (int i=0;i<help;i++) {
+                                running.put("link"+helperId++,pool.submit(traced(id,()->{
+                                    long begin=System.nanoTime();
+                                    batch.help(mode==4?12:4,()->run.get()==id && cpuMode==mode &&
+                                            (motion.remaining(System.nanoTime(),mode)==0 || !priority.isEmpty()) && !decision.isDone());
+                                    T_ROUTES.addAndGet(System.nanoTime()-begin);
+                                })));
+                            }
+                        }
+                        int passLimit=jobLimit;
+                        if (mode==3 && pass==2 && workers>1 && roadOrder.stream().anyMatch(k->needsDetail(k,stride)))
+                            passLimit--;
+                        for (long key:pass==1 || pass==2?roadOrder:order) {
+                            if (running.size()>=passLimit) break;
+                            char kind=pass==0?'g':pass==1?'h':pass==2?'r':'f';
                             boolean need=switch (kind) {
-                                case 'g' -> !groundTiles.containsKey(key);
-                                case 'r' -> !plannedTiles.containsKey(key);
-                                default -> needsDetail(key,fineView);
+                                case 'g' -> !groundTiles.containsKey(key) && !running.containsKey("f"+key);
+                                case 'h' -> !earlyPlaces.containsKey(key) && !plannedTiles.containsKey(key)
+                                        && !running.containsKey("r"+key) && !batch.waiting(key);
+                                case 'r' -> !batch.waiting(key) && !plannedTiles.containsKey(key);
+                                default -> view.contains(key) && needsDetail(key,stride);
                             };
                             // Fine ground waits for the rough ground of its tile, and one job of a kind per tile.
                             if (!need || running.containsKey(kind+""+key) || kind=='f' && running.containsKey("g"+key)) continue;
-                            running.put(kind+""+key,pool.submit(()->job(id,network,kind,key)));
+                            running.put(kind+""+key,pool.submit(traced(id,()->job(id,network,batch,kind,key))));
                         }
+                    }
                 }
-                if (!running.isEmpty() && !busy) { busy=true; start=System.nanoTime(); reported=-1; }
+                // A long search already in progress cannot be interrupted safely. During a pan
+                // use the coordinator's idle wait to sample a couple of missing tiles instead.
+                // This is the only submitter. Never sample over a queued coarse or fine job.
+                boolean filled=false;
+                if (adjustable && workers>1 && covered!=view && running.size()==jobLimit &&
+                        (deferred || mode>=3) && running.keySet().stream().allMatch(k->k.startsWith("r") || k.startsWith("link"))) {
+                    long until=System.nanoTime()+3_000_000L;
+                    int count=0;
+                    for (var keys:List.of(view,marginTiles)) {
+                        for (long key:keys) {
+                            if (wanted!=view || run.get()!=id || decision.isDone()) break;
+                            if (groundTiles.containsKey(key)) continue;
+                            job(id,network,batch,'g',key);
+                            changed.add(key);
+                            filled=true;
+                            if (++count==2 || System.nanoTime()>=until) break;
+                        }
+                        if (filled) break;
+                    }
+                    if (!filled) covered=view;
+                }
+                if (!running.isEmpty() || deferred) {
+                    int all=4*view.size(),left=0;
+                    for (long key:view) {
+                        if (!groundTiles.containsKey(key)) left++;
+                        if (needsDetail(key,stride)) left++;
+                        if (!plannedTiles.containsKey(key)) left+=2;
+                    }
+                    if (!busy && (left!=0 || !running.isEmpty())) { busy=true; start=System.nanoTime(); reported=-1; }
+                    int progress=(all-left)*100/Math.max(1,all);
+                    if (busy && progress!=reported) {
+                        reported=progress;
+                        status=tr("status.planning",String.valueOf(progress));
+                    }
+                }
                 long now=System.nanoTime();
-                if ((!changed.isEmpty() || publishedRoads!=found.size()) && (running.isEmpty() || now-shownAt>180_000_000L)) {
+                long interval=adjustable && (deferred || filled)?40_000_000L:
+                        adjustable && (publishedRoads<3 || !clicks.isEmpty() || mode>=3)?65_000_000L:180_000_000L;
+                if ((!changed.isEmpty() || publishedRoads!=found.size()) && (running.isEmpty() || now-shownAt>interval)) {
                     long c0=System.nanoTime();
                     var again=new HashSet<Long>();
                     for (long key:changed) if (key!=Long.MIN_VALUE)
@@ -702,75 +1008,107 @@ public final class WorldPreview {
                     shownAt=System.nanoTime();
                 }
                 if (running.isEmpty()) {
+                    if (wanted!=view) continue;
+                    if (deferred) {
+                        // The coarse pass cannot declare the view complete, even if the deadline
+                        // expired while publishing. Always rescan once at full detail after it.
+                        synchronized (wake) {
+                            long delay=motion.remaining(System.nanoTime(),cpuMode);
+                            if (delay>0 && wanted==view && run.get()==id) {
+                                try { wake.wait(delay/1_000_000L,(int)(delay%1_000_000L)); }
+                                catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                            }
+                        }
+                        continue;
+                    }
+                    if (batch.queued()>0) continue;
                     if (busy) finished(start,id);
                     synchronized (wake) {
-                        try { if (wanted==view && fine==fineView && run.get()==id) wake.wait(); }
+                        try { if (wanted==view && run.get()==id) wake.wait(); }
                         catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
                     }
                     continue;
-                }
-                int all=4*view.size(),left=0;
-                for (long key:view) {
-                    if (!groundTiles.containsKey(key)) left++;
-                    if (needsDetail(key,fineView)) left++;
-                    if (!plannedTiles.containsKey(key)) left+=2;
-                }
-                int progress=(all-left)*100/Math.max(1,all);
-                if (progress!=reported) {
-                    reported=progress;
-                    status=tr("status.planning",String.valueOf(progress));
                 }
                 // Once coarse ground is visible, road searches can occupy the whole pool
                 // for seconds. Use one otherwise idle wait for a single detail tile.
                 // Only this thread submits work. With only roads in flight no sample
                 // can race another one for the same tile. Never hold wake while sampling.
                 if (assist && !planned.isDone() && movedAt!=0 && now-movedAt>=250_000_000L
-                        && running.size()==2*THREADS && running.keySet().stream().allMatch(name->name.charAt(0)=='r')) {
-                    for (long key:order) if (needsDetail(key,fineView)) {
+                        && running.size()==jobLimit && running.keySet().stream().allMatch(name->name.charAt(0)=='r')) {
+                    for (long key:order) if (view.contains(key) && needsDetail(key,stride)) {
                         if (view==wanted && run.get()==id && !decision.isDone()) {
-                            job(id,network,'f',key);
+                            job(id,network,batch,'f',key);
                             changed.add(key);
                         }
                         break;
                     }
                 }
                 synchronized (wake) {
-                    try { wake.wait(40); }
+                    // A job can finish between the completion scan and this wait.
+                    if (run.get()!=id || wanted!=view || running.values().stream().anyMatch(Future::isDone)) continue;
+                    try { wake.wait(filled?6:40); }
                     catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
                 }
             }
         }
 
-        // One job of the plan for a tile: 'g' its rough ground, 'f' its fine ground, 'r' its roads and places.
-        private void job(int id,RoadNetwork network,char kind,long key) {
-            if (run.get()!=id || !wanted.contains(key)) return;
+        // One job for a tile: 'g' rough ground, 'h' place markers, 'r' roads, 'f' fine ground.
+        private void job(int id,RoadNetwork network,RoadNetwork.PreviewBatch batch,char kind,long key) {
+            if (run.get()!=id || !(wanted.contains(key) || kind=='g' && shadeOnly.contains(key))) return;
+            // A queued job may have been submitted before the user moved. Leave active caches alone.
+            if (kind!='g' && adjustable && !priority.contains(key) && motion.remaining(System.nanoTime(),cpuMode)>0) return;
             int tx=tileX(key),tz=tileZ(key);
             long t0=System.nanoTime();
             switch (kind) {
                 case 'g' -> { sampleGround(id,tx,tz,false); T_GROUND.addAndGet(System.nanoTime()-t0); }
                 case 'f' -> { sampleGround(id,tx,tz,true); T_GROUND.addAndGet(System.nanoTime()-t0); }
+                case 'h' -> {
+                    var places=placesOf(network,tx,tz);
+                    synchronized (this) {
+                        if (id==run.get() && wanted.contains(key) && !plannedTiles.containsKey(key))
+                            earlyPlaces.put(key,places);
+                    }
+                    T_HUBS.addAndGet(System.nanoTime()-t0);
+                }
                 default -> {
                     if (plannedTiles.containsKey(key)) return;
-                    // A difficult last link must not hide already completed roads in the same tile.
-                    List<Route> routes=network.previewRoads()?network.routesFor(tx,tz,found.size()<12?r->accept(id,r):null,
-                            ()->run.get()==id && wanted.contains(key)):List.of();
-                    if (routes==null || run.get()!=id || !wanted.contains(key)) return;
-                    long t1=System.nanoTime();
-                    T_ROUTES.addAndGet(t1-t0);
-                    var hubs=hubsOf(network,tx,tz);
-                    T_HUBS.addAndGet(System.nanoTime()-t1);
-                    synchronized (this) {
-                        if (run.get()!=id) return;
-                        for (Route r:routes) found.putIfAbsent(signature(r),r);
-                        plannedTiles.put(key,new Tile(hubs,routes));
-                    }
+                    // Another worker may finish our last link and publish this tile. Keep the
+                    // callback tied to the original plan and check the current view at delivery.
+                    java.util.function.Consumer<List<Route>> complete=routes->{
+                        if (run.get()!=id || !wanted.contains(key)) return;
+                        long t1=System.nanoTime();
+                        var hubs=earlyPlaces.get(key);
+                        if (hubs==null) hubs=placesOf(network,tx,tz);
+                        // Isolated villages still need streets after their tile is complete.
+                        for (Hub h:hubs) if (h.kind()==Kind.VILLAGE) network.places.layout(h);
+                        long hubTime=System.nanoTime()-t1;
+                        T_HUBS.addAndGet(hubTime);
+                        // The delivering worker records its whole batch below, including this callback.
+                        T_ROUTES.addAndGet(-hubTime);
+                        synchronized (this) {
+                            if (run.get()!=id || !wanted.contains(key)) return;
+                            for (Route r:routes) found.putIfAbsent(previewKey(r),r);
+                            plannedTiles.put(key,new Tile(hubs,routes));
+                            earlyPlaces.remove(key);
+                        }
+                    };
+                    if (network.previewRoads()) {
+                        batch.tile(key,tx,tz,()->run.get()==id && wanted.contains(key),
+                                adjustable || found.size()<12?r->{ if (wanted.contains(key)) accept(id,r); }:null,complete);
+                    } else complete.accept(List.of());
+                    T_ROUTES.addAndGet(System.nanoTime()-t0);
                 }
             }
-            synchronized (wake) { wake.notifyAll(); }
+        }
+
+        private String previewKey(Route route) {
+            // One immutable route can be delivered once per tile, again at tile completion,
+            // and again on eviction. A weak key lets its fingerprint go with the route.
+            return adjustable && cpuMode>=3?routeKeys.computeIfAbsent(route,WorldPreview::signature):signature(route);
         }
 
         private synchronized void accept(int id,Route route) {
-            if (run.get()==id) found.putIfAbsent(signature(route),route);
+            if (run.get()==id) found.putIfAbsent(previewKey(route),route);
         }
 
         // The tiles in view are planned: says so, and for the first view lets the waiting checks go on.
@@ -790,7 +1128,7 @@ public final class WorldPreview {
             status=tr("status.done",String.valueOf(list.size()),String.valueOf(Math.max(1,Math.round(reach/1000f))),
                     String.format(Locale.ROOT,"%.1f",took/1000.0));
             LOG.info("Preview before: {} tiles, {} threads, {} routes {}, planned in {} ms, {} changes, {} chunks loaded",plannedTiles.size(),
-                    THREADS,list.size(),counts,took,edits.size(),level.getChunkSource().getLoadedChunksCount());
+                    workers(),list.size(),counts,took,edits.size(),level.getChunkSource().getLoadedChunksCount());
             LOG.info("Preview timing: ground {} ms, routes {} ms, hubs {} ms (thread time), colour {} ms, publish {} ms (plan thread)",
                     T_GROUND.getAndSet(0)/1_000_000,T_ROUTES.getAndSet(0)/1_000_000,T_HUBS.getAndSet(0)/1_000_000,
                     T_COLOUR.getAndSet(0)/1_000_000,T_PUBLISH.getAndSet(0)/1_000_000);
@@ -802,16 +1140,12 @@ public final class WorldPreview {
         }
 
         // The places whose middle lies in one tile.
-        private List<Hub> hubsOf(RoadNetwork network,int tx,int tz) {
+        private List<Hub> placesOf(RoadNetwork network,int tx,int tz) {
             int x0=tx*RoadNetwork.TILE,z0=tz*RoadNetwork.TILE,half=RoadNetwork.TILE/2;
             var out=new ArrayList<Hub>();
             for (Hub h:network.places.hubs(new Point(x0+half,z0+half),half*3/2)) {
                 int x=h.center().x(),z=h.center().z();
-                if (x>=x0 && z>=z0 && x<x0+RoadNetwork.TILE && z<z0+RoadNetwork.TILE) {
-                    // An isolated village has streets even when no inter-village route reached it.
-                    if (h.kind()==Kind.VILLAGE) network.places.layout(h);
-                    out.add(h);
-                }
+                if (x>=x0 && z>=z0 && x<x0+RoadNetwork.TILE && z<z0+RoadNetwork.TILE) out.add(h);
             }
             return out;
         }
@@ -820,6 +1154,7 @@ public final class WorldPreview {
         private static final int KEEP_TILES=1280;
 
         private void letGo() {
+            earlyPlaces.keySet().removeIf(key->!wanted.contains(key));
             if (groundTiles.size()<=KEEP_TILES && plannedTiles.size()<=KEEP_TILES) return;
             var view=wanted;
             var keys=new HashSet<Long>(groundTiles.keySet());
@@ -834,7 +1169,7 @@ public final class WorldPreview {
                 boolean evicted=false;
                 for (int i=0;i<all.size() && Math.max(groundTiles.size(),plannedTiles.size())>KEEP_TILES*9/10;i++) {
                     long key=all.get(i);
-                    if (wanted.contains(key)) continue;
+                    if (wanted.contains(key) || shadeOnly.contains(key)) continue;
                     groundTiles.remove(key);
                     colourTiles.remove(key);
                     evicted|=plannedTiles.remove(key)!=null;
@@ -842,12 +1177,15 @@ public final class WorldPreview {
                 if (evicted) {
                     found.clear();
                     for (var tile:plannedTiles.values())
-                        for (Route r:tile.routes) found.putIfAbsent(signature(r),r);
+                        for (Route r:tile.routes) found.putIfAbsent(previewKey(r),r);
                 }
             }
         }
 
         private void publish(RoadNetwork network,int id) {
+            // Completion inserts the tile after its routes. Only resolve a click against a
+            // picture which includes both, never against the earlier empty background.
+            var ready=Set.copyOf(plannedTiles.keySet());
             var entries=new ArrayList<>(found.entrySet());
             entries.sort(Comparator.comparingInt((Map.Entry<String,Route> e)->rank(e.getValue().tier()))
                     .thenComparing(Map.Entry::getKey));
@@ -855,11 +1193,15 @@ public final class WorldPreview {
             for (var entry:entries) routes.add(entry.getValue());
             var keys=new HashSet<Long>();
             var hubs=new ArrayList<Hub>();
-            for (var tile:plannedTiles.values()) for (Hub h:tile.hubs) if (keys.add(h.key())) hubs.add(h);
+            for (long key:ready) {
+                var tile=plannedTiles.get(key);
+                if (tile!=null) for (Hub h:tile.hubs) if (keys.add(h.key())) hubs.add(h);
+            }
+            for (var places:earlyPlaces.values()) for (Hub h:places) if (keys.add(h.key())) hubs.add(h);
             hubs.sort(Comparator.comparingLong(Hub::key));
             synchronized (this) {
                 if (run.get()!=id) return;
-                drawn=new Drawn(network,List.copyOf(routes),List.copyOf(hubs));
+                drawn=new Drawn(id,network,List.copyOf(routes),List.copyOf(hubs),ready);
                 version.incrementAndGet();
             }
         }
@@ -922,9 +1264,9 @@ public final class WorldPreview {
             catch (IOException e) { LOG.warn("Preview: could not write {}",file,e); }
         }
 
-        private boolean needsDetail(long key,boolean fineView) {
+        private boolean needsDetail(long key,int stride) {
             var g=groundTiles.get(key);
-            return g==null || g.stride>(fineView?1:2);
+            return g==null || g.stride>stride;
         }
 
         // First show a sparse sample. Fill in the missing columns without asking for earlier samples
@@ -932,15 +1274,16 @@ public final class WorldPreview {
         private void sampleGround(int id,int tx,int tz,boolean refine) {
             long key=tile(tx,tz);
             var old=groundTiles.get(key);
-            int stride=refine?(fine?1:2):(fine?4:8);
-            boolean closeDetail=refine && stride==1;
+            int target=detail;
+            int stride=refine?target:PreviewTerrain.initialStride(target,adjustable);
             if (EDGE%stride!=0) stride=1;
             if (old!=null && old.stride<=stride) return;
             var survey=GroundSurvey.of(level);
             int[] g=new int[EDGE*EDGE];
             int x0=tx*RoadNetwork.TILE,z0=tz*RoadNetwork.TILE;
             for (int z=0;z<EDGE;z+=stride) {
-                if (run.get()!=id || !wanted.contains(key) || closeDetail && !fine && EDGE%2==0) return;
+                if (run.get()!=id || !(wanted.contains(key) || !refine && shadeOnly.contains(key))
+                        || refine && stride<detail) return;
                 for (int x=0;x<EDGE;x+=stride) {
                     int c=old!=null && x%old.stride==0 && z%old.stride==0?old.cells[x+z*EDGE]
                             :survey.estimateOnce(x0+x*SAMPLE,z0+z*SAMPLE);
@@ -950,7 +1293,7 @@ public final class WorldPreview {
             }
             var next=new Terrain(stride,g);
             synchronized (this) {
-                if (run.get()==id && wanted.contains(key))
+                if (run.get()==id && (wanted.contains(key) || !refine && shadeOnly.contains(key)))
                     groundTiles.merge(key,next,(a,b)->a.stride<=b.stride?a:b);
             }
         }
@@ -1004,6 +1347,11 @@ public final class WorldPreview {
                     wet[i]=Column.wet(c);
                 }
             }
+            // Fill the first picture smoothly between real samples. These scratch buffers
+            // never feed the cursor, the planner, or the final sampling lattice.
+            var centre=groundTiles.get(key);
+            if (adjustable && centre!=null && centre.stride==8 && detail<8)
+                PreviewTerrain.interpolate(height,wet,known,w,m,EDGE,8);
             // The distance of each wet sample from the shore (a chamfer distance, close to a straight line). A lone
             // dry sample in open water is no shore.
             var depth=new float[all];
@@ -1055,11 +1403,16 @@ public final class WorldPreview {
 
         /** The client owns both buffers and reuses them between frames. Console renders are independent. */
         public void render(double u,double v,double span,int res,double scale,Selection selected,int[] out,byte[] mask) {
+            render(u,v,span,res,scale,selected,out,mask,span);
+        }
+
+        // A pan buffer changes the texture bounds, never the zoom at which village streets become visible.
+        public void render(double u,double v,double span,int res,double scale,Selection selected,int[] out,byte[] mask,double visibleSpan) {
             var d=drawn;
             double perPixel=span/res*PIXEL/SAMPLE;
             double sx0=(minX+u*PIXEL)/(double)SAMPLE,sz0=(minZ+v*PIXEL)/(double)SAMPLE;
             PreviewTerrain.draw(out,res,EDGE,sx0,sz0,perPixel,UNKNOWN,(x,z)->colourTiles.get(tile(x,z)));
-            if (d!=null) new Sketch(out,res,u,v,span,scale).draw(d,selected,mask);
+            if (d!=null) new Sketch(out,res,u,v,span,scale).draw(d,selected,mask,showStreets(visibleSpan));
         }
 
         // Draws the roads and places of a plan over the ground of render(), in that view.
@@ -1109,9 +1462,9 @@ public final class WorldPreview {
             double ox(double x) { return ((x-minX)/PIXEL-u)/span*res; }
             double oz(double z) { return ((z-minZ)/PIXEL-v)/span*res; }
 
-            void draw(Drawn d,Selection selected,byte[] mask) {
+            void draw(Drawn d,Selection selected,byte[] mask,boolean showVillageStreets) {
                 var roads=new PreviewRoads(out,res,minX+u*PIXEL,minZ+v*PIXEL,perBlock,scale,mask);
-                if (showStreets(span)) streets(d,roads);
+                if (showVillageStreets) streets(d,roads);
                 var shown=new ArrayList<Route>();
                 double margin=Math.max(4*scale,4*perBlock);
                 for (Route r:d.routes) {
@@ -1263,9 +1616,33 @@ public final class WorldPreview {
 
         /** Keep fractional coordinates until after the hit test. The tolerance is in GUI pixels. */
         public Pick pickAt(double u,double v,double blocksPerPixel,Selection selected) {
+            return pickAt(drawn,u,v,blocksPerPixel,selected);
+        }
+
+        /** The Build tool can accept a click while the background is still filling in. */
+        public Pick buildAt(double u,double v,double blocksPerPixel) {
+            var d=drawn;
+            if (!adjustable) return pickAt(d,u,v,blocksPerPixel,null);
+            int x=(int)Math.floor(minX+u*PIXEL),z=(int)Math.floor(minZ+v*PIXEL);
+            long key=tile(Math.floorDiv(x,RoadNetwork.TILE),Math.floorDiv(z,RoadNetwork.TILE));
+            if (d!=null && d.generation==run.get() && d.ready.contains(key) && !needsDetail(key,detail))
+                return pickAt(d,u,v,blocksPerPixel,null);
+            return new Pick("pending",x,z,new Aim(u,v,blocksPerPixel,key));
+        }
+
+        /** Use the same hit test, ordering, centre line and water check as a click on a finished map. */
+        public Pick resolveClick(Pick point) {
+            if (point==null || !(point.what() instanceof Aim a)) return point;
+            var d=drawn;
+            if (d==null || d.generation!=run.get() || !d.ready.contains(a.key) || needsDetail(a.key,detail))
+                return point;
+            var pick=pickAt(d,a.u,a.v,a.blocksPerPixel,null);
+            return pick==null?point:pick.snapped();
+        }
+
+        private Pick pickAt(Drawn d,double u,double v,double blocksPerPixel,Selection selected) {
             double wx=minX+u*PIXEL,wz=minZ+v*PIXEL;
             int x=(int)Math.floor(wx),z=(int)Math.floor(wz);
-            var d=drawn;
             if (d!=null) {
                 double best=25*blocksPerPixel*blocksPerPixel;
                 Hub near=null;
@@ -1287,6 +1664,15 @@ public final class WorldPreview {
                 if (road!=null) return new Pick("road",x,z,road);
             }
             if (!shown(x,z)) return null;
+            return terrainPick(x,z);
+        }
+
+        // Rubber band only. Never pass this unsnapped point to an edit.
+        public Pick dragAt(double u,double v) {
+            return terrainPick((int)Math.floor(minX+u*PIXEL),(int)Math.floor(minZ+v*PIXEL));
+        }
+
+        private Pick terrainPick(int x,int z) {
             int c=column(Math.floorDiv(x,SAMPLE),Math.floorDiv(z,SAMPLE));
             return new Pick(c!=Integer.MIN_VALUE && Column.wet(c)?"water":"land",x,z,c);
         }
@@ -1519,6 +1905,7 @@ public final class WorldPreview {
             var d=drawn;
             if (d==null) return CompletableFuture.completedFuture(tr("edit.wait"));
             if (from==null || to==null) return CompletableFuture.completedFuture(tr("edit.outside"));
+            if (from.provisional() || to.provisional()) return CompletableFuture.completedFuture(tr("edit.wait"));
             var invalid=pathProblem(from,to);
             if (invalid!=null) return CompletableFuture.completedFuture(invalid);
             Point a=spotOf(from),b=spotOf(to);
@@ -1533,11 +1920,52 @@ public final class WorldPreview {
             return CompletableFuture.supplyAsync(()->{
                 var problem=checkPath(d.network,edit);
                 if (problem!=null) return problem;
+                List<PlanEdits.Edit> pieces=null;
+                if (!console) try {
+                    pieces=shareBranch(d,edit,generation);
+                } catch (RuntimeException e) {
+                    LOG.warn("Preview: could not check a shared stretch, keeping the validated path",e);
+                }
                 synchronized (this) {
                     if (decision.isDone() || generation!=run.get()) return tr("edit.wait");
+                    if (pieces!=null) {
+                        if (pieces.isEmpty()) return tr("edit.exists");
+                        for (var part:pieces)
+                            if (edits.stream().anyMatch(part::samePath)) return tr("edit.exists");
+                        edits.addAll(pieces);
+                        return saved(); // One commit and one undo for the whole gesture.
+                    }
                     return add(edit);
                 }
-            },job->{ var t=new Thread(job,"Four Winds preview path"); t.setDaemon(true); t.start(); });
+            },job->startEdit(job,"Four Winds preview path"));
+        }
+
+        // The selected route was validated first. Only replace it when a parallel road
+        // really saves construction and both new junctions pass the normal path checks.
+        private List<PlanEdits.Edit> shareBranch(Drawn d,PlanEdits.Edit edit,int generation) {
+            if (decision.isDone() || generation!=run.get() || d.generation!=generation) return null;
+            var original=d.network.path(edit);
+            var span=PreviewBranch.find(edit.at(),edit.to(),original,d.routes);
+            if (span==null) return null;
+            var parts=PreviewBranch.connectors(edit,span);
+            if (parts.isEmpty()) return parts;
+            int built=0;
+            for (var part:parts) {
+                if (decision.isDone() || generation!=run.get()) return null;
+                var join=part.at().equals(edit.at())?part.to():part.at();
+                var start=join.equals(part.to())?part.at():part.to();
+                long distance=Places.distance2(join,start);
+                if (distance<(long)PATH_SHORTEST*PATH_SHORTEST || distance>(long)PATH_LONGEST*PATH_LONGEST) return null;
+                var landing=BridgeSharing.landing(d.network,span.host(),join,start);
+                if (landing==null || !landing.point().equals(join)
+                        || !d.network.survey(span.host()).point(span.host().along(join),0).equals(join)
+                        || Column.wet(d.network.ground.surface(join.x(),join.z()))) return null;
+                if (checkPath(d.network,part)!=null) return null;
+                for (var leg:d.network.path(part)) built+=leg.length()-1;
+            }
+            int direct=0;
+            for (var leg:original) direct+=leg.length()-1;
+            return built+Math.max(24,span.saved()/2)<=direct?parts:null;
         }
 
         // A road hit wins over the terrain in pick(), including on a bridge. Use the ground under its centre.
@@ -1666,7 +2094,7 @@ public final class WorldPreview {
                     if (answer==null) revised=new Selection(new RoadNetwork.Origin("path",null,null,candidate),candidate);
                     return answer;
                 }
-            },job->{ var t=new Thread(job,"Four Winds preview reshape"); t.setDaemon(true); t.start(); });
+            },job->startEdit(job,"Four Winds preview reshape"));
         }
 
         private volatile Selection revised;

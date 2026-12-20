@@ -9,6 +9,10 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 final class ClientVersion {
     private ClientVersion() {}
 
+    static int editorButton(int button) { return button; }
+    static int editorKey(int key) { return key; }
+    static int editorModifiers(int mods) { return mods; }
+
     /** A line of the text on the front of a sign. */
     static Component line(SignBlockEntity sign, int line) { return sign.getFrontText().getMessage(line, false); }
     /** Turns the pose about the vertical axis. */

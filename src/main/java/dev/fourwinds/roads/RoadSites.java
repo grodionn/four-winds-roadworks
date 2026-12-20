@@ -364,7 +364,7 @@ final class RoadSites {
             Point p=site.point((int)(column>>32),(int)column);
             for (int h=0;h<=top+1;h++) {
                 pos.set(p.x(),site.y()+h,p.z());
-                if (!terrain.level.getBlockState(pos).is(BlockTags.LOGS)) continue;
+                if (!Trees.woody(terrain.level.getBlockState(pos))) continue;
                 Trees.fell(terrain,pos.immutable());
                 felled.add(p);
             }

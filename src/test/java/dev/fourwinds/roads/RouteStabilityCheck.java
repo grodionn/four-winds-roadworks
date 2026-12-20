@@ -60,7 +60,22 @@ final class RouteStabilityCheck {
     }
 
     private static long fingerprint(boolean parallel) {
-        var country=new Country();
+        return fingerprint(parallel,new Country());
+    }
+
+    static long previewFingerprint() {
+        var raw=new Country();
+        var grid=new PreviewLattice(raw::column,raw::wet,raw::sea);
+        return fingerprint(false,new RoutePlanner.Ground() {
+            public int height(int x,int z) { return Column.top(grid.column(x,z)); }
+            public int column(int x,int z) { return grid.column(x,z); }
+            public boolean wet(int x,int z) { return grid.wet(x,z); }
+            public boolean sea(int x,int z) { return grid.sea(x,z); }
+            public boolean cachesWaterline() { return true; }
+        });
+    }
+
+    private static long fingerprint(boolean parallel,RoutePlanner.Ground country) {
         var work=new ArrayList<Supplier<List<RoutePlanner.Plan>>>();
         for (int[] link:LINKS) {
             var a=new Point(link[0],link[1]);

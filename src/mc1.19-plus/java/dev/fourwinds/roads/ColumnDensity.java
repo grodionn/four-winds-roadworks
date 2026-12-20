@@ -3,6 +3,7 @@ package dev.fourwinds.roads;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
+import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 
 /**
  * A generator's density, set up to be asked about many heights of one column in a row. Parts the generator
@@ -30,8 +31,14 @@ final class ColumnDensity {
             // mapAll visits common subexpressions more than once. Reuse a single memo for equal
             // markers throughout this thread's graph, including repeated terrain spline inputs.
             var shared=new java.util.HashMap<DensityFunction,DensityFunction>();
-            return source.mapAll(f->f instanceof DensityFunctions.MarkerOrMarked
-                    ?shared.computeIfAbsent(f,ColumnDensity::wrap):f);
+            // The overworld tests sloped cheese, then evaluates it again in the chosen branch.
+            // Its unmarked 3D noise runs up to 40 octaves. Reuse only the exact same seeded
+            // vanilla leaf at the same XYZ, inside this thread's copy of this density graph.
+            var noise=new java.util.IdentityHashMap<DensityFunction,DensityFunction>();
+            return source.mapAll(f->{
+                if (f.getClass()==BlendedNoise.class) return noise.computeIfAbsent(f,Point::new);
+                return f instanceof DensityFunctions.MarkerOrMarked?shared.computeIfAbsent(f,ColumnDensity::wrap):f;
+            });
         }
         catch (RuntimeException e) { return source; }
     }

@@ -4,7 +4,7 @@
 
 Find your game version and loader in the [build table](https://github.com/grodionn/four-winds-roadworks/blob/main/ports/README.md). The same row lists the dependencies.
 
-Minecraft 1.12.2 keeps the features of Four Winds 0.6.1. The road editor isn’t available on either 1.12.2 build.
+Four Winds 0.7.2 is the final release for Minecraft 1.12.2 on Forge and Legacy Fabric. The road editor isn’t available on either 1.12.2 build.
 
 ## Where do roads lead in a modpack?
 

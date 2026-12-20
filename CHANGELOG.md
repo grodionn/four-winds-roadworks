@@ -2,7 +2,22 @@
 
 ## 0.7.2
 
-- **Road Editor.** Moving and zooming the map reuses terrain samples and road drawing buffers. The editor limits background work and lets the game use more of the CPU while the map is open. On the first view, the planning thread can help finish terrain once the map is still.
+- **Forest roads.** Clear a giant mushroom with its stem and cap when it blocks a new road. Keep more of the canopy above riders and remove detached leaves beside the road.
+
+- **Editor controls.** A centre crosshair, X and Z scales aligned with the tool panels and live pointer coordinates help place new roads. On 1.21.1 the editor draws extra terrain beyond the edges for smoother dragging.
+- **Shared roads.** A new hand-drawn path can follow a parallel road where both approaches are safe. Undo removes the new approaches together.
+- **High and Turbo.** Workers prioritise clicked areas and roads near the centre. A finished area can open for editing while other routes are still in the queue.
+
+- **Road Editor.** Click both ends of a road while the map loads. The editor prioritizes those areas and checks the route against the local roads and terrain before accepting the edit. Settlement markers can appear before the surrounding roads are complete.
+
+- **Minecraft 1.12.2.** This is the final release for Forge and Legacy Fabric on 1.12.2. The [source archive](archive/1.12.2/README.md) includes both ports.
+
+- **Minecraft 26.3.** The Road Editor now receives clicks, drags, scrolling and keyboard input while world creation waits for the player.
+- **Map overview.** At the two widest zoom levels the editor reads fewer terrain samples. Only visible tiles request roads. Dragging a control point draws a simple guide until release, when the editor snaps the point and checks the route.
+- **Road Editor.** After you click Create World, the bottom bar shows the percentage of the spawn area loaded.
+- **Route previews.** Overlapping map tiles share route searches and terrain samples. Pale blue dots show a possible path during a search. These guides stay out of edits, exported plans and world generation.
+- **Road planning.** The planner reuses work when locating villages and mapping their streets. On Minecraft 1.19.2 through 1.21.1, 26.1.2 and 26.2 it also reuses repeated terrain noise samples at the same coordinates.
+- **Road Editor.** Moving and zooming the map reuses terrain samples and road drawing buffers. The CPU slider beside Exit sets the preview worker count from Eco to Turbo. It defaults to Balanced and remembers your choice for this game profile. High and Turbo give manual edits priority and start route searches alongside terrain sampling when at least two workers are available.
 - **World generation.** Road searches skip redundant terrain samples, reuse height and water readings and queue fewer tasks. Existing road plans and saves keep their format. Both 1.12.2 builds retain their original four roads.
 - **Travel speed.** Disabling both the road speed bonus and road advancements now clears the previous road contact. Turning them back on off the road no longer brings back a speed bonus from an earlier trip.
 - **TerraFirmaCraft.** Wild pumpkins and melons marked by TFC can be cleared when generating a road outside protected structures. Blocks with missing or unrecognised data stay in place.

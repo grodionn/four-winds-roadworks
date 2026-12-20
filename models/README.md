@@ -17,7 +17,7 @@ In the game a waypost is drawn from parts, so that `WaypostSway` can move the ar
 
 Every box has to be inside one of these groups. Groups inside them only keep the model tidy and can be named anything.
 
-At a crossroads the game draws `arm_east` four times, turned and set at two heights, so `arm_east` is the arm to edit. The 1.12.2 builds draw the whole model and do not move it; they show the other three arms as they are in the project. If those differ from `arm_east`, the export says so: delete them, duplicate `arm_east` and turn the copies.
+At a crossroads the game draws `arm_east` four times, turned and set at two heights, so `arm_east` is the arm to edit. The archived 1.12.2 builds draw the whole model and do not move it; they show the other three arms as they are in the project. If those differ from `arm_east`, the export says so: delete them, duplicate `arm_east` and turn the copies.
 
 ## Limits
 

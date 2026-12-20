@@ -39,6 +39,8 @@ final class Places {
 
     record Layout(List<Point> doors,List<RoadSection.Parcel> parcels) {}
 
+    private static final Set<String> VANILLA_VILLAGES=Set.of("village","village_plains","village_desert",
+            "village_savanna","village_snowy","village_taiga");
     static final Object PIXIES=RoadGame.id("iceandfire","pixie_village");
     static final int CELL=512;
     // A crossroads stands in every MACRO square of open country, so the trunk roads reach right across the land.
@@ -55,6 +57,7 @@ final class Places {
     final Point spawn;
     private final Cache<Long,List<Hub>> sites=CacheBuilder.newBuilder().maximumSize(4096).build();
     private final Cache<Long,Optional<Hub>> waypoints=CacheBuilder.newBuilder().maximumSize(4096).build();
+    private final VillagePrediction<Hub> predictions=new VillagePrediction<>();
     private final Cache<Hub,Layout> layouts=CacheBuilder.newBuilder().maximumSize(1024).build();
     private final Cache<Long,List<Hub>> ruinSites=CacheBuilder.newBuilder().maximumSize(4096).build();
     // Percent of the open country's squares that get a crossroads ({@link RoadConfig#CROSSROADS_SHARE}).
@@ -273,6 +276,7 @@ final class Places {
             groups.add(members(registry,VillageAccess.MOD_LANDMARKS));
             landmarks.add(true);
         }
+        var biomes=new HeightMemo.Biomes<Holder<net.minecraft.world.level.biome.Biome>>();
         int added=groups.size();
         for (var e:chosen.extra()) {
             groups.add(named(registry,e.entry()));
@@ -304,8 +308,11 @@ final class Places {
                             if (claimed.contains(chunk) || !VillageAccess.isStart(level,placement,pos)) continue;
                             int y=Column.top(ground.estimate(RoadCompat.midX(pos),RoadCompat.midZ(pos)));
                             BlockPos at;
-                            // Only a structure whose biome fits is located, and none of its pieces are assembled yet.
-                            try { at=HeightMemo.during(()->VillageAccess.locate(level,target,pos,y)); }
+                            // Only vanilla villages share probes. A modded structure may use its own sampler.
+                            boolean village=!landmark && id!=null && "minecraft".equals(id.getNamespace())
+                                    && VANILLA_VILLAGES.contains(id.getPath());
+                            var memo=new HeightMemo();
+                            try { at=memo.during(village?biomes:null,()->VillageAccess.locate(level,target,pos,y)); }
                             catch (RuntimeException | LinkageError e) { RoadLog.failed("Finding the structure "+id,e); continue; }
                             if (at==null || modded && !reachable(at)) continue;
                             claimed.add(chunk);
@@ -320,7 +327,9 @@ final class Places {
                                 var named=RoadApi.tag(registry,VillageAccess.sign(sign));
                                 if (named.isPresent() && named.get().contains(target)) { label=sign; break; }
                             }
-                            result.add(new Hub(key,kind,center,label,pos,target));
+                            var hub=new Hub(key,kind,center,label,pos,target);
+                            if (village) predictions.keep(hub,y,memo);
+                            result.add(hub);
                         }
                 }
             }
@@ -449,7 +458,7 @@ final class Places {
             StructureStart start;
             int y=Column.top(ground.estimate(RoadCompat.midX(chunk),RoadCompat.midZ(chunk)));
             var level=world.get();
-            try { start=HeightMemo.during(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
+            try { start=predictions.take(hub,y).layout(()->VillageAccess.predictAny(level,hub.structure(),chunk,y)); }
             catch (RuntimeException | LinkageError e) { RoadLog.failed("Laying out a "+hub.label(),e); start=null; }
             if (start==null || start.getPieces().isEmpty()) return new Layout(List.of(center),List.of());
             if (hub.kind()!=Kind.VILLAGE) return hub.kind()==Kind.RUIN?ruin(start):landmark(start);

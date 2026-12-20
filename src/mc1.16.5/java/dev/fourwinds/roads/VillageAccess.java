@@ -76,6 +76,7 @@ final class VillageAccess {
         var start = predictAny(level, holder, pos, surfaceY);
         if (start == null || start.getPieces().isEmpty()) return null;
         var c = start.getPieces().get(0).getBoundingBox().getCenter();
+        HeightMemo.assembled(start);
         return new BlockPos(c.getX(), surfaceY, c.getZ());
     }
     @SuppressWarnings("unchecked")

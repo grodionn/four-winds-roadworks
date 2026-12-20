@@ -72,7 +72,7 @@ Yes. On Minecraft 1.16.5 and later, choose **No roads** when creating a world. Y
 
 **Which versions have the editor?**
 
-The editor is available on supported versions from Minecraft 1.16.5 onwards. Both 1.12.2 builds keep the four main roads. You can turn off village turnoffs and signs in the [config file](https://grodionn.github.io/four-winds-roadworks/roads/#destinations). Only Forge has rammers on 1.12.2.
+The editor is available on supported versions from Minecraft 1.16.5 onwards. 0.7.2 is the final release for Minecraft 1.12.2. Both archived builds keep the four main roads. You can turn off village turnoffs and signs in the [config file](https://grodionn.github.io/four-winds-roadworks/roads/#destinations). Only Forge has rammers on 1.12.2.
 
 **Do my friends need the mod too?**
 

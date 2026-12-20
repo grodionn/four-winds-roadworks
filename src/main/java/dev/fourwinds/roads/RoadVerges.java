@@ -155,7 +155,7 @@ final class RoadVerges {
         if (!RoadBlocks.naturalGround(bottom) || RoadCompat.hasBlockEntity(bottom) || !bottom.isFaceSturdy(level,top.below(),Direction.UP)
                 || !bed.isFaceSturdy(level,top.below(2),Direction.UP)) return null;
         var above=level.getBlockState(top.above());
-        if (!above.isAir() && (RoadCompat.hasBlockEntity(above) || above.is(BlockTags.LOGS) || above.is(BlockTags.LEAVES)
+        if (!above.isAir() && (RoadCompat.hasBlockEntity(above) || Trees.woody(above) || above.is(BlockTags.LEAVES)
                 || !RoadBlocks.canClear(above))) return null;
         // Water beside it: read in this chunk only. A neighbour may or may not have decorated yet (a spring, a
         // waterlogged block), so a column there counts by the plan alone, which already keeps ditches off wet rows.

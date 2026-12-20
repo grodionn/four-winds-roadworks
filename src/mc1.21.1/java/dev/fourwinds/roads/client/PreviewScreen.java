@@ -58,10 +58,17 @@ public final class PreviewScreen extends PreviewCore {
     @Override protected void leave() { minecraft.disconnect(new TitleScreen()); }
     @Override protected void shot(String name) { SettingsScreen.grab(name); }
 
+    @Override protected boolean canSlideTexture() { return true; }
+
     @Override
     public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick) {
         frame(mouseX,mouseY);
-        if (map!=null && texture!=null) g.blit(MAP,map.x(),map.y(),map.width(),map.height(),0,0,map.cols(),map.rows(),map.cols(),map.rows());
+        if (map!=null && texture!=null) {
+            g.enableScissor(0,map.y(),width,map.y()+map.height());
+            g.blit(MAP,map.x()-padX+slideX,map.y()-padY+slideY,map.width()+2*padX,map.height()+2*padY,
+                    0,0,map.cols(),map.rows(),map.cols(),map.rows());
+            g.disableScissor();
+        }
         for (Op o:ops) switch (o.kind()) {
             case ICON -> {
                 var tex=TEXTURES[o.color()];

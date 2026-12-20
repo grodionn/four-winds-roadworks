@@ -24,7 +24,7 @@ final class SearchGround {
     private final List<Point> corridor;
     private final int[] height,occupied;
     private final byte[] flags;
-    private final Map<Long,Boolean> waterline=new HashMap<>();
+    private final Map<Long,Boolean> waterline;
 
     SearchGround(Point a,Point b,double reach,RoutePlanner.Ground ground,int spacing,List<Point> corridor) {
         this(a,b,reach,ground,spacing,corridor,false);
@@ -33,6 +33,8 @@ final class SearchGround {
     SearchGround(Point a,Point b,double reach,RoutePlanner.Ground ground,int spacing,List<Point> corridor,boolean detour) {
         this.detour=detour;
         this.ground=ground;
+        // The editor already shares every four-block probe across searches.
+        waterline=ground.cachesWaterline()?null:new HashMap<>();
         this.a=a; this.b=b; this.reach=reach; this.spacing=spacing; this.corridor=corridor;
         double cx=(a.x()+b.x())/2.0,cz=(a.z()+b.z())/2.0,r=reach/2+2*spacing;
         i0=(int)Math.floor((cx-r)/spacing); j0=(int)Math.floor((cz-r)/spacing);
@@ -146,6 +148,7 @@ final class SearchGround {
      */
     boolean water(int x,int z) {
         int fx=Math.floorDiv(x,4)*4,fz=Math.floorDiv(z,4)*4;
+        if (waterline==null) return ground.wet(fx,fz);
         return waterline.computeIfAbsent(Column.key(fx,fz),key->ground.wet(fx,fz));
     }
 }

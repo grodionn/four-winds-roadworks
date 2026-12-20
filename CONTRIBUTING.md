@@ -5,7 +5,7 @@ You can open an issue or pull request in English or Russian. For a small fix, a 
 ## Ways to help
 
 - **Walk a road.** A picture from the approach to a broken bridge or a blocked tunnel can show what a map misses. Include the world preset and whatever coordinates you have in a [generation report](https://github.com/grodionn/four-winds-roadworks/issues/new?template=worldgen.yml). For startup failures or mod conflicts, use the [compatibility form](https://github.com/grodionn/four-winds-roadworks/issues/new?template=compatibility.yml).
-- **Translate a waypost.** Copy [the English labels](src/main/resources/assets/fourwindsroadworks/lang/en_us.json) to a file named for your Minecraft locale in the same folder. Keep the keys and the `%s` in the distance label. Check the longest destination on a sign in-game. Both 1.12.2 builds convert these files to the older language format.
+- **Translate a waypost.** Copy [the English labels](src/main/resources/assets/fourwindsroadworks/lang/en_us.json) to a file named for your Minecraft locale in the same folder. Keep the keys and the `%s` in the distance label. Check the longest destination on a sign in-game.
 - **Photograph a route.** The [gallery](docs/gallery/README.md) gives the seed it was shot on. For a new shot, hide the HUD, switch the game language to English if a sign is visible, and include the seed, coordinates, mod version and any shaders you used.
 
 ## Run it locally
@@ -37,6 +37,8 @@ After every patch, read [README.md](README.md) and [README.ru.md](README.ru.md) 
 
 ## Release versions
 
+The active build matrix covers 20 loader and Minecraft combinations starting at 1.16.5. [Minecraft 1.12.2](archive/1.12.2/README.md) ended with 0.7.2. Keep its two existing JARs with that release.
+
 All loaders share `modVersion` in `gradle.properties`. Bump the number once per published update, and use the Git commit to identify development builds in between. Several fixes can ship together. A change to the README or gallery alone keeps the current number.
 
 - **Patch** (`0.1.0 → 0.1.1`) for fixes that preserve existing saves and supported integrations. Examples include a blocked bridge landing, a missing model or a JAR that the loader rejects. A fix for one loader still uses the shared release number.
@@ -60,9 +62,9 @@ For a change to road generation, start with the affected builds. For example, th
 python tools/check_servers.py --servers path/to/servers --new build/distributions/v<version> --work path/to/quick --only 1.16.5 --jdk 8=... --quick --jobs 2 --resume
 ```
 
-Each server starts once. From 1.16.5 onwards it runs the rammer checks and loads two strips of 96 chunks in the same world. The short walk starts near a known road for each preset on the test seed. The checker records the strip offset and warns if it finds no generated road treads, even when the terrain contains paving materials. Minecraft 1.12.2 checks startup and the saved spawn area. Use `--strips` for a longer walk. Each concurrent JVM may use up to 4 GiB of heap. The report updates as profiles finish.
+Each server starts once. From 1.16.5 onwards it runs the rammer checks and loads two strips of 96 chunks in the same world. The short walk starts near a known road for each preset on the test seed. The checker records the strip offset and warns if it finds no generated road treads, even when the terrain contains paving materials. Use `--strips` for a longer walk. Each concurrent JVM may use up to 4 GiB of heap. The report updates as profiles finish.
 
-To check every candidate JAR after a fix, use a fresh work directory and walk all 1,920 chunks per profile in the same run as the rammer checks. On 26.x the checker waits for the rammers to finish before starting the walk. Each step releases only its own chunks, leaving other forced areas intact. On 1.12.2 the checker reads the spawn after the server saves the world on shutdown. Sending `save-all flush` over RCON on that version can race the server tick.
+To check every candidate JAR after a fix, use a fresh work directory and walk all 1,920 chunks per profile in the same run as the rammer checks. On 26.x the checker waits for the rammers to finish before starting the walk. Each step releases only its own chunks, leaving other forced areas intact. Sending `save-all flush` over RCON on that version can race the server tick.
 
 ```
 python tools/check_servers.py --servers path/to/servers --new build/distributions/v<version> --work path/to/after-fix --jdk 8=... --jdk 17=... --jdk 21=... --jdk 25=... --quick --strips 20 --jobs 2 --resume
@@ -86,7 +88,7 @@ Run [the Python checks](docs/testing.md#where-to-test) to test the tools without
 
 Every published update, a patch included, goes through all of these checks, on every build in the [loader table](ports/README.md), one build after another. A change that looks like it touches one version can still break another, since most of the code is shared.
 
-1. **Build and unit checks.** Build every project from a clean tree. Each build runs [the checks for its generators](gradle/checks.gradle). Minecraft 1.12.2 runs the legacy checks, 1.16.5 runs both the legacy and network checks, and later versions run the network checks including `RouteStabilityCheck`. A failed check stops the release.
+1. **Build and unit checks.** Build every project from a clean tree. Each build runs [the checks for its generators](gradle/checks.gradle). Minecraft 1.16.5 runs both the legacy and network checks, and later versions run the network checks including `RouteStabilityCheck`. A failed check stops the release.
 2. **Packaging.** `python tools/package_release.py` must finish without errors.
 3. **Real servers.** Run `tools/check_servers.py` with `--rammers --walk` against the JARs of the last release:
 
@@ -94,10 +96,10 @@ Every published update, a patch included, goes through all of these checks, on e
    python tools/check_servers.py --servers path/to/servers --new build/distributions/v<version> --base path/to/v<last> --work path/to/check-<version> --rammers --walk --jdk 8=... --jdk 17=... --jdk 21=... --jdk 25=...
    ```
 
-   Use a clean server for each build and a TerraFirmaCraft server for each supported combination. The checker creates fresh worlds on seed 38473917 without the mod, with the last release and with the new build. From 1.16.5 onwards it also checks rammers, times a 2.5-kilometre walk east and counts road blocks and signposts in the saved chunks. On 1.12.2 it checks startup and the saved spawn area. Each result is `OK`, `WARN` or `FAIL` in `report.md`. If counts vary or a walk misses the roads, [compare the saved output](docs/testing.md#how-to-compare).
+   Use a clean server for each build and a TerraFirmaCraft server for each supported combination. The checker creates fresh worlds on seed 38473917 without the mod, with the last release and with the new build. From 1.16.5 onwards it also checks rammers, times a 2.5-kilometre walk east and counts road blocks and signposts in the saved chunks. Each result is `OK`, `WARN` or `FAIL` in `report.md`. If counts vary or a walk misses the roads, [compare the saved output](docs/testing.md#how-to-compare).
    - `FAIL` stops the release. It means the server did not start, a walk strip never loaded, the rammer check did not pass, or the mod logged an error that the last release did not.
    - Explain each `WARN` in the pull request before you publish. The walk can be more than 15 % slower than the last release even after a second run. The number of road blocks on the walk can differ from the last release by more than 5 %. The walk can also find no roads at all. A different road count is only right in a release that is meant to change the roads, and the changelog must then say so.
-   - The class count shows which builds changed. A build of a frozen version, such as 1.12.2, must show no changed classes.
+   - The class count shows which builds changed.
 4. **Same roads in old worlds.** A patch release must leave existing worlds as they were. On 1.18.2 and later, write a `-Dfourwinds.dumpNetwork` file on the same seed with the last release and with the new build; the two must be the same byte for byte.
 5. **Client.** When a change touches rendering, models, client mixins or translations, open a world on the oldest and the newest version of each loader. Look at a signpost, a rammer in hand and the rammer's overlay.
 6. **READMEs.** Do [the README check](#checking-the-readmes).
@@ -114,7 +116,7 @@ On 1.18.2 and later the code in [the roads package](src/main/java/dev/fourwinds/
 
 **Building a chunk.** `RoadFeature` runs when a chunk is decorated. `RoadCell` decides what belongs on each tile, `RoadPaving` lays it, `BridgeWorks` builds bridges and viaducts, `RoadVerges` grades the banks, and `Signpost` sets the signs. `RoadFinish` sets the surface and width along each route, so the paving beside a bridge or crossroads drops by at most one grade every ten blocks. `RoadsideFurniture` plans the fences, walls, milestones and village gates, and `RoadsideStop` the shelters and mounting steps. `RoadTerrain` reads and changes the ground, and `RoadBlocks` says what kind of block something is. `RoadClearance` tidies the road before the chunk is lit, after the neighbours have placed their trees. It also keeps the generator's lakes off planned roads, so a road never depends on whether the lake beside it was placed first.
 
-[RoadLayoutCheck](src/test/java/dev/fourwinds/roads/RoadLayoutCheck.java) runs with every build. It exercises the route planner round lakes, hills and ridges, how the grade follows the ground, the lane surface, widths and bridge seats. The 1.12.2 builds keep the earlier grid from `RoadLayout` and `ports/legacy-common`, with checks of their own for its crossings, piers and harbours. The 1.16.5 builds run both sets of checks: they have the network for new worlds and the earlier grid for worlds made with 0.6.1 or older.
+[RoadLayoutCheck](src/test/java/dev/fourwinds/roads/RoadLayoutCheck.java) runs with every build. It exercises the route planner round lakes, hills and ridges, how the grade follows the ground, the lane surface, widths and bridge seats. The 1.16.5 builds run both sets of checks: they have the network for new worlds and the earlier grid for worlds made with 0.6.1 or older.
 
 A refactoring must leave the roads where they were. Compare a `-Dfourwinds.dumpNetwork` file and a generated area from before and after, on the same seed. [RouteStabilityCheck](src/test/java/dev/fourwinds/roads/RouteStabilityCheck.java) also plans a fixed set of links across made-up country with every build and fails when any of them changes. A patch release must keep it passing, because chunks explored before the update would no longer meet the new ones. A release that is allowed to move roads records the new fingerprint and says so in the changelog.
 
@@ -150,5 +152,5 @@ python tools/draw_map.py path/to/world map.png -1024 -1024 1024 1024 --jar ~/.gr
 ## Working on structures and art
 
 - [Waypost models](models/README.md) are edited in Blockbench. Run `python tools/export_waypost.py` to update the game models.
-- [The lighthouse drawing](tools/draw_lighthouse.py) generates the lighthouse of the 1.16.5 and 1.12.2 generators, with a TerraFirmaCraft Classic palette for 1.12.2. Run `python tools/draw_lighthouse.py` after editing the drawing and include the updated NBT templates. [Full in-game ports](schematics) are also available for use with a structure block.
+- [The lighthouse drawing](tools/draw_lighthouse.py) generates the lighthouse for the 1.16.5 generator. Run `python tools/draw_lighthouse.py` after editing the drawing and include the updated NBT templates. [Full in-game ports](schematics) are also available for use with a structure block.
 - [The cover frame](art/README.md) is shared by the Grodion's series.

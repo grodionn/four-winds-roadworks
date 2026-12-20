@@ -81,23 +81,23 @@ public final class PreviewScreen extends PreviewCore {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        return key(e.key(),e.modifiers()) || super.keyPressed(e);
+        return key(ClientVersion.editorKey(e.key()),ClientVersion.editorModifiers(e.modifiers())) || super.keyPressed(e);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
-        return super.mouseClicked(e,twice) || pressed(e.x(),e.y(),e.button());
+        return super.mouseClicked(e,twice) || pressed(e.x(),e.y(),ClientVersion.editorButton(e.button()));
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
-        boolean mine=released(e.x(),e.y(),e.button());
+        boolean mine=released(e.x(),e.y(),ClientVersion.editorButton(e.button()));
         return super.mouseReleased(e) || mine;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
-        return dragged(e.x(),e.y(),e.button()) || super.mouseDragged(e,dx,dy);
+        return dragged(e.x(),e.y(),ClientVersion.editorButton(e.button())) || super.mouseDragged(e,dx,dy);
     }
 
     @Override

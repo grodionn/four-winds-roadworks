@@ -8,7 +8,7 @@ Before editing game code, write down the player action, the result that must sta
 - **Minecraft state.** Use the real client, dedicated server or [saved world](../ports/README.md#field-checks) for interactions with the loader, rendering, worker lifetime or persistence. Record the steps and expected outcome when automation is missing.
 - **Repeated or expensive work.** Measure changes to work per frame, tick, tile, link, column or chunk, including queues, caches and startup. Use the affected rows below. A documentation edit needs the README review and a link check. A translation needs the language and in-game layout checks.
 
-Every build runs `checkRoads` with assertions. Minecraft 1.12.2 and 1.16.5 run `LegacyRoadsCheck`. The 1.16.5 `checkNetwork` task and `checkRoads` from 1.18.2 onward run `RoadLayoutCheck`. The [build workflow](../.github/workflows/build.yml) also runs the Python checks once. To repeat those locally with Python 3.11+ and `nbtlib`, run the following from the repository root.
+Every build runs `checkRoads` with assertions. Minecraft 1.16.5 runs `LegacyRoadsCheck`. The 1.16.5 `checkNetwork` task and `checkRoads` from 1.18.2 onward run `RoadLayoutCheck`. The [build workflow](../.github/workflows/build.yml) also runs the Python checks once. To repeat those locally with Python 3.11+ and `nbtlib`, run the following from the repository root.
 
 ```sh
 python -m unittest discover -s tools -p "test_*.py"
@@ -32,6 +32,14 @@ These are test scenarios. The build covers only part of them. Start with the row
 | Chunk placement and saves (`RoadFeature`, `RoadData`) | Check a road, an empty chunk, disabled generation and an old/new chunk boundary after reload. Compare tread coordinates, materials, supports and signposts. Check for empty surface tags and duplicate placement. | Server startup, total walk, worst strip, allocation and GC pauses. Separate new terrain from revisiting saved chunks. |
 | Normal play (`RoadPace`, `RoadLaying`, `RoadMaps`, `WaypostMotion`) | Stand still, cross and leave a road on foot and mounted. Use a rammer, pass a group of signs and buy a map. Repeat with server shutdown during painting. Check bonus removal, map contents and cleanup. | Server tick p95/p99, frame times near signs, queued work and unexpected chunk loads. Compare with the feature off where available. |
 
+## Forest clearance on 1.21.1
+
+Generate two fresh Overworld saves with the default roads on seed `-2978297211422994489`, one before and one after the change. Load both rectangles with `forceload add -496 -336 -369 -145` and `forceload add -800 -336 -673 -145`. Wait for the chunks to finish, save and stop. Run `python tools/check_forest.py BEFORE AFTER` with the two world directories. Repeat in the opposite loading order when changing cross-chunk cleanup.
+
+At X −438 Z −241 and X −441 Z −249 the road crosses the stems of two giant red mushrooms. Check for detached panels as well as their flat tops. At X −742 Z −224 a birch grows right at a chunk boundary. Check for open passage, foliage facing the road and an intact trunk. Inspect adjacent trees, persistent leaves, waterlogged leaves and protected structures separately. Compare the network dumps as well as the saved road floors. Use fresh chunks for each run.
+
+On the NeoForge 1.21.1 TerraFirmaCraft 4.2.16 server, use seed `38473917` and `forceload add -1920 2336 -1793 2527`. Run `python tools/check_forest.py --tfc BEFORE AFTER` on the saved worlds. Inspect the crown above X −1822 Z 2467 up to Y 90 and verify that the leaf at the top of the felled pine has gone.
+
 ## Editor checks that need a real session
 
 1. **Idle.** Wait for the map and all visible work to settle. Leave the same view untouched for five minutes. Sample worker CPU, pending jobs, uploads and heap each minute. Workers should wait until new input. Pan into unseen terrain and check that work resumes.
@@ -51,7 +59,7 @@ To investigate a player report, first reproduce the same action and duration. In
 
 Report the median and range of runs per phase on each device. Include frame p95/p99 and frames over 50 ms per minute for motion. Label input intervals separately from frame times. For sustained load, record process CPU seconds per wall second, heap after GC and resident memory where available. Temperature and GPU claims require sensor readings. Start with the affected machine, then repeat on a laptop with integrated graphics and a desktop where available. Changing the JVM processor count tests scheduling on the same device.
 
-**Server.** Use the [sequential release command](../CONTRIBUTING.md#checks-before-a-release) with fresh worlds, no mod, A and B. The default walk covers 20 strips of 96 chunks from 1.16.5 onwards. Keep dumps and verbose profiling in separate runs. `--quick` and parallel jobs establish compatibility only. Keep 1.12.2 spawn checks separate. Check both generators on 1.16.5 and each supported TerraFirmaCraft preset for shared terrain changes.
+**Server.** Use the [sequential release command](../CONTRIBUTING.md#checks-before-a-release) with fresh worlds, no mod, A and B. The default walk covers 20 strips of 96 chunks from 1.16.5 onwards. Keep dumps and verbose profiling in separate runs. `--quick` and parallel jobs establish compatibility only. Check both generators on 1.16.5 and each supported TerraFirmaCraft preset for shared terrain changes.
 
 **Saved output.** Compare the same coordinates on the same preset. Confirm a road actually generated there. If a strip is empty, find a populated one and record its offset. Matching network files and totals can still hide displaced blocks. When output varies, repeat A against A and B against B, keep the differing coordinates and report any unexplained differences.
 

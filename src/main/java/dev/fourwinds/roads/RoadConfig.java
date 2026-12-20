@@ -737,6 +737,9 @@ final class RoadConfig {
         return configFolder().resolve(FILE);
     }
 
+    // Local to the game profile, never included in a world or a settings preset.
+    static Path previewCpuFile() { return configFolder().resolve("fourwindsroadworks").resolve("preview-cpu.txt"); }
+
     /** {@code config/fourwindsroadworks/presets}: the presets players save, and that a modpack can ship. */
     static Path presetFolder() { return configFolder().resolve("fourwindsroadworks").resolve("presets"); }
 

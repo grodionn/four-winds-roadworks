@@ -23,3 +23,15 @@ processResources {
 // Mod Menu's two interfaces, to compile its Config button; they stay out of the jar (see ports/modmenu-api).
 sourceSets.main.java.srcDir('../modmenu-api/java')
 jar { exclude 'com/terraformersmc/**', 'io/github/prospector/**' }
+
+// Bootstrap the vanilla density graph in a separate JVM. NeoForge also uses
+// this ColumnDensity source but its registries require the mod loader.
+sourceSets.test.java.srcDir('../../src/mc1.19-plus/test/java')
+def densityCheck = tasks.register('checkDensityMemo', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst { workingDir = temporaryDir }
+    mainClass = 'dev.fourwinds.roads.DensityMemoCheck'
+    enableAssertions = true
+}
+check.dependsOn densityCheck

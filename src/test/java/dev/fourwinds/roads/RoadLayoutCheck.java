@@ -60,7 +60,7 @@ public class RoadLayoutCheck {
         }
         int[] probes={0};
         assert Column.surface(-64,319,63,true,y->{ probes[0]++; return y<=72; })==Column.DRY_ONLY;
-        assert probes[0]==2 : probes[0]; // Top, then the lowest whole step above the waterline.
+        assert probes[0]==1 : probes[0]; // The first solid step proves dry land without probing the ceiling.
         assert Column.surface(-64,319,63,false,y->y<=72)==Column.pack(72,false);
         assert Column.surface(-64,319,63,false,y->false)==Integer.MIN_VALUE;
         assert Column.surface(-64,319,-20,false,y->y<=-10)==Column.pack(-10,false);
@@ -144,7 +144,15 @@ public class RoadLayoutCheck {
         checkWaterTests();
         checkPreviewRoads();
         PreviewBuffersCheck.check();
+        PreviewLinkQueueCheck.check();
+        PreviewMotionCheck.check();
+        PreviewBranchCheck.check();
+        dev.fourwinds.roads.client.MapScaleCheck.check();
+        PreviewLatticeCheck.check();
+        VillagePredictionCheck.check();
+        PreviewDraftsCheck.check();
         TerrainProbeCheck.check();
+        ForestClearanceCheck.check();
         PlanningJobsCheck.check();
         PreviewSaveCheck.check();
         System.out.println("Preview buffers, terrain probes, concurrent planning and save checks passed.");

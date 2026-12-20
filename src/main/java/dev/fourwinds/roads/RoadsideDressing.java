@@ -926,7 +926,7 @@ final class RoadsideDressing {
             if (old.isAir()) continue;
             if (RoadCompat.hasBlockEntity(old) || !old.getFluidState().isEmpty()) return false;
             if (part.crown() && old.is(BlockTags.LEAVES)) { skip[i]=true; continue; }
-            if (old.is(BlockTags.LOGS) || old.is(BlockTags.LEAVES) || !RoadBlocks.canClear(old)) return false;
+            if (Trees.woody(old) || old.is(BlockTags.LEAVES) || !RoadBlocks.canClear(old)) return false;
         }
         for (int i=0;i<skip.length;i++) {
             if (skip[i]) continue;

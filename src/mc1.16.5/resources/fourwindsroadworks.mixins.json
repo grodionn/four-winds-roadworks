@@ -26,7 +26,7 @@
     "ServerResourcesAccess",
     "StructurePaletteMixin", "StreetTemplateAccess"
   ],
-  "client": ["client.CreateWorldButtonMixin", "client.PreviewWaitMixin",
+  "client": ["client.CreateWorldButtonMixin", "client.PreviewProgressMixin", "client.PreviewWaitMixin",
     "client.SignRendererMixin",
     "client.RoadPaceFovMixin",
     "client.PackBarMixin"

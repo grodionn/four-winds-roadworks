@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.fourwinds.roads.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["WorldSettingsMixin", "PreviewPauseMixin", "PreviewConsoleMixin", "BaseHeightMemoMixin", "ChunkStatusTasksMixin", "LakeFeatureMixin", "StructurePaletteMixin", "StreetTemplateAccess", "RoadPaceMixin", "SignTurnMixin",
+    "SignpostDropMixin",
+    "RoadMapTraderMixin", "RoadMapCartographerMixin", "RoadGroundMixin"],
+  "client": ["client.CreateWorldButtonMixin", "client.PreviewProgressMixin", "client.PreviewLoadedMixin", "client.PreviewInputMixin", "client.SignRenderStateMixin", "client.SignRendererMixin", "client.RoadPaceFovMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
