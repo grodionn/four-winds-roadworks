@@ -1,0 +1,16 @@
+plugins { id 'fabric-loom' version '1.10.5' }
+
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.18.2'
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.17.3'}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.77.0'}+1.18.2"
+}
+
+apply from: '../../../gradle/1.18-1.21.gradle'
+
+processResources {
+    filesMatching('fabric.mod.json') { filter { it.replace('"fourwindsroadworks.mixins.json"', '"fourwindsroadworks.mixins.json","fourwindsroadworks.nbt.mixins.json","fourwindsroadworks.fabric.nbt.mixins.json"') } }
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '1.18.2', javaVersion: '17', apiVersion: '0.67.0', loaderVersion: '0.15.0') }
+}

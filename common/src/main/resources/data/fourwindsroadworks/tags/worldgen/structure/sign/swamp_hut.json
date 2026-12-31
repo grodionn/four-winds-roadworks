@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "betterwitchhuts:witch_hut", "required": false},
+    {"id": "#repurposed_structures:collections/witch_huts", "required": false},
+    {"id": "nova_structures:mangrove_witch_hut", "required": false}
+  ]
+}

@@ -1,0 +1,30 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.4'
+    implementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.20.1'}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.169.4'}+26.4"
+}
+
+ext.roadworks26 = [minecraftRange: '[26.4,26.5)', loaderRange: '', packFormat: '129', forgeMajors: '[67,68)']
+apply from: '../../../gradle/26.gradle'
+
+processResources {
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '26.4', javaVersion: '25', apiVersion: '0.169.4', loaderVersion: '0.20.1') }
+}
+
+loom.runs.named('client') { if (file('run/saves/wayposts').isDirectory()) programArgs('--quickPlaySingleplayer', 'wayposts') }
+
+// Vanilla registries can bootstrap in a plain Fabric test JVM.
+def surveyCheck = tasks.register('checkSurveyDensity', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst { workingDir = temporaryDir }
+    mainClass = 'dev.fourwinds.roads.SurveyDensityCheck'
+    enableAssertions = true
+}
+check.dependsOn surveyCheck

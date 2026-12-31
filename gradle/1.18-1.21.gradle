@@ -1,0 +1,47 @@
+def here = buildscript.sourceFile.parentFile
+apply from: new File(here, 'release.gradle')
+def minecraftVersion = roadworksMinecraft
+def modVersion = project.version.toString()
+
+tasks.named('processResources') {
+    inputs.property('modVersion', modVersion)
+    if (roadTarget.loader == 'neoforge') {
+        filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: modVersion) }
+    }
+}
+
+if (minecraftVersion in ['1.20.1', '1.19.2', '1.18.2']) {
+    tasks.named('processResources') {
+        inputs.file(new File(here, '1.18-1.21.gradle'))
+        eachFile { entry ->
+            entry.path = entry.path.replace('/tags/block/', '/tags/blocks/').replace('/tags/fluid/', '/tags/fluids/')
+                    .replace('/advancement/', '/advancements/').replace('/loot_table/', '/loot_tables/')
+                    .replace('/recipe/', '/recipes/').replace('/tags/item/', '/tags/items/')
+            if (minecraftVersion == '1.18.2') entry.path = entry.path.replace('/tags/worldgen/structure/', '/tags/worldgen/configured_structure_feature/')
+        }
+        filesMatching('pack.mcmeta') {
+            filter { line ->
+                def formats = ['1.20.1': [15, 15], '1.19.2': [9, 10], '1.18.2': [8, 9]][minecraftVersion]
+                def json = new groovy.json.JsonSlurper().parseText(line)
+                json.pack.remove('supported_formats')
+                json.pack.pack_format = formats[1]
+                if (roadTarget.loader == 'forge' && formats[0] != formats[1]) {
+                    json.pack['forge:resource_pack_format'] = formats[0]
+                    json.pack['forge:data_pack_format'] = formats[1]
+                }
+                groovy.json.JsonOutput.toJson(json)
+            }
+        }
+        filesMatching('*.mixins.json') {
+            filter { line ->
+                def updated = line.replace('JAVA_21', 'JAVA_17')
+                // The item icon hook needs 1.21.1. The portal hook needs the post-1.18.2 portal generator.
+                for (def hook in minecraftVersion != '1.18.2' ? ['RoadItemIcon'] : ['RoadItemIcon', 'PreviewPortal']) {
+                    updated = updated.replace('"client.' + hook + 'Mixin", ', '')
+                }
+                if (minecraftVersion == '1.18.2') updated = updated.replace('"NoiseFillInvoker"', '"NoiseFillInvoker", "NoiseStateInvoker", "BlendedNoiseAccess", "HeldFunctionAccess"').replace('"client": [', '"client": ["client.PreviewCornerMixin", ')
+                roadTarget.loader == 'forge' ? updated.replace('"minVersion":', '"refmap":"fourwindsroadworks.refmap.json","minVersion":') : updated
+            }
+        }
+    }
+}

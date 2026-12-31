@@ -1,0 +1,72 @@
+#version 430 core
+#ifdef GL_NV_gpu_shader5
+#pragma optionNV(fastmath off)
+#pragma optionNV(fastprecision off)
+#endif
+// Minecraft 26.3 still uses doubles for positions, but accumulates gradients and noise in floats.
+// Keep the octave order and table layout in sync with noise.comp.
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Permutations { int perm[]; };
+layout(std430,binding=1) readonly buffer Offsets { double offsets[]; };
+layout(std430,binding=2) writeonly buffer Samples { double result[]; };
+uniform ivec4 tile; // columns per side, heights per column, Y array start, first column
+
+int p(int i,int x) { return perm[(i<<8)+(x&255)]; }
+float gradient(int h,vec3 v) {
+    h&=15;
+    float u=h<8?v.x:v.y;
+    float w=h<4?v.y:(h==12 || h==14?v.x:v.z);
+    precise float d=((h&1)==0?u:-u)+((h&2)==0?w:-w);
+    return d;
+}
+float blend(float t,float a,float b) {
+    precise float value=a+t*(b-a);
+    return value;
+}
+float perlin(int i,dvec3 xyz,double smear) {
+    precise dvec3 wrapped=xyz-floor(xyz/33554432.0lf+0.5lf)*33554432.0lf;
+    precise dvec3 shifted=wrapped+dvec3(offsets[3*i],offsets[3*i+1],offsets[3*i+2]);
+    ivec3 cell=ivec3(floor(shifted));
+    precise dvec3 part=shifted-dvec3(cell);
+    precise vec3 v=vec3(part);
+    precise vec3 w=v*v*v*(v*(v*6.0-15.0)+10.0);
+    precise double amount=xyz.y>=0.0lf?min(xyz.y,part.y):part.y;
+    precise double lowered=part.y-floor(amount/smear+offsets[510])*smear;
+    v.y=float(lowered);
+    precise vec3 u=v-vec3(1.0);
+    int l=p(i,cell.x)+cell.y, r=p(i,cell.x+1)+cell.y;
+    int a=p(i,l)+cell.z,b=p(i,r)+cell.z,c=p(i,l+1)+cell.z,d=p(i,r+1)+cell.z;
+    precise float nearSide=blend(w.y,
+        blend(w.x,gradient(p(i,a),v),gradient(p(i,b),vec3(u.x,v.y,v.z))),
+        blend(w.x,gradient(p(i,c),vec3(v.x,u.y,v.z)),gradient(p(i,d),vec3(u.x,u.y,v.z))));
+    precise float farSide=blend(w.y,
+        blend(w.x,gradient(p(i,a+1),vec3(v.x,v.y,u.z)),gradient(p(i,b+1),vec3(u.x,v.y,u.z))),
+        blend(w.x,gradient(p(i,c+1),vec3(v.x,u.y,u.z)),gradient(p(i,d+1),u)));
+    return blend(w.z,nearSide,farSide);
+}
+
+void main() {
+    int id=int(gl_GlobalInvocationID.x),k=tile.w+id/tile.y,side=tile.x,level=id%tile.y;
+    int group=int(gl_GlobalInvocationID.y);
+    int axes=group==0?0:1296+(group-1)*392;
+    int selectorY=tile.z+tile.y;
+    precise dvec3 pos=dvec3(offsets[axes+264+k%side],offsets[tile.z+level],offsets[axes+328+k/side]);
+    precise dvec3 selector=dvec3(offsets[axes+120+k%side],offsets[selectorY+level],offsets[axes+184+k/side]);
+    precise float weight=0.0,lo=0.0,hi=0.0,t=0.0;
+    for (int j=0;j<40;j++) {
+        if (j==8) t=weight+0.5;
+        bool mainBank=j<8,low=j<24;
+        if (!mainBank && (low?t>=1.0:t<=0.0)) continue;
+        int i=mainBank?j:j-(low?8:24);
+        precise dvec3 coords=(mainBank?selector:pos)*ldexp(1.0lf,-i);
+        precise float value=perlin(mainBank?32+i:j-8,coords,offsets[mainBank?408:409]*ldexp(1.0lf,-i));
+        precise float scaled=float(offsets[mainBank?508:509]*double(1<<i))*value;
+        if (mainBank) weight+=scaled;
+        else if (low) lo+=scaled;
+        else hi+=scaled;
+    }
+    int outIndex=(group*int(gl_NumWorkGroups.x)*64+id)*3;
+    result[outIndex]=double(lo);
+    result[outIndex+1]=double(hi);
+    result[outIndex+2]=double(weight);
+}

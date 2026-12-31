@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "X",
+    "S"
+  ],
+  "key": {
+    "X": {
+      "tag": "minecraft:signs"
+    },
+    "S": {
+      "tag": "fourwindsroadworks:ingredients/wooden_rods"
+    }
+  },
+  "result": {
+    "id": "fourwindsroadworks:signpost",
+    "count": 1
+  }
+}

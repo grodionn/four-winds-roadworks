@@ -1,0 +1,31 @@
+def repo = buildscript.sourceFile.parentFile.parentFile
+def roadLanguages = fileTree(new File(repo,'common/src/main/resources/assets/fourwindsroadworks/lang')) { include '*.json' }
+tasks.register('checkRoadLanguages') {
+    inputs.files(roadLanguages)
+    doLast {
+        def json = new groovy.json.JsonSlurper()
+        def english = roadLanguages.files.find { it.name == 'en_us.json' }
+        if (english == null) throw new GradleException('Missing en_us.json')
+        def reference = json.parse(english, 'UTF-8')
+        def arguments = { String text ->
+            int next = 0
+            (text =~ /%(?:(\d+)\$)?([sdf%])/).findAll().findResults { match ->
+                if (match[2] == '%') return null
+                (match[1] ?: ++next).toString() + match[2]
+            }.sort()
+        }
+        roadLanguages.each { file ->
+            def lines = json.parse(file, 'UTF-8')
+            def missing = reference.keySet() - lines.keySet()
+            def extra = lines.keySet() - reference.keySet()
+            if (missing || extra)
+                throw new GradleException("$file.name has missing keys $missing and extra keys $extra")
+            reference.each { key, text ->
+                if (!(lines[key] instanceof String) || (text.trim() && !lines[key].trim()) ||
+                        arguments(text) != arguments(lines[key]))
+                    throw new GradleException("$file.name has an empty translation or different placeholders for $key")
+            }
+        }
+    }
+}
+check.dependsOn checkRoadLanguages

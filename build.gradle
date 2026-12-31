@@ -1,0 +1,59 @@
+plugins { id 'base' }
+
+apply from: 'gradle/sources.gradle'
+apply from: 'gradle/languages.gradle'
+
+tasks.register('roadTargets') {
+    group = 'help'
+    description = 'List supported mod builds, their Gradle launchers and JDKs.'
+    doLast {
+        println 'Choose a loader and Minecraft version to build a mod JAR.'
+        roadBuilds.each { target ->
+            println "JDK ${target.jdk}  ./${target.wrapper} -p ${target.path} build"
+        }
+    }
+}
+
+defaultTasks 'roadTargets'
+tasks.named('build') { dependsOn 'roadTargets' }
+
+tasks.register('checkRoadSources') {
+    group = 'verification'
+    description = 'Check the build list, duplicate definitions and unused source files.'
+    doLast {
+        def projects = fileTree('loaders') { include '*/*/build.gradle' }.files.collect { relativePath(it.parentFile).replace('\\', '/') } as Set
+        def expected = roadBuilds*.path as Set
+        if (projects != expected) {
+            throw new GradleException("Missing builds: ${expected - projects}. Unlisted builds: ${projects - expected}")
+        }
+        def used = [] as Set
+        roadBuilds.each { target ->
+            if (!file(target.wrapper).isFile()) throw new GradleException("Missing wrapper ${target.wrapper}")
+            roadInputs(target).each { kind, dirs ->
+                def owners = [:]
+                dirs.each { dir ->
+                    def files = dir.isFile() ? [dir] : fileTree(dir).matching {
+                        if (kind != 'resources') include '**/*.java'
+                    }.files
+                    files.each { source ->
+                        def path = dir.isFile() ? java.nio.file.Paths.get("dev/fourwinds/roads", source.name)
+                                                : dir.toPath().relativize(source.toPath())
+                        def other = owners.put(path, source)
+                        if (other) throw new GradleException("${target.path} uses both $other and $source")
+                        used << source
+                    }
+                }
+            }
+        }
+        def inputs = ['common', 'minecraft', 'loaders'].collectMany { dir ->
+            fileTree(dir) {
+                include '**/java/**/*.java', '**/resources/**'
+                exclude '**/build/**', '**/.gradle/**', '**/run/**', '**/runs/**', '**/out/**'
+            }.files as List
+        }
+        def unused = inputs.findAll { !used.contains(it) }
+        if (unused) throw new GradleException("No build uses ${unused.collect { relativePath(it) }}")
+        println "Checked ${roadBuilds.size()} builds and ${used.size()} source and resource files."
+    }
+}
+tasks.named('check') { dependsOn 'checkRoadSources' }

@@ -1,0 +1,10 @@
+apply from: new File(buildscript.sourceFile.parentFile, 'release.gradle')
+
+tasks.named('processResources') {
+    def metadata = project.ext.roadworks26 + [modVersion: project.version.toString()]
+    inputs.properties(metadata)
+    filesMatching(['META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'pack.mcmeta']) { expand(metadata) }
+}
+tasks.withType(JavaCompile).configureEach { options.compilerArgs << '-Xmaxerrs' << '2000' }
+// checkRoads runs the checks directly. Gradle 9 would fail the empty JUnit task.
+tasks.named('test') { failOnNoDiscoveredTests = false }

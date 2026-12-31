@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CC",
+    "RR"
+  ],
+  "key": {
+    "C": {
+      "tag": "fourwindsroadworks:ingredients/cobblestone"
+    },
+    "R": {
+      "item": "fourwindsroadworks:roadbed"
+    }
+  },
+  "result": {
+    "id": "fourwindsroadworks:setts",
+    "count": 4
+  }
+}

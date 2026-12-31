@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "#fourwindsroadworks:sign/pillager_outpost",
+    "#fourwindsroadworks:sign/desert_pyramid",
+    "#fourwindsroadworks:sign/jungle_pyramid",
+    "#fourwindsroadworks:sign/temple",
+    "#fourwindsroadworks:sign/swamp_hut",
+    "#fourwindsroadworks:sign/igloo",
+    "#fourwindsroadworks:sign/mansion",
+    "#fourwindsroadworks:sign/tavern"
+  ]
+}

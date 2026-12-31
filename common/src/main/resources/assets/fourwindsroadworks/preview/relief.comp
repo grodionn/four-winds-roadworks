@@ -1,0 +1,92 @@
+#version 430 core
+// The eight-block border lets each tile shade its own 64x64 pixels without waiting for neighbouring tiles.
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(std430,binding=0) readonly buffer InputCells { int src[]; };
+layout(std430,binding=1) buffer Expanded { int cells[]; };
+layout(std430,binding=2) buffer Heights { float heights[]; };
+layout(std430,binding=3) buffer Shores { uint shore[]; };
+layout(std430,binding=4) writeonly buffer OutputPixels { uint result[]; };
+uniform int stage;
+uniform int sea;
+
+const int MISS=int(0x80000000u);
+bool dry(int v) { return v!=MISS && (v&1)==0; }
+int expandCell(int i,ivec2 pos) {
+ int rough=src[gl_NumWorkGroups.z*6400u+gl_GlobalInvocationID.z];
+ if(rough==0 || any(lessThan(pos,ivec2(8))) || any(greaterThanEqual(pos,ivec2(72))))return src[i];
+ int x=pos.x&7, z=pos.y&7;
+ int a=i-x-80*z;
+ int b=src[a+8]!=MISS?a+8:a;
+ int c=src[a+640]!=MISS?a+640:a;
+ int d=src[a+648]!=MISS?a+648:(b!=a?b:c);
+ ivec4 v=ivec4(src[a],src[b],src[c],src[d]);
+ ivec4 wt=ivec4((8-x)*(8-z),x*(8-z),(8-x)*z,x*z);
+ ivec4 y=(v>>1)*wt, water=(v&1)*wt;
+ return (((y.x+y.y+y.z+y.w+32)>>6)*2) + int(water.x+water.y+water.z+water.w>=32);
+}
+void smoothCell(int i,ivec2 pos) {
+ bool edge=any(equal(pos,ivec2(0))) || any(equal(pos,ivec2(79)));
+ int sum=0,weights=0,count=0;
+ if(dry(cells[i])) {
+  for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++) {
+   if(edge && (pos.x+x<0 || pos.x+x>=80 || pos.y+z<0 || pos.y+z>=80))continue;
+   int c=cells[i+x+z*80];
+   if(!dry(c))continue;
+   int k=(2-abs(x))*(2-abs(z));
+   sum+=k*(c>>1); weights+=k; count++;
+  }
+ }
+ shore[i]=uint(count>=3);
+ heights[i]=weights==0 || edge ? 0.0 : float(double(sum)/double(weights));
+}
+uint blend(uint a,uint b,double t) {
+ uint f=uint(clamp(t,double(0),double(1))*double(256)),g=256u-f;
+ uint rb=((a&0xff00ffu)*g+(b&0xff00ffu)*f)>>8;
+ uint green=((a&0xff00u)*g+(b&0xff00u)*f)>>8;
+ return 0xff000000u|(rb&0xff00ffu)|(green&0xff00u);
+}
+double slope(int i,int step1) {
+ double rise=double(0);
+ for(int d=2;d<=4;d+=2) {
+  int a=i-step1*d,b=i+step1*d;
+  float lo=dry(cells[a])?heights[a]:heights[i];
+  float hi=dry(cells[b])?heights[b]:heights[i];
+  rise+=double((hi-lo)/float(d));
+ }
+ return rise/double(16);
+}
+uint land(int i,int h) {
+ double dx=slope(i,1),dz=slope(i,80);
+ double steep=sqrt(dx*dx+dz*dz);
+ double light=(0.57lf*dx+0.78lf*dz)/sqrt(0.16lf+steep*steep);
+ uint low=blend(0xE8D69Bu,0x99BF70u,(double(h)-0.5lf)/2.5lf);
+ uint green=blend(low,0x507F58u,double(h-5)/double(26));
+ uint stone=blend(0x998E79u,0xC2BDB0u,double(h-30)/double(42));
+ uint base=blend(green,stone,max(double(h-30)/double(26),(steep-0.33lf)*1.9lf));
+ base=blend(base,0xF7FAF8u,(double(h-66)-double(12)*steep)/double(20));
+ return light>double(0)?blend(base,0xFFF5CCu,light*0.52lf):blend(base,0x203550u,-light*0.68lf);
+}
+uint water(int i) {
+ // The CPU caps distance at seven blocks. Nothing farther away can change this pixel.
+ float best=7.0;
+ for(int z=-6;z<=6;z++) for(int x=-6;x<=6;x++) {
+  if(shore[i+x+80*z]==0u)continue;
+  int a=abs(x),b=abs(z);
+  best=min(best,float(max(a,b)-min(a,b))+float(min(a,b))*1.41);
+ }
+ float d=best/7.0;
+ return blend(0x74C6C5u,0x32618Cu,double(d*(2.0-d)));
+}
+void main(){
+ ivec2 pos=ivec2(gl_GlobalInvocationID.xy);
+ int tile=int(gl_GlobalInvocationID.z), i=tile*6400+pos.y*80+pos.x;
+ if(stage==0)cells[i]=expandCell(i,pos);
+ else if(stage==1)smoothCell(i,pos);
+ else {
+  i+=648;
+  int c=cells[i];
+  uint pixel=0xff2a2a2au;
+  if(c!=MISS)pixel=(c&1)!=0?water(i):land(i,(c>>1)-sea);
+  result[tile*4096+pos.y*64+pos.x]=pixel;
+ }
+}

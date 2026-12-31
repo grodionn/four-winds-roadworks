@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " X ",
+    "XSX",
+    " S "
+  ],
+  "key": {
+    "X": {
+      "type": "forge:ore_dict",
+      "ore": "cobblestone"
+    },
+    "S": {
+      "type": "forge:ore_dict",
+      "ore": "stickWood"
+    }
+  },
+  "result": {
+    "item": "fourwindsroadworks:stone_rammer"
+  }
+}

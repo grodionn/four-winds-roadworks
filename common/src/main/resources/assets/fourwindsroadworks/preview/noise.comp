@@ -1,0 +1,106 @@
+#version 430 core
+#ifdef GL_NV_gpu_shader5
+#pragma optionNV(fastmath off)
+#pragma optionNV(fastprecision off)
+#endif
+// Match the interpolation order in the terrain generator. A fused operation or mix() can change the
+// sign of a density near zero and move the surface by a block.
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Permutations { int perm[]; };
+layout(std430,binding=1) readonly buffer Offsets { double offsets[]; };
+layout(std430,binding=2) writeonly buffer Samples { double result[]; };
+uniform ivec4 tile; // columns per side, heights per column, Y array start, first column
+
+uniform ivec4 plane; // origin X/Z, spacing, number of 3D samples (0 = 3D only, -1 = 2D only)
+int p(int i,int x) { return perm[(i<<8)+(x&255)]; }
+double gradient(int h,dvec3 v) {
+    h &= 15;
+    precise double u=h<8?v.x:v.y;
+    precise double w=h<4?v.y:(h==12 || h==14?v.x:v.z);
+    precise double d=((h&1)==0?u:-u)+((h&2)==0?w:-w);
+    return d;
+}
+double blend(double t,double a,double b) {
+    precise double value=a+t*(b-a);
+    return value;
+}
+double perlin(int i,dvec3 xyz,double smear) {
+    precise dvec3 wrapped=xyz-floor(xyz/33554432.0lf+0.5lf)*33554432.0lf;
+    int base=i<40?3*i:528+6*(i-40);
+    precise dvec3 shifted=wrapped+dvec3(offsets[base],offsets[base+1],offsets[base+2]);
+    ivec3 cell=ivec3(floor(shifted));
+    precise dvec3 v=shifted-dvec3(cell);
+    precise dvec3 w=v*v*v*(v*(v*6.0lf-15.0lf)+10.0lf);
+    precise double amount=xyz.y>=0.0lf?min(xyz.y,v.y):v.y;
+    if (smear!=0.0lf) v.y-=floor(amount/smear+offsets[510])*smear;
+    int l=p(i,cell.x)+cell.y, r=p(i,cell.x+1)+cell.y;
+    int a=p(i,l)+cell.z,b=p(i,r)+cell.z,c=p(i,l+1)+cell.z,d=p(i,r+1)+cell.z;
+    precise double nearSide=blend(w.y,
+        blend(w.x,gradient(p(i,a),v),gradient(p(i,b),v-dvec3(1,0,0))),
+        blend(w.x,gradient(p(i,c),v-dvec3(0,1,0)),gradient(p(i,d),v-dvec3(1,1,0))));
+    v.z-=1.0lf;
+    precise double farSide=blend(w.y,
+        blend(w.x,gradient(p(i,a+1),v),gradient(p(i,b+1),v-dvec3(1,0,0))),
+        blend(w.x,gradient(p(i,c+1),v-dvec3(0,1,0)),gradient(p(i,d+1),v-dvec3(1,1,0))));
+    return blend(w.z,nearSide,farSide);
+}
+void horizontal(int index,int axes,int outputBase) {
+    int k=tile.w+index;
+    int ox=axes==0?plane.x:int(offsets[axes]),oz=axes==0?plane.y:int(offsets[axes+1]);
+    precise double x=double(ox+(k%tile.x)*plane.z)*0.25lf;
+    precise double z=double(oz+(k/tile.x)*plane.z)*0.25lf;
+    precise double u=x,v=z;
+    int pos=outputBase+(max(plane.w,0)+index)*3;
+    for (int f=0;f<5;f++) {
+        int base=512+4*max(0,f-1);
+        precise dvec3 point=f==0?dvec3(x,0.0lf,z):f==1?dvec3(z,x,0.0lf):dvec3(u,0.0lf,v);
+        precise double total=0.0lf;
+        for(int b=0;b<2;b++) {
+            precise double bank=0.0lf;
+            int end=int(offsets[base+b+1]);
+            for (int i=int(offsets[base+b]);i<end;i++) {
+                int p=528+6*i;
+                precise double value=perlin(40+i,point*offsets[p+4],0.0lf);
+                bank+=offsets[p+3]*value*offsets[p+5];
+            }
+            total+=bank;
+            point*=offsets[511];
+        }
+        precise double noise=total*offsets[base+3];
+        if (f==0) u+=noise*4.0lf;
+        else if (f==1) v+=noise*4.0lf;
+        else result[pos+f-2]=noise;
+    }
+}
+
+void main() {
+    int id=int(gl_GlobalInvocationID.x),k=tile.w+id/tile.y;
+    int group=int(gl_GlobalInvocationID.y);
+    int axes=group==0?0:1296+(group-1)*392;
+    int outputBase=group*int(gl_NumWorkGroups.x)*64*3;
+    if (plane.w!=0 && id>=plane.w) { horizontal(id-max(plane.w,0),axes,outputBase); return; }
+    int side=tile.x,level=id%tile.y;
+    // Map Y coordinates and their selector coordinates use parallel slices.
+    // Interpolation lattices keep both arrays together starting at 410.
+    int selectorY=tile.z==410?tile.z+tile.y:248+(tile.z-392);
+    precise dvec3 pos=dvec3(offsets[axes+264+k%side],offsets[tile.z+level],offsets[axes+328+k/side]);
+    // FP64 division by non-powers of two can round differently on different drivers.
+    precise dvec3 selector=dvec3(offsets[axes+120+k%side],offsets[selectorY+level],offsets[axes+184+k/side]);
+    precise double weight=0.0lf,lo=0.0lf,hi=0.0lf,t=0.0lf;
+    for (int j=0;j<40;j++) {
+        if (j==8) t=(weight/10.0lf+1.0lf)*0.5lf;
+        bool mainBank=j<8,low=j<24;
+        if (!mainBank && (low?t>=1.0lf:t<=0.0lf)) continue;
+        int i=mainBank?j:j-(low?8:24);
+        precise dvec3 coords=mainBank?selector:pos;
+        precise double value=perlin(mainBank?32+i:j-8,coords*ldexp(1.0lf,-i),offsets[mainBank?408:409]*ldexp(1.0lf,-i))*double(1<<i);
+        if (mainBank) weight+=value;
+        else if (low) lo+=value;
+        else hi+=value;
+    }
+
+    int outIndex=outputBase+id*3;
+    result[outIndex]=lo;
+    result[outIndex+1]=hi;
+    result[outIndex+2]=weight;
+}

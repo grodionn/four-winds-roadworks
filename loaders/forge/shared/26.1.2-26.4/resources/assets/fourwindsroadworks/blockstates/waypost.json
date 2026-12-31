@@ -1,0 +1,43 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "fourwindsroadworks:block/village_waypost_post"
+    },
+    "part=1": {
+      "model": "fourwindsroadworks:block/village_waypost_post",
+      "y": 90
+    },
+    "part=2": {
+      "model": "fourwindsroadworks:block/village_waypost_post",
+      "y": 180
+    },
+    "part=3": {
+      "model": "fourwindsroadworks:block/village_waypost_post",
+      "y": 270
+    },
+    "part=4": {
+      "model": "fourwindsroadworks:block/crossroads_waypost_post"
+    },
+    "part=5": {
+      "model": "fourwindsroadworks:block/crossroads_waypost_post",
+      "y": 90
+    },
+    "part=6": {
+      "model": "fourwindsroadworks:block/crossroads_waypost_post",
+      "y": 180
+    },
+    "part=7": {
+      "model": "fourwindsroadworks:block/crossroads_waypost_post",
+      "y": 270
+    },
+    "part=8": {
+      "model": "fourwindsroadworks:block/village_waypost_arm"
+    },
+    "part=9": {
+      "model": "fourwindsroadworks:block/village_waypost_plaque"
+    },
+    "part=10": {
+      "model": "fourwindsroadworks:block/crossroads_waypost_arm"
+    }
+  }
+}

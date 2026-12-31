@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "where_water_falls:colossal_falls", "required": false},
+    {"id": "where_water_falls:colossal_alpine_cascade", "required": false},
+    {"id": "where_water_falls:colossal_basalt_amphitheater", "required": false},
+    {"id": "where_water_falls:colossal_cloud_forest_veil", "required": false},
+    {"id": "where_water_falls:colossal_coastal_cliff", "required": false},
+    {"id": "where_water_falls:colossal_glacier_meltwater", "required": false},
+    {"id": "where_water_falls:colossal_sandstone_canyon", "required": false},
+    {"id": "where_water_falls:colossal_savanna_terraces", "required": false}
+  ]
+}

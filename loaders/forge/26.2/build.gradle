@@ -1,0 +1,35 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+}
+
+minecraft {
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            // Development runs skip the JAR manifest, so pass the mixin configs explicitly.
+            args '--mixin.config', 'fourwindsroadworks.mixins.json', '--mixin.config', 'fourwindsroadworks.nbt.mixins.json',
+                    '--mixin.config', 'fourwindsroadworks.forge.mixins.json'
+        }
+        register('client') {
+            if (file('run/saves/wayposts').isDirectory()) args '--quickPlaySingleplayer', 'wayposts'
+        }
+        register('server') { args '--nogui' }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:26.2-${findProperty('loaderVersion') ?: '65.1.6'}")
+}
+
+ext.roadworks26 = [minecraftRange: '[26.2,26.3)', loaderRange: '[65.0.0,66)', packFormat: '107', forgeMajors: '[65,66)']
+apply from: '../../../gradle/26.gradle'
+
+jar.manifest.attributes('MixinConfigs': 'fourwindsroadworks.mixins.json,fourwindsroadworks.nbt.mixins.json,fourwindsroadworks.forge.mixins.json')

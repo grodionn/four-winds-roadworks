@@ -1,0 +1,128 @@
+// Both roadSources and the loader projects read gradle/targets.json.
+def repo = buildscript.sourceFile.parentFile.parentFile
+def versions = new groovy.json.JsonSlurper().parse(new File(repo, 'gradle/targets.json'))
+def targets = []
+versions.each { game, config ->
+    config.loaders.each { loader, extra ->
+        def path = "loaders/$loader/$game".toString()
+        def toolchain = config.overrides?.get(loader) ?: config
+        targets << [path: path, game: game, loader: loader, jdk: toolchain.jdk, java: config.java,
+                    wrapper: toolchain.wrapper, shared: config.shared, extra: extra, commonJava: config.commonJava]
+    }
+}
+
+def sources = { target ->
+    def game = new File(repo, "minecraft/${target.game}")
+    def projectSrc = new File(repo, "${target.path}/src")
+    // 1.12.2 lists the files from common that still compile on Java 8.
+    def roots = target.commonJava ? [] : [new File(repo, 'common/src/main')]
+    target.shared.each { roots << new File(repo, "minecraft/shared/$it") }
+    roots << game
+    target.extra.each { roots << new File(repo, "loaders/$it") }
+    roots.each { dir ->
+        if (!dir.isDirectory()) throw new GradleException("${target.path} needs $dir")
+    }
+    roots << new File(projectSrc, 'main')
+    def tests = [new File(game, 'test/java'), new File(projectSrc, 'test/java')]
+    def java = roots.collect { new File(it, 'java') }.findAll { it.isDirectory() }
+    if (target.commonJava) {
+        target.commonJava.each { name ->
+            def source = new File(repo, "common/src/main/java/dev/fourwinds/roads/${name}.java")
+            if (!source.isFile()) throw new GradleException("Missing shared source $source")
+            java << source
+        }
+    } else {
+        tests.add(0, new File(repo, 'common/src/test/java'))
+    }
+    [java: java,
+     resources: roots.collect { new File(it, 'resources') }.findAll { it.isDirectory() },
+     tests: tests.findAll { it.isDirectory() }]
+}
+
+def rootBuild = projectDir == repo
+def selected = rootBuild ? targets : targets.findAll { new File(repo, it.path) == projectDir }
+if (!selected) throw new GradleException("No build for $projectDir in gradle/targets.json")
+
+if (rootBuild) {
+    ext.roadBuilds = targets
+    ext.roadInputs = sources
+} else {
+    def target = selected.first()
+    def declared = sources(target)
+    ext.roadTarget = target
+    sourceSets.main.java.setSrcDirs(declared.java.findAll { it.isDirectory() })
+    if (target.commonJava) compileJava.source(declared.java.findAll { it.isFile() })
+    sourceSets.main.resources.setSrcDirs(declared.resources)
+    sourceSets.test.java.setSrcDirs(declared.tests)
+
+    // A plugin can add or filter sources after configuration. Compare the actual inputs with roadSources.
+    tasks.register('checkRoadInputs') {
+        group = 'verification'
+        doLast {
+            def actual = [java: tasks.getByName('compileJava').source.files,
+                          tests: tasks.getByName('compileTestJava').source.files,
+                          resources: sourceSets.main.resources.files]
+            if (target.game == '1.12.2') {
+                // The old plugins add their own generated metadata to the resource roots.
+                def generated = layout.buildDirectory.get().asFile.toPath()
+                actual.resources = actual.resources.findAll { !it.toPath().startsWith(generated) }
+            }
+            declared.each { kind, dirs ->
+                def expected = dirs.collectMany { dir ->
+                    if (dir.isFile()) return [dir]
+                    def tree = fileTree(dir)
+                    if (kind != 'resources') tree.include('**/*.java')
+                    tree.files as List
+                } as Set
+                if (actual[kind] != expected) {
+                    throw new GradleException("$target.path $kind inputs differ from gradle/targets.json. " +
+                            "Unexpected: ${actual[kind] - expected}. Missing: ${expected - actual[kind]}")
+                }
+            }
+        }
+    }
+    check.dependsOn 'checkRoadInputs'
+}
+
+def fileQuery = findProperty('roadFile')
+tasks.register('roadSources') {
+    group = 'help'
+    description = 'Find the builds using a Java file or list the source roots of one project.'
+    doLast {
+        def query = fileQuery?.replace('\\', '/')?.replaceFirst('^\\./', '')
+        if (!query) {
+            if (rootBuild) {
+                println 'Pass -ProadFile=RammerItem or -ProadFile=path/to/RammerItem.java'
+            } else {
+                sources(roadTarget).each { kind, dirs ->
+                    dirs.each { println "$kind  ${repo.toPath().relativize(it.toPath())}" }
+                }
+            }
+            return
+        }
+        if (!query.endsWith('.java')) query += '.java'
+        def matches = new TreeMap().withDefault { [] }
+        def name = query.tokenize('/').last()
+        def candidates = [:].withDefault { dir ->
+            if (dir.isFile()) return dir.name == name ? [dir] : []
+            fileTree(dir).matching { include "**/$name" }.files as List
+        }
+        selected.each { target ->
+            def dirs = sources(target)
+            def files = rootBuild
+                ? (dirs.java + dirs.tests).collectMany { candidates[it] }
+                : tasks.getByName('compileJava').source.files + tasks.getByName('compileTestJava').source.files
+            files.findAll { it.name == name }.each { file ->
+                def relative = repo.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+                if (relative == query || relative.endsWith('/' + query)) matches[relative] << target
+            }
+        }
+        if (!matches) throw new GradleException("No Java source matches $query")
+        matches.each { path, builds ->
+            println path
+            builds.groupBy { it.loader }.each { loader, group ->
+                println "  $loader  ${group*.game.join(', ')}"
+            }
+        }
+    }
+}

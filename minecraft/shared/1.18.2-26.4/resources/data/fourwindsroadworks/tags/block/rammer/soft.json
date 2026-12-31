@@ -1,0 +1,57 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:dirt",
+    "#minecraft:sand",
+    "minecraft:gravel",
+    "minecraft:clay",
+    {
+      "id": "#c:sands",
+      "required": false
+    },
+    {
+      "id": "#c:gravels",
+      "required": false
+    },
+    {
+      "id": "#forge:sand",
+      "required": false
+    },
+    {
+      "id": "#forge:gravel",
+      "required": false
+    },
+    {
+      "id": "#tfc:dirt",
+      "required": false
+    },
+    {
+      "id": "#tfc:grass",
+      "required": false
+    },
+    {
+      "id": "#tfc:coarse_dirt",
+      "required": false
+    },
+    {
+      "id": "#tfc:mud",
+      "required": false
+    },
+    {
+      "id": "#tfc:clays",
+      "required": false
+    },
+    {
+      "id": "#minecraft:grass_blocks",
+      "required": false
+    },
+    {
+      "id": "#minecraft:moss_blocks",
+      "required": false
+    },
+    {
+      "id": "#minecraft:mud",
+      "required": false
+    }
+  ]
+}

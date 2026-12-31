@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SLS",
+    "L L",
+    "LLL"
+  ],
+  "key": {
+    "S": "#fourwindsroadworks:ingredients/string",
+    "L": "#fourwindsroadworks:ingredients/leather"
+  },
+  "result": {
+    "id": "fourwindsroadworks:paving_pack",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:item",
+      "value": "fourwindsroadworks:roadbed"
+    }
+  ],
+  "forge:condition": {
+    "type": "forge:item_exists",
+    "item": "fourwindsroadworks:roadbed"
+  },
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:registry_contains",
+      "registry": "minecraft:item",
+      "values": [
+        "fourwindsroadworks:roadbed"
+      ]
+    }
+  ]
+}

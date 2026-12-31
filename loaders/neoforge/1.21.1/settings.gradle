@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'four-winds-roadworks-neoforge'
+
+// The offline build reads its classpath from an installed client and server.
+if (providers.gradleProperty('neoForgeServer').isPresent() || providers.environmentVariable('NEOFORGE_SERVER').isPresent()) {
+    rootProject.buildFileName = 'build-installed.gradle'
+}

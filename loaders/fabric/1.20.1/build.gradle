@@ -1,0 +1,15 @@
+plugins { id 'fabric-loom' version '1.10.5' }
+
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.20.1'
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.17.3'}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.92.12'}+1.20.1"
+}
+
+apply from: '../../../gradle/1.18-1.21.gradle'
+
+processResources {
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '1.20.1', javaVersion: '17', apiVersion: '0.92.0', loaderVersion: '0.15.6') }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "minecraft:dirt"
+    },
+    {
+      "tag": "fourwindsroadworks:ingredients/sand"
+    },
+    {
+      "tag": "fourwindsroadworks:ingredients/gravel"
+    }
+  ],
+  "result": {
+    "id": "fourwindsroadworks:roadbed",
+    "count": 4
+  }
+}

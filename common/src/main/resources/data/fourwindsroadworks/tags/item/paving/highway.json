@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "fourwindsroadworks:paving_bricks",
+      "required": false
+    }
+  ]
+}

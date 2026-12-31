@@ -1,0 +1,28 @@
+plugins {
+    id 'fabric-loom' version '1.10.5'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.17.3'}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.116.18'}+1.21.1"
+}
+
+apply from: '../../../gradle/1.18-1.21.gradle'
+
+processResources {
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '1.21.1', javaVersion: '21', apiVersion: '0.102.0', loaderVersion: '0.16.0') }
+}
+
+// Run the density check in a fresh JVM. NeoForge shares ColumnDensity but needs a loader to build its registries.
+def densityCheck = tasks.register('checkDensityMemo', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst { workingDir = temporaryDir }
+    mainClass = 'dev.fourwinds.roads.DensityMemoCheck'
+    enableAssertions = true
+}
+check.dependsOn densityCheck

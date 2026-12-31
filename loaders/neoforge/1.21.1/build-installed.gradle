@@ -1,0 +1,83 @@
+import java.util.zip.ZipFile
+import net.neoforged.accesstransformer.api.AccessTransformerEngine
+import org.antlr.v4.runtime.CharStreams
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Type
+import org.objectweb.asm.tree.ClassNode
+
+buildscript {
+    def serverDir = providers.gradleProperty('neoForgeServer').orElse(providers.environmentVariable('NEOFORGE_SERVER'))
+    project.ext.installedServer = file("${serverDir.get()}/libraries")
+    dependencies {
+        classpath fileTree(installedServer) {
+            include 'net/neoforged/accesstransformers/10.0.1/*.jar', 'org/antlr/antlr4-runtime/4.13.1/*.jar'
+            include 'org/ow2/asm/asm/9.10.1/*.jar', 'org/ow2/asm/asm-tree/9.10.1/*.jar'
+            include 'org/apache/logging/log4j/log4j-api/2.22.1/*.jar'
+        }
+    }
+}
+
+plugins { id 'java' }
+
+apply from: '../../../gradle/1.18-1.21.gradle'
+
+def clientDir = providers.gradleProperty('neoForgeClient').orElse(providers.environmentVariable('NEOFORGE_CLIENT'))
+if (!clientDir.isPresent()) {
+    throw new GradleException('Set -PneoForgeClient=<installed NeoForge 21.1.267 launcher directory> or NEOFORGE_CLIENT.')
+}
+
+// Launchers keep several Minecraft versions under libraries/. A wildcard can put an older client first.
+def game = '1.21.1-20240808.144430'
+def forge = 'net/neoforged/neoforge/21.1.267'
+def client = file("${clientDir.get()}/libraries")
+def library = { File root, String path ->
+    def jar = new File(root, path)
+    if (!jar.isFile()) {
+        throw new GradleException("Missing library for NeoForge 21.1.267: ${jar}")
+    }
+    jar
+}
+
+def universal = library(installedServer, "${forge}/neoforge-21.1.267-universal.jar")
+def vanilla = library(client, "net/minecraft/client/${game}/client-${game}-srg.jar")
+
+// ModDev normally applies these rules. Without them javac sees GameRules.register as private.
+def gameRules = tasks.register('prepareGameRules') {
+    def output = layout.buildDirectory.dir('gameRules')
+    inputs.files(universal, vanilla)
+    outputs.dir(output)
+    doLast {
+        def engine = AccessTransformerEngine.newEngine()
+        new ZipFile(universal).withCloseable { loader ->
+            def rules = loader.getInputStream(loader.getEntry('META-INF/accesstransformer.cfg'))
+            engine.loadAT(CharStreams.fromStream(rules))
+        }
+        new ZipFile(vanilla).withCloseable { jar ->
+            for (name in ['GameRules', 'GameRules$BooleanValue']) {
+                def path = "net/minecraft/world/level/${name}.class"
+                def node = new ClassNode()
+                new ClassReader(jar.getInputStream(jar.getEntry(path))).accept(node, 0)
+                engine.transform(node, Type.getObjectType(node.name))
+                def writer = new ClassWriter(0)
+                node.accept(writer)
+                def target = output.get().file(path).asFile
+                target.parentFile.mkdirs()
+                target.bytes = writer.toByteArray()
+            }
+        }
+    }
+}
+
+dependencies {
+    // Keep the two transformed classes ahead of the originals on the compile classpath.
+    compileOnly files(gameRules)
+    compileOnly files(library(client, "${forge}/neoforge-21.1.267-client.jar"), vanilla)
+    for (module in ['lwjgl', 'lwjgl-glfw', 'lwjgl-opengl']) {
+        compileOnly files(library(client, "org/lwjgl/${module}/3.3.3/${module}-3.3.3.jar"))
+    }
+    compileOnly files(library(installedServer, "${forge}/neoforge-21.1.267-server.jar"),
+            universal,
+            library(installedServer, "net/minecraft/server/${game}/server-${game}-srg.jar"))
+    compileOnly fileTree(installedServer) { include '**/*.jar'; exclude 'net/minecraft/**', 'net/neoforged/neoforge/**' }
+}

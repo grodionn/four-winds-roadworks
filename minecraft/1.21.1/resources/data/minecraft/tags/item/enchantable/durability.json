@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "fourwindsroadworks:wooden_rammer",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:stone_rammer",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:iron_rammer",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:diamond_rammer",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+#version 430 core
+// A third settlement blocks the link only inside both circles. Use squared distances scaled by 200
+// so the test stays integral. For extra links, leave exact ties to SettlementLinks (-1).
+layout(local_size_x=8,local_size_y=8) in;
+layout(std430,binding=0) readonly buffer Sites { ivec2 centers[]; };
+layout(std430,binding=1) writeonly buffer Graph { int linked[]; };
+uniform ivec2 settings;
+int squared(ivec2 d) { return d.x*d.x+d.y*d.y; }
+void main() {
+    int i=int(gl_GlobalInvocationID.x),j=int(gl_GlobalInvocationID.y);
+    int n=settings.x,extra=settings.y;
+    if (i>=n || j>=n || i>j) return;
+    ivec2 a=centers[i],b=centers[j];
+    int ab=squared(a-b);
+    // For a link up to 1500 blocks, 200 times its squared length still fits in a signed int.
+    int answer=-1;
+    if (i!=j && ab>0 && ab<=2250000) {
+        answer=1;
+        for (int k=0;k<n;k++) {
+            if (k==i || k==j) continue;
+            int ac=squared(a-centers[k]),bc=squared(b-centers[k]);
+            if (extra!=0 && min(ac,bc)==0) { answer=-1; continue; }
+            if (max(ac,bc)>=ab) continue;
+            if (extra==0) { answer=0; break; }
+            int x=extra*ac-(200-extra)*(ab-bc);
+            int y=extra*bc-(200-extra)*(ab-ac);
+            if (max(x,y)<0) { answer=0; break; }
+            if (max(x,y)==0) answer=-1;
+        }
+    }
+    linked[i*n+j]=answer;
+    linked[j*n+i]=answer;
+}

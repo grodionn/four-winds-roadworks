@@ -1,0 +1,9 @@
+{
+  "parent": "fourwindsroadworks:block/road_cube_path",
+  "textures": {
+    "top": "minecraft:block/dirt_path_top",
+    "side": "minecraft:block/dirt_path_side",
+    "bottom": "minecraft:block/dirt",
+    "particle": "minecraft:block/dirt_path_top"
+  }
+}

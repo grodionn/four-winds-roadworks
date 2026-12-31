@@ -1,0 +1,20 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.6'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.1.2'
+    implementation "net.fabricmc:fabric-loader:${findProperty('loaderVersion') ?: '0.20.1'}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${findProperty('apiVersion') ?: '0.155.3'}+26.1.2"
+}
+
+ext.roadworks26 = [minecraftRange: '[26.1.2,26.2)', loaderRange: '', packFormat: '101', forgeMajors: '[64,65)']
+apply from: '../../../gradle/26.gradle'
+
+processResources {
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version, gameVersion: '26.1.2', javaVersion: '25', apiVersion: '0.146.0', loaderVersion: '0.18.4') }
+}
+
+loom.runs.named('client') { if (file('run/saves/wayposts').isDirectory()) programArgs('--quickPlaySingleplayer', 'wayposts') }

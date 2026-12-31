@@ -1,0 +1,23 @@
+plugins {
+    id 'fabric-loom' version '1.10.5'
+    id 'xyz.wagyourtail.jvmdowngrader' version '2.0.1'
+}
+
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'com.mojang:minecraft:1.16.5'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.17.3'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.42.0+1.16'
+}
+
+apply from: '../../../gradle/1.16.gradle'
+loom.mixin.defaultRefmapName = 'fourwindsroadworks.refmap.json'
+processResources {
+    filesMatching('fabric.mod.json') { expand(modVersion: project.version) }
+}
+
+// The Java 8 converter needs to resolve Mod Menu even though its interfaces stay out of the JAR.
+tasks.named('downgradeJar') {
+    classpath += sourceSets.main.output.classesDirs
+}

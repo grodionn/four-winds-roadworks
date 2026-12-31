@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "minecraft:trail_ruins", "required": false},
+    {"id": "minecraft:ruined_portal", "required": false},
+    {"id": "minecraft:ruined_portal_desert", "required": false},
+    {"id": "minecraft:ruined_portal_jungle", "required": false},
+    {"id": "minecraft:ruined_portal_mountain", "required": false}
+  ]
+}

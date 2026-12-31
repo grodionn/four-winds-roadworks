@@ -1,0 +1,58 @@
+name: Crash, freeze, disconnect or mod conflict
+description: The game fails to start, stops responding or breaks with another mod installed.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/grodionn/four-winds-roadworks/issues) first. If someone reported the same problem, add your version, steps and log there.
+  - type: input
+    id: versions
+    attributes:
+      label: Minecraft, Four Winds and loader versions
+      description: Include the Fabric API version if you use it.
+      placeholder: "Minecraft 1.21.1, Four Winds 0.8.0, NeoForge 21.1.267"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where did this happen?
+      options:
+        - Singleplayer
+        - LAN
+        - Dedicated server I run
+        - Someone else's server
+        - Before I could open a world
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened just before the problem?
+      description: Give the shortest steps you know, the time of the failure and any message on screen. Did it happen again?
+      placeholder: "I joined the server, opened the road map and disconnected. It happened twice at the same spot."
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods or modpack
+      description: Give the pack name and version, or list the relevant mods and their versions. Mention any changes to the pack.
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Replace access tokens, private addresses, chat and personal details with `[removed]`. Leave the surrounding lines in place.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Game log and crash report
+      description: |
+        Copy `logs/latest.log` from the affected instance before restarting. Attach the full file and the matching `.txt` in `crash-reports/` if Minecraft wrote one.
+    validations:
+      required: true
+  - type: textarea
+    id: server
+    attributes:
+      label: Server log
+      description: If you run the server, attach its log from the same time.

@@ -1,0 +1,12 @@
+name: Suggest a change
+description: Tell me what you want to do in the game and how the mod could help.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you change?
+      description: Give an example from your game. For a mod integration, include the other mod's name, Minecraft version and loader. No logs needed.
+      placeholder: "I want to see which roads I’ve already explored. Could the map mark the places I’ve visited?"
+    validations:
+      required: true

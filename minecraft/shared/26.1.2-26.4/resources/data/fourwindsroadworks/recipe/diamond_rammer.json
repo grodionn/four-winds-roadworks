@@ -1,0 +1,65 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " X ",
+    "XSX",
+    " S "
+  ],
+  "key": {
+    "X": "#fourwindsroadworks:ingredients/diamond",
+    "S": "#fourwindsroadworks:ingredients/wooden_rods"
+  },
+  "result": {
+    "id": "fourwindsroadworks:diamond_rammer",
+    "count": 1
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "tfc"
+      }
+    },
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:item",
+      "value": "fourwindsroadworks:roadbed"
+    }
+  ],
+  "forge:condition": {
+    "type": "forge:and",
+    "values": [
+      {
+        "type": "forge:not",
+        "value": {
+          "type": "forge:mod_loaded",
+          "modid": "tfc"
+        }
+      },
+      {
+        "type": "forge:item_exists",
+        "item": "fourwindsroadworks:roadbed"
+      }
+    ]
+  },
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "fabric:all_mods_loaded",
+        "values": [
+          "tfc"
+        ]
+      }
+    },
+    {
+      "condition": "fabric:registry_contains",
+      "registry": "minecraft:item",
+      "values": [
+        "fourwindsroadworks:roadbed"
+      ]
+    }
+  ]
+}

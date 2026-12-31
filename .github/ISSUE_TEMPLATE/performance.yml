@@ -1,0 +1,80 @@
+name: Low FPS or slow world generation
+description: Frames drop, chunks take too long to appear, or the server falls behind.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/grodionn/four-winds-roadworks/issues) first. If someone reported the same problem, add your version, steps and log there.
+  - type: input
+    id: versions
+    attributes:
+      label: Minecraft, Four Winds and loader versions
+      description: Include the Fabric API version if you use it.
+      placeholder: "Minecraft 1.21.1, Four Winds 0.8.0, NeoForge 21.1.267"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where did this happen?
+      options:
+        - Singleplayer
+        - LAN
+        - Dedicated server I run
+        - Someone else's server
+        - Before I could open a world
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What slows down?
+      multiple: true
+      options:
+        - The picture stutters or FPS drops
+        - New chunks take too long to appear
+        - Mobs stop moving or blocks reappear
+        - Opening the editor or moving around the map
+        - Starting or loading a world
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: When does it happen?
+      description: What were you doing? How long did it last? If you go back along the same road, does it happen again? Add the seed and coordinates if you can share them.
+    validations:
+      required: true
+  - type: textarea
+    id: readings
+    attributes:
+      label: How much does it slow down?
+      description: Give your usual FPS and the lowest you saw, or the time you waited. Server owners can add tick times or a profiler link if available.
+      placeholder: "About 60 FPS standing still, 8 for ten seconds near new chunks, then back to 60. No drop on the way back."
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Settings and hardware
+      description: Include render and simulation distances, shaders and any performance mods. Add CPU, GPU and memory allocated to Minecraft if known.
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods or modpack
+      description: Give the pack name and version, or list the relevant mods and their versions. Mention any changes to the pack.
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Replace access tokens, private addresses, chat and personal details with `[removed]`. Leave the surrounding lines in place.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log from that session
+      description: "Attach `logs/latest.log` from the affected instance if it contains an error. Copy it before restarting. Include the approximate time of the problem."
+  - type: markdown
+    attributes:
+      value: |
+        If you compare versions or remove a mod, use a new test world or a backup. Keep your original save intact.

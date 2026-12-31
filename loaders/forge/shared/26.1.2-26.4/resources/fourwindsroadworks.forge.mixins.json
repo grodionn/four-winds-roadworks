@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.fourwinds.roads.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ChunkDataMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

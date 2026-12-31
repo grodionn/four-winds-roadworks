@@ -1,0 +1,76 @@
+name: Roads, bridges or structures
+description: A road goes through a house, a bridge breaks, a lantern floats or a roadside barrel is empty.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/grodionn/four-winds-roadworks/issues) first. If someone reported the same problem, add your version, steps and log there.
+  - type: input
+    id: versions
+    attributes:
+      label: Minecraft, Four Winds and loader versions
+      description: Include the Fabric API version if you use it.
+      placeholder: "Minecraft 1.21.1, Four Winds 0.8.0, NeoForge 21.1.267"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where did this happen?
+      options:
+        - Singleplayer
+        - LAN
+        - Dedicated server I run
+        - Someone else's server
+        - Before I could open a world
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What looks wrong here?
+      description: Describe what you found and what you expected. A screenshot showing the road and the surrounding terrain helps.
+    validations:
+      required: true
+  - type: textarea
+    id: location
+    attributes:
+      label: Where is it?
+      description: Give X, Y, Z and the dimension. Include the seed if you can share it. It's fine if the server hides it.
+      placeholder: "Overworld, X 327, Y 72, Z 161. I approached the bridge from the west."
+    validations:
+      required: true
+  - type: dropdown
+    id: generation
+    attributes:
+      label: When did you first visit this area?
+      options:
+        - With this version of Four Winds
+        - With an older version
+        - Before installing Four Winds
+        - I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: terrain
+    attributes:
+      label: World preset, mods and datapacks
+      description: Which preset did you choose? Include biome, terrain and structure mods with their versions. If you use a pack, give its name and version.
+      placeholder: "Biomes O' Plenty on Forge 1.12.2, with the Biomes O' Plenty world type"
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Did you change the road plan?
+      description: If so, give the endpoints, when you saved the plan and any settings that might affect this road.
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Replace access tokens, private addresses, chat and personal details with `[removed]`. Leave the surrounding lines in place.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log from that session
+      description: "Attach `logs/latest.log` from the affected instance if it contains an error. Copy it before restarting. Include the approximate time of the problem."

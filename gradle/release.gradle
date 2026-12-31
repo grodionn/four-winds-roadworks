@@ -1,0 +1,26 @@
+def repo = buildscript.sourceFile.parentFile.parentFile
+apply from: new File(repo, 'gradle/sources.gradle')
+
+def metadata = new Properties()
+new File(repo, 'gradle.properties').withInputStream { metadata.load(it) }
+ext.roadworksMinecraft = roadTarget.game
+group = metadata.getProperty('group')
+version = metadata.getProperty('modVersion') + '+mc' + roadworksMinecraft
+
+// The 1.16.5 build needs javac 17 even though the converted mod runs on Java 8.
+java.toolchain.languageVersion = JavaLanguageVersion.of(Math.max(17, roadTarget.java as int))
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(Jar).configureEach {
+    from(new File(repo, 'LICENSE')) { into 'META-INF' }
+}
+if (roadTarget.loader == 'fabric') {
+    // Mod Menu provides these interfaces at runtime.
+    tasks.named('jar') { exclude 'com/terraformersmc/**', 'io/github/prospector/**' }
+}
+apply from: new File(repo, 'gradle/checks.gradle')
+apply from: new File(repo, 'gradle/languages.gradle')
+
+def jarPath = "${roadTarget.path}/build/libs/${project.name}-${project.version}.jar"
+tasks.named('compileJava') {
+    doFirst { logger.lifecycle("Four Winds | {} | Minecraft {} | {}", roadTarget.loader, roadTarget.game, jarPath) }
+}

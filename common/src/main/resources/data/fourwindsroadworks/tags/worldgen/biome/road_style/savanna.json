@@ -1,0 +1,15 @@
+{"values":[
+  "minecraft:savanna",
+  "minecraft:savanna_plateau",
+  "minecraft:windswept_savanna",
+  {"id":"#minecraft:is_savanna","required":false},
+  {"id":"#c:is_savanna","required":false},
+  {"id":"#c:savanna","required":false},
+  {"id":"#forge:is_savanna","required":false},
+  {"id":"#c:primary_wood_type/acacia","required":false},
+  {"id":"#biomeswevegone:savanna","required":false},
+  {"id":"terralith:savanna_slopes","required":false},
+  {"id":"terralith:fractured_savanna","required":false},
+  {"id":"terralith:hot_shrubland","required":false},
+  {"id":"terralith:steppe","required":false}
+]}

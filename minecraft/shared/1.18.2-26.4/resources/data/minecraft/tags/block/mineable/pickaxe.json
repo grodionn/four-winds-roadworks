@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "fourwindsroadworks:sett_road",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:sett_road_slab",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:brick_road",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:brick_road_slab",
+      "required": false
+    }
+  ]
+}

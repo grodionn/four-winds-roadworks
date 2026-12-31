@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Find the right build
+    url: https://github.com/grodionn/four-winds-roadworks/blob/main/CONTRIBUTING.md#loader-versions
+    about: Check your Minecraft version, loader and dependencies.

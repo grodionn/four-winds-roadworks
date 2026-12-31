@@ -1,0 +1,87 @@
+{
+  "1.12.2": {
+    "jdk": 21, "java": 8, "wrapper": "gradlew",
+    "shared": [],
+    "commonJava": ["RoadLayout", "RoadSection", "BridgeBay", "VillageNames"],
+    "loaders": {"forge": [], "legacy-fabric": []},
+    "overrides": {"forge": {"jdk": 8, "wrapper": "gradle/4/gradlew"}}
+  },
+  "1.16.5": {
+    "jdk": 21, "java": 8, "wrapper": "gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-1.19.2", "1.16.5-1.20.1", "1.16.5-1.21.1", "1.16.5-26.2"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api"],
+      "forge": []
+    }
+  },
+  "1.18.2": {
+    "jdk": 21, "java": 17, "wrapper": "gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-1.19.2", "1.16.5-1.20.1", "1.16.5-1.21.1", "1.16.5-26.2", "1.18.2-1.19.2", "1.18.2-1.20.1", "1.18.2-1.21.1", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/1.18.2-1.19.2", "fabric/shared/1.18.2-1.21.1", "shared/chunk-nbt"],
+      "forge": ["shared/chunk-nbt"]
+    }
+  },
+  "1.19.2": {
+    "jdk": 21, "java": 17, "wrapper": "gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-1.19.2", "1.16.5-1.20.1", "1.16.5-1.21.1", "1.16.5-26.2", "1.18.2-1.19.2", "1.18.2-1.20.1", "1.18.2-1.21.1", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4", "1.19.2-1.21.1", "1.19.2-26.2"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/1.18.2-1.19.2", "fabric/shared/1.18.2-1.21.1", "shared/chunk-nbt"],
+      "forge": ["forge/shared/1.19.2-1.21.1", "shared/chunk-nbt"]
+    }
+  },
+  "1.20.1": {
+    "jdk": 21, "java": 17, "wrapper": "gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-1.20.1", "1.16.5-1.21.1", "1.16.5-26.2", "1.18.2-1.20.1", "1.18.2-1.21.1", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4", "1.19.2-1.21.1", "1.19.2-26.2", "1.20.1-1.21.1"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/1.18.2-1.21.1", "fabric/shared/1.20.1-1.21.1"],
+      "forge": ["forge/shared/1.19.2-1.21.1", "forge/shared/1.20.1-1.21.1", "shared/chunk-nbt"]
+    }
+  },
+  "1.21.1": {
+    "jdk": 21, "java": 21, "wrapper": "gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-1.21.1", "1.16.5-26.2", "1.18.2-1.21.1", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4", "1.19.2-1.21.1", "1.19.2-26.2", "1.20.1-1.21.1"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/1.18.2-1.21.1", "fabric/shared/1.20.1-1.21.1"],
+      "forge": ["forge/shared/1.19.2-1.21.1", "forge/shared/1.20.1-1.21.1", "shared/chunk-nbt"],
+      "neoforge": ["neoforge/shared/1.21.1-26.4"]
+    }
+  },
+  "26.1.2": {
+    "jdk": 25, "java": 25, "wrapper": "gradle/9/gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-26.2", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4", "1.19.2-26.2", "26.1.2-26.2", "26.1.2-26.3", "26.1.2-26.4"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/26.1.2-26.2", "fabric/shared/26.1.2-26.4"],
+      "forge": ["forge/shared/26.1.2-26.2", "forge/shared/26.1.2-26.3", "forge/shared/26.1.2-26.4", "shared/chunk-nbt"],
+      "neoforge": ["neoforge/shared/1.21.1-26.4", "neoforge/shared/26.1.2-26.2", "neoforge/shared/26.1.2-26.3", "neoforge/shared/26.1.2-26.4"]
+    }
+  },
+  "26.2": {
+    "jdk": 25, "java": 25, "wrapper": "gradle/9/gradlew",
+    "shared": ["1.16.5-26.3", "1.16.5-26.2", "1.18.2-26.2", "1.18.2-26.3", "1.18.2-26.4", "1.19.2-26.2", "26.1.2-26.2", "26.1.2-26.3", "26.1.2-26.4", "26.2-26.3", "26.2-26.4"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/26.1.2-26.2", "fabric/shared/26.1.2-26.4"],
+      "forge": ["forge/shared/26.1.2-26.2", "forge/shared/26.1.2-26.3", "forge/shared/26.1.2-26.4", "shared/chunk-nbt"],
+      "neoforge": ["neoforge/shared/1.21.1-26.4", "neoforge/shared/26.1.2-26.2", "neoforge/shared/26.1.2-26.3", "neoforge/shared/26.1.2-26.4"]
+    }
+  },
+  "26.3": {
+    "jdk": 25, "java": 25, "wrapper": "gradle/9/gradlew",
+    "shared": ["1.16.5-26.3", "1.18.2-26.3", "1.18.2-26.4", "26.1.2-26.3", "26.1.2-26.4", "26.2-26.3", "26.2-26.4", "26.3-26.4"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/26.1.2-26.4", "fabric/shared/26.3-26.4"],
+      "forge": ["forge/shared/26.1.2-26.3", "forge/shared/26.1.2-26.4", "shared/chunk-nbt", "forge/shared/26.3-26.4"],
+      "neoforge": ["neoforge/shared/1.21.1-26.4", "neoforge/shared/26.1.2-26.3", "neoforge/shared/26.1.2-26.4", "neoforge/shared/26.3-26.4"]
+    }
+  },
+  "26.4": {
+    "testedPatches": ["26.4.1"],
+    "jdk": 25, "java": 25, "wrapper": "gradle/9/gradlew",
+    "shared": ["1.18.2-26.4", "26.1.2-26.4", "26.2-26.4", "26.3-26.4"],
+    "loaders": {
+      "fabric": ["fabric/modmenu-api", "fabric/shared/26.1.2-26.4", "fabric/shared/26.3-26.4"],
+      "forge": ["forge/shared/26.1.2-26.4", "shared/chunk-nbt", "forge/shared/26.3-26.4"],
+      "neoforge": ["neoforge/shared/1.21.1-26.4", "neoforge/shared/26.1.2-26.4", "neoforge/shared/26.3-26.4"]
+    }
+  }
+}

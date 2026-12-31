@@ -1,0 +1,26 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+neoForge {
+    version = findProperty('loaderVersion') ?: '26.4.0.34-beta'
+    runs {
+        client {
+            client()
+            if (file('run/saves/wayposts').isDirectory()) programArguments.addAll('--quickPlaySingleplayer', 'wayposts')
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        fourwindsroadworks {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+ext.roadworks26 = [minecraftRange: '[26.4,26.5)', loaderRange: '[26.4.0.34-beta,26.5)', packFormat: '129', forgeMajors: '[67,68)']
+apply from: '../../../gradle/26.gradle'

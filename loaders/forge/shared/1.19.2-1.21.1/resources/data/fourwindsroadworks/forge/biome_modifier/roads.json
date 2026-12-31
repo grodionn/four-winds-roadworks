@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": {"type": "forge:any"},
+  "features": "fourwindsroadworks:roads",
+  "step": "top_layer_modification"
+}

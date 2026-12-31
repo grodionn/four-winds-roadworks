@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#repurposed_structures:collections/ruins", "required": false},
+    {"id": "nova_structures:desert_ruins", "required": false},
+    {"id": "nova_structures:jungle_ruins", "required": false},
+    {"id": "nova_structures:ruin_town", "required": false},
+    {"id": "explorify:ruins", "required": false},
+    {"id": "structory:ruin_grassy", "required": false},
+    {"id": "structory:northern_ruin", "required": false},
+    {"id": "structory:jungle_ruin", "required": false},
+    {"id": "structory:swamp_ruin", "required": false},
+    {"id": "structory:dense_forest_ruin", "required": false},
+    {"id": "structory:taiga_ruin_surface", "required": false}
+  ]
+}

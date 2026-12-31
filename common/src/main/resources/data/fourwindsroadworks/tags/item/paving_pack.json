@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "fourwindsroadworks:roadbed",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:setts",
+      "required": false
+    },
+    {
+      "id": "fourwindsroadworks:paving_bricks",
+      "required": false
+    }
+  ]
+}

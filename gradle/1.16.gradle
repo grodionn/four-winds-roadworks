@@ -1,0 +1,83 @@
+// Compile the shared sources on Java 17. The game loads the converted Java 8 classes.
+def here = buildscript.sourceFile.parentFile
+apply from: new File(here, 'release.gradle')
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '5000'] }
+
+// The wildcard imports need the SLF4J package at compile time. Use the 1.16.5 logger at runtime.
+dependencies { compileOnly 'org.slf4j:slf4j-api:1.7.36' }
+// An explicit import can bypass the local logger and leave a reference that fails at startup.
+tasks.named('compileJava') {
+    doLast {
+        def lost = destinationDirectory.get().asFileTree.matching { include '**/*.class' }.findAll { new String(it.bytes, 'ISO-8859-1').contains('org/slf4j/') }
+        if (lost) throw new GradleException("SLF4J is not in 1.16.5: ${lost*.name}")
+    }
+}
+
+processResources {
+    // Minecraft used plural resource directories until 1.21.
+    eachFile { entry ->
+        entry.path = entry.path.replace('/tags/block/', '/tags/blocks/').replace('/tags/fluid/', '/tags/fluids/')
+                .replace('/advancement/', '/advancements/').replace('/loot_table/', '/loot_tables/')
+                .replace('/recipe/', '/recipes/').replace('/tags/item/', '/tags/items/')
+    }
+    // In 1.16.5 dirt paths were called grass paths and rooted dirt did not exist.
+    filesMatching('assets/fourwindsroadworks/models/block/road/*.json') {
+        filter { String line -> line.replace('minecraft:block/dirt_path_', 'minecraft:block/grass_path_').replace('minecraft:block/rooted_dirt', 'minecraft:block/dirt') }
+    }
+    filesMatching('data/fourwindsroadworks/advancement*/road/*.json') {
+        filter { String line -> line.replace('minecraft:dirt_path', 'minecraft:grass_path') }
+    }
+    // The Fabric creative tab looks up the label by both namespace and path.
+    filesMatching('assets/fourwindsroadworks/lang/*.json') {
+        filter { String line -> line.contains('"itemGroup.fourwindsroadworks":') ? line + '\n' + line.replace('"itemGroup.fourwindsroadworks":', '"itemGroup.fourwindsroadworks.roadworks":') : line }
+    }
+    inputs.property('modVersion', project.version)
+    // Rerun processResources when these filters change, even if the input JSON is unchanged.
+    inputs.file(new File(here, '1.16.gradle'))
+}
+
+// Convert the bytecode and include the missing JDK APIs before Loom remaps the release JAR.
+jvmdg.downgradeTo = JavaVersion.VERSION_1_8
+jar {
+    from(new File(here, 'java8')) { into 'META-INF/licenses' }
+}
+tasks.named('downgradeJar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE // gradle/release.gradle adds the licence to every Jar task
+    destinationDirectory = layout.buildDirectory.dir('devlibs') // build/libs holds only the jar that is released
+}
+tasks.named('shadeDowngradedApi') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+    shadePath = 'dev/fourwinds/roads/java8'
+}
+tasks.named('remapJar') {
+    dependsOn tasks.named('shadeDowngradedApi')
+    inputFile = tasks.named('shadeDowngradedApi').flatMap { it.archiveFile }
+}
+
+// Forge 1.16.5 cannot start on the JDK that runs Gradle. Launch with the converted classes instead.
+// ./gradlew -p loaders/forge/1.16.5 runServerJava8
+def java8Classes = tasks.register('java8Classes', Sync) {
+    from zipTree(tasks.named('shadeDowngradedApi').flatMap { it.archiveFile })
+    into layout.buildDirectory.dir('java8')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+tasks.register('runServerJava8', JavaExec) {
+    def run = tasks.named('runServer').get()
+    dependsOn java8Classes, 'configureLaunch'
+    group = 'loom'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+    mainClass = run.mainClass
+    workingDir = file('run')
+    args 'nogui'
+    def built = [sourceSets.main.java.destinationDirectory.get().asFile, sourceSets.main.output.resourcesDir]
+    def classes = layout.buildDirectory.dir('java8').get().asFile
+    classpath = files(classes) + run.classpath.filter { !(it in built) }
+    // Java 8 can't read Loom's @classpath file or module flags. The classpath is already set above.
+    jvmArgs = run.jvmArgs.findAll { !it.startsWith('@') && !it.startsWith('--add-') }
+    // Forge expects resources first and classes second in MOD_CLASSES.
+    def server = loom.runs.server
+    if (server.hasProperty('environmentVariables')) server.environmentVariables.each { name, value ->
+        environment name, name == 'MOD_CLASSES' ? "main%%${classes}${File.pathSeparator}main%%${classes}" : value
+    }
+}

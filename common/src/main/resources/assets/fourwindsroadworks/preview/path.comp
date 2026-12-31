@@ -1,0 +1,40 @@
+#version 430 core
+// Lane 16 is the centre. Alternate between two rows of 33 costs in shared memory. The CPU needs
+// only the winning predecessor for each lane to reconstruct the path.
+layout(local_size_x=33) in;
+layout(std430,binding=0) readonly buffer Terrain { int height[]; };
+layout(std430,binding=1) writeonly buffer Parents { int parent[]; };
+uniform int steps;
+uniform int spacing;
+const int INF=1<<28, UNKNOWN=(-2147483647-1);
+shared int frontier[66];
+
+int cost(int a,int b,int lane,bool diagonal) {
+    int score=(diagonal?spacing*5:0)+abs(lane-16);
+    if (b==UNKNOWN) return score+spacing*12;
+    if ((b&1)!=0) return score+spacing*80+(a!=UNKNOWN && (a&1)!=0?0:1800);
+    if (a==UNKNOWN) return score;
+    int rise=min(128,abs((a>>1)-(b>>1)));
+    return score+min(100000,600*rise*rise/spacing+1000*max(0,4*rise-spacing));
+}
+
+void main() {
+    int j=int(gl_LocalInvocationID.x);
+    frontier[j]=j==16?0:INF;
+    barrier();
+    for (int i=1;i<=steps;i++) {
+        int prev=((i-1)&1)*33,at=i*33+j;
+        int best=INF,from=-1;
+        if (abs(j-16)<=min(i,steps-i)) {
+            for (int k=0;k<3;k++) {
+                int p=j+(k==0?0:k==1?-1:1);
+                if (p<0 || p>=33 || frontier[prev+p]==INF) continue;
+                int value=frontier[prev+p]+cost(height[(i-1)*33+p],height[at],j,p!=j);
+                if (value<best) { best=value; from=p; }
+            }
+        }
+        parent[at]=from;
+        frontier[33-prev+j]=best;
+        barrier();
+    }
+}

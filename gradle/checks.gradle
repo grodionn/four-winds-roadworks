@@ -1,0 +1,28 @@
+// On 1.16.5, checkRoads exercises the original four roads and checkNetwork covers the newer network.
+def checks = "dev.fourwinds.roads.${roadworksMinecraft in ['1.12.2', '1.16.5'] ? 'LegacyRoadsCheck' : 'RoadLayoutCheck'}"
+// The preview tests load Minecraft types and Guava from the compile classpath. Neither belongs in the mod JAR.
+if (roadworksMinecraft != '1.12.2') {
+    sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+    sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+}
+task checkRoads(type: JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    // Resolve the directory after clean, which can remove it in the same build.
+    doFirst { workingDir = temporaryDir }
+    if (gradle.gradleVersion.startsWith('4.')) main = checks
+    else mainClass = checks
+    enableAssertions = true
+}
+check.dependsOn checkRoads
+
+if (roadworksMinecraft == '1.16.5') {
+    task checkNetwork(type: JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        doFirst { workingDir = temporaryDir }
+        mainClass = 'dev.fourwinds.roads.RoadLayoutCheck'
+        enableAssertions = true
+    }
+    checkRoads.dependsOn checkNetwork
+}

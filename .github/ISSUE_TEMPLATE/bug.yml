@@ -1,0 +1,57 @@
+name: Gameplay or editor bug
+description: Report a problem with tools, signs, maps, settings, the road editor or anything else.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/grodionn/four-winds-roadworks/issues) first. If someone reported the same problem, add your version, steps and log there.
+  - type: input
+    id: versions
+    attributes:
+      label: Minecraft, Four Winds and loader versions
+      description: Include the Fabric API version if you use it.
+      placeholder: "Minecraft 1.21.1, Four Winds 0.8.0, NeoForge 21.1.267"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where did this happen?
+      options:
+        - Singleplayer
+        - LAN
+        - Dedicated server I run
+        - Someone else's server
+        - Before I could open a world
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: "I saved a route in the editor. When I opened the map again, the route was gone."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I try it?
+      description: Start with the item or screen you used. If it happened only once, tell me what you remember. A screenshot or short clip is welcome.
+      placeholder: "I selected an existing world in Singleplayer, chose Edit → Roads, drew a route, saved it and reopened the editor."
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods or modpack
+      description: Give the pack name and version, or list the relevant mods and their versions. Mention any changes to the pack.
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Replace access tokens, private addresses, chat and personal details with `[removed]`. Leave the surrounding lines in place.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log from that session
+      description: "Attach `logs/latest.log` from the affected instance if it contains an error. Copy it before restarting. Include the approximate time of the problem."

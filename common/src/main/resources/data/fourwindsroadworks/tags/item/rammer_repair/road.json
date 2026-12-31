@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#fourwindsroadworks:ingredients/iron_ingot",
+    "#fourwindsroadworks:ingredients/wrought_iron_ingot"
+  ]
+}
