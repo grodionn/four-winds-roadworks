@@ -94,7 +94,9 @@ class PublishChecks(unittest.TestCase):
             self.assertTrue(self.draft["draft"])
         else:
             self.assertEqual((method, path), ("PATCH", f"{release.RELEASES}/14"))
-            self.draft.update(json.loads(body))
+            update = json.loads(body)
+            self.assertEqual(update["tag_name"], self.env["RELEASE_TAG"])
+            self.draft.update(update)
         return self.draft
 
     def test_verify_is_offline_and_rejects_extra_missing_or_changed_files(self):
@@ -235,6 +237,28 @@ class PublishChecks(unittest.TestCase):
         self.assertFalse(self.draft["draft"])
         self.assertEqual(len(self.uploads), 2)
         self.assertEqual(len(self.draft["assets"]), 3)
+
+    def test_published_release_with_a_temporary_tag_blocks_a_second_upload(self):
+        self.run_command("verify")
+        self.run_command("publish")
+        self.draft["tag_name"] = "untagged-12345"
+        with self.assertRaisesRegex(ValueError, "already has a release"):
+            self.run_command("publish")
+        self.assertEqual(len(self.uploads), 2)
+
+    def test_untagged_draft_keeps_the_existing_curseforge_uploads(self):
+        self.run_command("verify")
+        self.timeout = 2
+        with self.assertRaises(TimeoutError):
+            self.run_command("publish")
+        self.draft["tag_name"] = "untagged-12345"
+        with self.assertRaisesRegex(ValueError, "Check .* on CurseForge"):
+            self.run_command("publish")
+        self.draft["body"] = self.draft["body"].replace("PENDING", "2")
+        self.run_command("publish")
+        self.assertEqual(self.draft["tag_name"], "v0.8.1")
+        self.assertFalse(self.draft["draft"])
+        self.assertEqual(len(self.uploads), 2)
 
     def test_confirmed_failed_upload_can_be_retried_on_its_own(self):
         self.run_command("verify")

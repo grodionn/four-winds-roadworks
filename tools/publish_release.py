@@ -196,16 +196,22 @@ def upload_curseforge(jar, version, target, ids, notes):
     return str(result["id"])
 
 
-def find_release(tag):
-    # Listing releases with write access also returns drafts.
+def find_release(tag, title):
+    # GitHub can return an untagged-* placeholder after a draft edit.
+    # Prefer the real tag. The caller checks the run, commit and checksums before resuming.
+    untagged = []
     page = 1
     while True:
         releases = github("GET", f"{RELEASES}?per_page=100&page={page}")
         for release in releases:
             if release["tag_name"] == tag:
                 return release
+            if release["tag_name"].startswith("untagged-") and release["name"] == title:
+                untagged.append(release)
         if len(releases) < 100:
-            return None
+            if len(untagged) > 1:
+                raise ValueError(f"Multiple releases for {tag}. Check the existing uploads before retrying.")
+            return untagged[0] if untagged else None
         page += 1
 
 
@@ -219,10 +225,11 @@ def publish(folder, version, jars, hashes, notes):
     def progress():
         return header + "\n\n" + "\n".join(f"{name} {state}" for name, state in status.items())
 
-    draft = find_release(tag)
+    title = f"Four Winds Roadworks {version}"
+    draft = find_release(tag, title)
     if draft is None:
         draft = github("POST", RELEASES, {"tag_name": tag, "target_commitish": os.environ["GITHUB_SHA"],
-                                         "name": f"Four Winds Roadworks {version}", "draft": True,
+                                         "name": title, "draft": True,
                                          "prerelease": "-rc." in version, "body": progress()})
     else:
         lines = (draft["body"] or "").splitlines()
@@ -255,11 +262,13 @@ def publish(folder, version, jars, hashes, notes):
         if status[name] != "READY":
             continue
         status[name] = "PENDING"
-        github("PATCH", path, {"body": progress()})
+        github("PATCH", path, {"tag_name": tag, "body": progress()})
         status[name] = upload_curseforge(folder / name, version, target, ids[name], notes)
         print(f"CurseForge accepted {name} as file {status[name]}.", flush=True)
-        github("PATCH", path, {"body": progress()})
-    result = github("PATCH", path, {"draft": False, "body": notes})
+        github("PATCH", path, {"tag_name": tag, "body": progress()})
+    result = github("PATCH", path, {"tag_name": tag, "draft": False, "body": notes})
+    if result["draft"] or result["tag_name"] != tag:
+        raise ValueError(f"Check GitHub release {draft['id']} before retrying. CurseForge already has the files.")
     print(result["html_url"])
 
 
