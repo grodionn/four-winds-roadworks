@@ -149,7 +149,7 @@ Use the shared `modVersion` in [gradle.properties](gradle.properties). Bump it o
 
 ### Publishing from GitHub Actions
 
-Pushes to `main` and `*/dev`, pull requests and manual `verify` runs build every target. Download `release-package` from the run for the JARs and checksums. Pushing a tag alone publishes nothing.
+Pushes to `main` and `*/dev`, pull requests and manual `verify` runs build every target. GitHub runs up to ten builds at once on separate Linux runners. Each uses one Gradle worker. Before uploading, CI checks the Java class versions, JSON files and mixin registrations in each JAR. Download `release-package` from the run for the JARs and checksums. Pushing a tag alone publishes nothing.
 
 In **Settings → Environments**, create `release`. Under **Deployment branches and tags**, select **Selected branches and tags** and add a branch rule for `main` only. Add a [CurseForge upload token](https://authors.curseforge.com/#/settings/api-tokens) as the environment secret `CURSEFORGE_API_TOKEN`. Actions supplies the GitHub token.
 

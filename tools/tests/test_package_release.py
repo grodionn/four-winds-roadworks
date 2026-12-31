@@ -61,6 +61,48 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual((targets["forge"]["wrapper"], targets["forge"]["jdks"]), ("gradle/4/gradlew", "8"))
         self.assertEqual(targets["legacy-fabric"]["jdks"].splitlines(), ["8", "21"])
 
+    def candidate(self, entries):
+        jar = self.root / "candidate.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            for name, contents in entries.items():
+                archive.writestr(name, contents)
+        return zipfile.ZipFile(jar)
+
+    def test_packaged_classes_must_run_on_the_target_java(self):
+        for java in (8, 17, 21, 25):
+            with self.subTest(java=java):
+                header = b"\xca\xfe\xba\xbe\x00\x00"
+                entries = {"Road.class": header + (java + 44).to_bytes(2), "Old.class": header + b"\x00\x34"}
+                with self.candidate(entries) as jar:
+                    release.check_classes(jar, set(entries), java)
+                entries["New.class"] = header + (java + 45).to_bytes(2)
+                with self.candidate(entries) as jar, self.assertRaisesRegex(ValueError, "New.class"):
+                    release.check_classes(jar, set(entries), java)
+
+    def test_invalid_and_preview_classes_fail_packaging(self):
+        for header in (b"\xca\xfe", b"not java", b"\xca\xfe\xba\xbe\xff\xff\x00\x41"):
+            with self.subTest(header=header), self.candidate({"Bad.class": header}) as jar:
+                with self.assertRaisesRegex(ValueError, "Bad.class"):
+                    release.check_classes(jar, {"Bad.class"}, 21)
+
+    def test_json_error_identifies_the_resource(self):
+        for name in ("pack.mcmeta", "data/chests/roadside.json"):
+            with self.subTest(name=name), self.candidate({name: b'{"broken":}'}) as jar:
+                with self.assertRaisesRegex(ValueError, name):
+                    release.check_resources(jar, {name})
+
+    def test_mixins_must_match_the_classes_in_the_jar(self):
+        path = "dev/fourwinds/roads/mixin/Sign.class"
+        for side in ("mixins", "client", "server"):
+            config = json.dumps({"package": "dev.fourwinds.roads.mixin", side: ["Sign"]})
+            entries = {"roads.mixins.json": config, path: b"", path.replace(".class", "$1.class"): b""}
+            with self.subTest(side=side), self.candidate(entries) as jar:
+                release.check_resources(jar, set(entries))
+                with self.assertRaisesRegex(ValueError, "missing mixin"):
+                    release.check_resources(jar, set(entries) - {path})
+                with self.assertRaisesRegex(ValueError, "unregistered mixin"):
+                    release.check_resources(jar, set(entries) - {"roads.mixins.json"})
+
     def test_packaging_rejects_duplicate_resources_and_compile_only_interfaces(self):
         jar = self.root / "candidate.jar"
         for entry, reason in [("pack.mcmeta", "duplicate"), ("com/terraformersmc/modmenu/api/ModMenuApi.class", "Mod Menu")]:

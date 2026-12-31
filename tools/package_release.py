@@ -66,6 +66,43 @@ def minecraft_range(game):
     return f"[{game},{year}.{int(drop) + 1})"
 
 
+def check_classes(archive, names, java):
+    # The runner JDK can be newer than the JRE that actually loads the mod.
+    for name in sorted(names):
+        if not name.endswith(".class"):
+            continue
+        with archive.open(name) as stream:
+            header = stream.read(8)
+        if len(header) != 8 or not header.startswith(b"\xca\xfe\xba\xbe"):
+            raise ValueError(f"{archive.filename}: invalid class header in {name}")
+        minor, major = int.from_bytes(header[4:6]), int.from_bytes(header[6:8])
+        if major < 45 or major > java + 44 or (major >= 56 and minor != 0):
+            raise ValueError(f"{archive.filename}: {name} has class version {major}.{minor}, expected Java {java} or older")
+
+
+def check_resources(archive, names):
+    registered = set()
+    for name in sorted(names):
+        if not name.endswith((".json", ".mcmeta")):
+            continue
+        try:
+            data = json.loads(archive.read(name))
+        except ValueError as error:
+            raise ValueError(f"{archive.filename}: invalid JSON in {name}: {error}") from error
+        if name.endswith(".mixins.json"):
+            for side in ("mixins", "client", "server"):
+                for cls in data.get(side, []):
+                    classfile = (data["package"] + "." + cls).replace(".", "/") + ".class"
+                    if classfile not in names:
+                        raise ValueError(f"{archive.filename}: {name} references missing mixin {classfile}")
+                    registered.add(classfile)
+
+    # Nested classes belong to their enclosing mixin and have no entry of their own.
+    for name in sorted(names - registered):
+        if name.startswith("dev/fourwinds/roads/mixin/") and name.endswith(".class") and "$" not in name:
+            raise ValueError(f"{archive.filename}: unregistered mixin {name}")
+
+
 def verify(jar, loader, game, version):
     def require(condition, message):
         if not condition:
@@ -121,26 +158,19 @@ def verify(jar, loader, game, version):
         else:
             loot_dir = "loot_tables" if game in {"1.16.5", "1.18.2", "1.19.2", "1.20.1"} else "loot_table"
             require(f"data/{MOD}/{loot_dir}/chests/roadside.json" in names, "missing roadside barrel loot table")
-        if classic or game == "1.16.5":
-            newer = sorted(n for n in names if n.endswith(".class") and int.from_bytes(archive.read(n)[6:8], "big") > 52)
-            require(not newer, f"{len(newer)} classes need a Java newer than 8, the first is {newer[:1]}")
+        require("dev/fourwinds/roads/RoadLayout.class" in names, "missing road layout")
+        check_classes(archive, names, version_table()[game]["java"])
+        check_resources(archive, names)
         if game == "1.16.5":
             for name in ("JvmDowngrader.md", "LGPLv2.1.md"):
                 require(archive.read("META-INF/licenses/" + name) == (ROOT / "gradle/java8" / name).read_bytes(),
                         f"missing or changed licence file {name}")
-        # A stale mixin config can omit a compiled accessor. Check both directions.
+        # These accessors must survive even if a source move drops both the class and its registration.
         required = {"1.16.5": "NoiseColumnInvoker", "1.18.2": "NoiseStateInvoker"}.get(game)
         if required:
             shared = "fourwindsroadworks.mixins.json"
             require(shared in names and required in json.loads(archive.read(shared)).get("mixins", []),
                     f"{required} is not registered in {shared}")
-        for name in names:
-            if name.endswith(".mixins.json"):
-                mixins = json.loads(archive.read(name))
-                for side in ("mixins", "client", "server"):
-                    for cls in mixins.get(side, []):
-                        classfile = (mixins["package"] + "." + cls).replace(".", "/") + ".class"
-                        require(classfile in names, f"missing mixin {classfile}")
 
 
 def stage(selected, release, output):
